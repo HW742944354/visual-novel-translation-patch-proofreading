@@ -7,7 +7,9 @@ using System.Xml.Serialization;
 using System.Collections.Generic;
 using System.Reflection;
 
-public class Profile { public bool LibraryList;public int Order;
+public class Profile { public bool OverlayClickThrough;
+ public double OverlayFontSize=21,OverlayOpacity=0.80,OverlayLeft=double.NaN,OverlayTop=double.NaN,OverlayWidth=760,OverlayHeight=145;
+ public bool LibraryList;public int Order;
  public List<PlayRecord> Stats=new List<PlayRecord>();
  public List<string> Games=new List<string>();
  [XmlIgnore] public string MemoryScope="";
@@ -80,7 +82,7 @@ partial class App {
    lines.Items.Add(new ListBoxItem());
   }
   Btn("TranslatePage").Click+=delegate{Page(3);};Btn("Demo").Click+=delegate{Page(1,true);};
-  SetupLive();SetupPatch();SetupProof();SetupExtraction();SetupRenpy();SetupLibrary();SetupLauncher();lines.SelectionChanged+=delegate{
+  SetupLive();SetupOverlay();SetupPatch();SetupProof();SetupExtraction();SetupRenpy();SetupLibrary();SetupLauncher();lines.SelectionChanged+=delegate{
    if(lines.SelectedIndex<0)return;
    if(row>=0){Capture();Save();}
    row=lines.SelectedIndex;
@@ -108,11 +110,13 @@ partial class App {
     Tick();
    }
    Capture();if(!Save())e.Cancel=MessageBox.Show("保存失败，仍要退出吗？","VNTranslate",MessageBoxButton.YesNo)!=MessageBoxResult.Yes;};
+  w.SourceInitialized+=delegate{RegisterGlobalHotkeys();};
   w.PreviewKeyDown+=(s,e)=>{
-   if(e.Key==System.Windows.Input.Key.F8){var dual=Get<CheckBox>("Dual");dual.IsChecked=dual.IsChecked!=true;Display();e.Handled=true;}
-   if(e.Key==System.Windows.Input.Key.F9){Page(5);Box("LiveTarget").Focus();e.Handled=true;}
+   if(e.Key==System.Windows.Input.Key.F8&&!registeredHotkeys.Contains(HK_DUAL)){ToggleDual();e.Handled=true;}
+   if(e.Key==System.Windows.Input.Key.F9&&!registeredHotkeys.Contains(HK_PAUSE)){Page(5);Box("LiveTarget").Focus();e.Handled=true;}
+   if(e.Key==System.Windows.Input.Key.F10&&!registeredHotkeys.Contains(HK_OVERLAY)){Floating();e.Handled=true;}
   };
-  w.Closed+=delegate{StopLive();if(overlay!=null)overlay.Close();Japanese.Close();RapidOcr.Close();};lines.SelectedIndex=0;ListGames();Page(0);
+  w.Closed+=delegate{UnregisterGlobalHotkeys();StopLive();if(overlay!=null){SaveOverlayBounds();overlay.Close();}Japanese.Close();RapidOcr.Close();};lines.SelectedIndex=0;ListGames();Page(0);
  }
  [STAThread] static int Main(string[] args){
   EnsureTls();

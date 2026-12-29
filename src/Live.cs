@@ -79,16 +79,6 @@ partial class App {
    }
   }
  }
- static void Display(){
-  if(caption!=null)caption.Text=(Get<CheckBox>("Dual").IsChecked==true?Box("LiveSource").Text+"\n":"")+Box("LiveTarget").Text;
- }
- static void Floating(){
-  if(overlay!=null){overlay.Close();return;}
-  caption=new TextBlock{Foreground=Brushes.White,FontSize=21,Margin=new Thickness(12),TextWrapping=TextWrapping.Wrap};
-  overlay=new Window{ShowActivated=false,Topmost=true,Width=630,Height=165,Title="VNTranslate · 双击切换双语",Background=Brushes.MidnightBlue,Opacity=.93,Content=new ScrollViewer{Content=caption,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}};
-  overlay.MouseDoubleClick+=delegate{var dual=Get<CheckBox>("Dual");dual.IsChecked=dual.IsChecked!=true;Display();};
-  overlay.Closed+=delegate{overlay=null;caption=null;};Display();overlay.Show();
- }
  static async Task Receive(string text,int id,Func<Profile,string,bool,Task<string>> request){
   if(String.IsNullOrWhiteSpace(text)||text==last||id!=epoch)return;
   if((IsBound||streamPath=="OCR")&&!String.IsNullOrEmpty(last)&&IsFuzzyMatch(last,text))return;

@@ -101,6 +101,11 @@ partial class App {
   for(int i=0;i<100;i++){last="";Receive("雨",epoch,null).Wait();}
   watch.Stop();File.WriteAllText(Path.Combine(root,"latency.txt"),(watch.Elapsed.TotalMilliseconds/100).ToString());
   Floating();
+  // Verify overlay parameter clamping, click-through toggle, and font size updates
+  p.OverlayFontSize=99;p.OverlayOpacity=0.01;ClampOverlaySettings();
+  if(p.OverlayFontSize!=21||p.OverlayOpacity!=0.80)return 44;
+  ToggleClickThrough();if(!p.OverlayClickThrough)return 44;
+  ToggleClickThrough();if(p.OverlayClickThrough)return 44;
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){
     g.Clear(System.Drawing.Color.White);
