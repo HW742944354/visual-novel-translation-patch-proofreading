@@ -1,4 +1,8 @@
-﻿# 龙龙交接 · 2.0.0-preview.2
+﻿# 龙龙交接 · 2.0.0-preview.3
+
+DeepSeek Flash 本机连接通过，TestSakuPair.ps1 -OnlineSamples 2 返回两条中文。密钥只保留在用户本机受保护配置中。TestRealGame.ps1 -GameExe <路径> -JournalOnly 已验证 8 个包、597 个候选条目带标记、7 条保护声明、可直接打开 150 条记录。下一步优先实测 HOOK 连续正文和双候选校对，保留全剧情与原生包验收门槛。按 AGENTS.md 执行 40% 指挥和 10% 交接规则。
+
+# 龙龙交接 · 2.0.0-preview.2
 
 先看 [次版本分工和实测](ACCEPTANCE.md)。用户明确要求龙龙、猫猫、鱼鱼协作互审。两轮 CLI 审查已落实。Saku 原工程 150 条、锁定 1 条，隔离副本验证保护原记录。窗口 OCR 和来源选择已测，HOOK 进程连接成功，未验证连续正文。DeepSeek 再次返回 401，模型 CLI 可用不等于 API 认证通过。未验证的次版本不打标签。
 

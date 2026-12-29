@@ -1,6 +1,6 @@
 ﻿# 视觉小说翻译,补丁及校对整合软件开发
 
-VNTranslate 2.0.0-preview.2（预览，正式版验收尚未完成）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、可选 **HOOK 文本钩子（Textractor v5.2.0）**、可选 **RapidOCR（ONNX 离线深度学习）** 与本地/系统 OCR。
+VNTranslate 2.0.0-preview.3（预览，正式版验收尚未完成）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、可选 **HOOK 文本钩子（Textractor v5.2.0）**、可选 **RapidOCR（ONNX 离线深度学习）** 与本地/系统 OCR。
 
 ## 从这里开始
 

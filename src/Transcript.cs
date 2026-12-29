@@ -127,19 +127,21 @@ partial class App {
  static void ReviewGame(){
   if(fetching||busy){LiveStatus("请等当前请求结束。");return;}
   if(!(IsBound||IsHookMode)||boundGame==null){LiveStatus("请先绑定游戏。");return;}
-  StopLive();
+  StopLive();OpenRecordedLines(boundGame);
+ }
+ static void OpenRecordedLines(string game){
   try{
-   string path=JournalFile(boundGame);
-   if(!File.Exists(path)){LiveStatus("暂无游戏记录，请先翻译一条对白。");return;}
+   string path=JournalFile(game);
+   if(!File.Exists(path)){Say("暂无游戏记录，请先用 OCR 或 HOOK 记录对白。");return;}
    Flush();
    if(current!=null&&current.Rows.Count>0&&!Ready())return;
    var saved=Json().Deserialize<Extraction>(File.ReadAllText(path));
    if(saved==null||saved.Rows==null||saved.Rows.Any(x=>x==null||x.History==null||x.Text==null||x.Location==null))throw new IOException("记录格式无效。");
    focus=null;proof.ItemsSource=null;
-   ClearSession();current=saved;projectFile=path;grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=true;
+   ClearSession();xpFolder=null;current=saved;projectFile=path;grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=true;
    ProgressInfo("游戏记录");Box("Query").Clear();Get<CheckBox>("OnlyOpen").IsChecked=false;
    Page(1);
-  }catch(Exception e){LiveStatus(e.Message);}
+  }catch(Exception e){Say(e.Message);}
  }
  static void EditLiveTerms(){
   if(fetching||busy){LiveStatus("请等当前请求结束。");return;}

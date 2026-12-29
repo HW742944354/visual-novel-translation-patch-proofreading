@@ -18,6 +18,15 @@ partial class App {
   Directory.CreateDirectory(Path.GetDirectoryName(journal));
   File.Copy(original,journal);
   try{
+   if(Environment.GetEnvironmentVariable("VN_JOURNAL_ONLY")=="1"){
+    string report=InspectArchives(Path.GetDirectoryName(game));
+    Console.WriteLine(report);
+    if(!report.StartsWith("XP3 "))return 124;
+    Page(4);ClickTest("RecordedLines");
+    if(current==null||current.Rows.Count==0||projectFile!=journal||streamPath!=null)return 125;
+    Console.WriteLine("PASS recorded lines="+current.Rows.Count+" without binding");
+    return Hash(File.ReadAllBytes(original))==before?0:126;
+   }
    ClickTest("LiveGo");
    if(streamPath!=null||IsListening||HookEngine.Running)return 101;
    p.SkipLiveConfirm=true;

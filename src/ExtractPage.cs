@@ -26,16 +26,22 @@ partial class App {
   grid.ItemsSource=null;current=null;
   var summary=Get<TextBlock>("Summary");
   summary.Text="正在读取本地资源…";summary.ToolTip=null;
+  string report=null;
   try{
    current=await Task.Run(delegate{
-    if(scan)return Extraction.Scan(folder??Path.GetDirectoryName(path));
+    if(scan){
+     string root=folder??Path.GetDirectoryName(path);
+     var model=Extraction.Scan(root);
+     if(folder==null&&model.Engine.Contains("XP3"))report=InspectArchives(root);
+     return model;
+    }
     var result=new Extraction();
     foreach(string f in files)result.Read(f,f,false);
     return result;
    });
    grid.ItemsSource=current.Rows;
    summary.Text=(folder!=null?folder+" / ":scan?Path.GetFileName(path)+"   /   ":"")+current.Engine+"    ·    "+current.Rows.Count+" 条"+
-    (current.Errors.Count>0?"    ·    "+current.Errors.Count+" 项异常，悬停查看":current.Engine.Contains("XP3")?"    ·    未发现明文脚本，请从游戏库进入实时翻译。":current.Rows.Count==0?"    ·    未发现可读对白，可手动导入源码":"");
+    (current.Errors.Count>0?"    ·    "+current.Errors.Count+" 项异常，悬停查看":report!=null?"\n"+report:current.Rows.Count==0?"    ·    未发现可读对白，可手动导入源码":"");
    if(current.Errors.Count>0)summary.ToolTip=String.Join("\n",current.Errors);
    Btn("Export").IsEnabled=current.Rows.Count>0;
   }catch(Exception e){summary.Text="读取失败："+e.Message;}
@@ -44,6 +50,10 @@ partial class App {
  static void SetupExtraction(){
   grid=Get<DataGrid>("Segments");
   Btn("Adapters").Click+=delegate{try{Directory.CreateDirectory(AdapterCatalog.Folder);System.Diagnostics.Process.Start("explorer.exe","\""+AdapterCatalog.Folder+"\"");}catch(Exception e){Say(e.Message);}};
+  Btn("RecordedLines").Click+=delegate{
+   if(Selected==null||busy||fetching||IsListening||!Btn("Scan").IsEnabled){Say("请选择游戏并停止监听，等待扫描完成。");return;}
+   OpenRecordedLines(Selected);
+  };
   SetupBatch();Btn("ExtractPage").Click+=delegate{Page(4);};
   Btn("Scan").Click+=delegate{Extract(true);};
   Btn("Import").Click+=delegate{Extract(false);};

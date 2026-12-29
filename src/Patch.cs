@@ -130,6 +130,22 @@ partial class App {
   }catch(Exception e){Say(e.Message);}
  }
  static string xpFolder;
+ static string InspectArchives(string root){
+  string script=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".py");
+  try{
+   using(var s=typeof(App).Assembly.GetManifestResourceStream("xp3.py"))
+   using(var f=new FileStream(script,FileMode.CreateNew))s.CopyTo(f);
+   var info=new System.Diagnostics.ProcessStartInfo("py.exe","-3.12 -I \""+script+"\" inspect \""+Path.Combine(root,".")+"\""){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true};
+   using(var proc=System.Diagnostics.Process.Start(info)){
+    if(!proc.WaitForExit(30000)){proc.Kill();return "XP3 目录检查超时";}
+    if(proc.ExitCode!=0)return "目录检查失败，请检查 Python 3.12";
+    var stats=Json().Deserialize<Dictionary<string,int>>(proc.StandardOutput.ReadToEnd());
+    return String.Format("XP3 共 {0} 包，未解析 {1} 包。候选文本条目中，保护标记 {2}，无标记 {3}，可进一步验证的 KS {4}。已排除 {5} 条保护声明。",stats["archives"],stats["failed"],stats["protected"],stats["plain"],stats["ks"],stats["markers"])+
+     (stats["ks"]>0?" 可尝试「提取 XP3」验证脚本。":" 可用 OCR 或 HOOK 记录游戏实际显示的对白。");
+   }
+  }catch(Exception){return "无法检查 XP3 目录，请确认 Python 3.12 和 py 已安装。";}
+  finally{if(File.Exists(script))File.Delete(script);}
+ }
  static void Archive(bool pack){
   try{
    if(busy||IsListening||fetching||!Btn("Scan").IsEnabled)return;

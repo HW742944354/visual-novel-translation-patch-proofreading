@@ -1,10 +1,14 @@
-﻿param([Parameter(Mandatory=$true)][string]$GameExe)
+﻿param([Parameter(Mandatory=$true)][string]$GameExe,[switch]$JournalOnly)
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path $PSScriptRoot)
 $dir=Join-Path $env:TEMP ("vn-real-"+[guid]::NewGuid())
 New-Item -ItemType Directory -Path $dir|Out-Null
 $fx="$env:windir\Microsoft.NET\Framework64\v4.0.30319"
-& "$fx\csc.exe" /nologo /codepage:65001 /main:RealVerify /target:exe "/out:$dir\Verify.exe" /resource:src\vntranslate_bridge.rpy,bridge.rpy /resource:src\ocr_worker.py,ocr_worker.py /resource:src\Shell.xaml,Shell.xaml "/lib:$fx\WPF,$env:windir\System32\WinMetadata" "/r:${env:ProgramFiles(x86)}\Windows Kits\10\UnionMetadata\Facade\Windows.winmd" /r:System.Xml.Linq.dll,System.IO.Compression.dll,System.Drawing.dll,System.Runtime.dll,System.Runtime.WindowsRuntime.dll,System.Runtime.InteropServices.WindowsRuntime.dll,System.Windows.Forms.dll,Windows.Foundation.winmd,Windows.Media.winmd,Windows.Graphics.winmd,Windows.Storage.winmd,Windows.Globalization.winmd /r:PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Xaml.dll,System.Net.Http.dll,System.Security.dll,System.Web.Extensions.dll,Microsoft.VisualBasic.dll src\*.cs tests\RealGame.cs
+& "$fx\csc.exe" /nologo /codepage:65001 /main:RealVerify /resource:scripts\xp3.py,xp3.py /target:exe "/out:$dir\Verify.exe" /resource:src\vntranslate_bridge.rpy,bridge.rpy /resource:src\ocr_worker.py,ocr_worker.py /resource:src\Shell.xaml,Shell.xaml "/lib:$fx\WPF,$env:windir\System32\WinMetadata" "/r:${env:ProgramFiles(x86)}\Windows Kits\10\UnionMetadata\Facade\Windows.winmd" /r:System.Xml.Linq.dll,System.IO.Compression.dll,System.Drawing.dll,System.Runtime.dll,System.Runtime.WindowsRuntime.dll,System.Runtime.InteropServices.WindowsRuntime.dll,System.Windows.Forms.dll,Windows.Foundation.winmd,Windows.Media.winmd,Windows.Graphics.winmd,Windows.Storage.winmd,Windows.Globalization.winmd /r:PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Xaml.dll,System.Net.Http.dll,System.Security.dll,System.Web.Extensions.dll,Microsoft.VisualBasic.dll src\*.cs tests\RealGame.cs
 if($LASTEXITCODE){throw 'compile failed'}
-& "$dir\Verify.exe" $GameExe
+$old=$env:VN_JOURNAL_ONLY
+try{
+ $env:VN_JOURNAL_ONLY=if($JournalOnly){'1'}else{'0'}
+ & "$dir\Verify.exe" $GameExe
+}finally{$env:VN_JOURNAL_ONLY=$old}
 if($LASTEXITCODE){throw "Integration failed $LASTEXITCODE"}

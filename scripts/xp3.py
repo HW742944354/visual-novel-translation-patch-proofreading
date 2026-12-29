@@ -48,20 +48,64 @@ def safe(name):
         raise ValueError("unsafe script name")
     return name
 
-def scripts(path):
-    with path.open("rb") as f:
-        if read(f, 11) != MAGIC:
-            raise ValueError("not standard XP3")
+def read_index(f):
+    if read(f, 11) != MAGIC:
+        raise ValueError("not standard XP3")
+    f.seek(number(f))
+    flag = read(f, 1)[0]
+    # A v2 stub points to the real index; never follow arbitrary chains.
+    if flag == 128 and number(f) == 0:
         f.seek(number(f))
         flag = read(f, 1)[0]
-        # A v2 stub points to the real index; never follow arbitrary chains.
-        if flag == 128 and number(f) == 0:
-            f.seek(number(f))
-            flag = read(f, 1)[0]
-        if flag not in (0, 1):
-            raise ValueError("unsupported index")
-        length = number(f)
-        index = block(f, flag, length, number(f) if flag else length)
+    if flag not in (0, 1):
+        raise ValueError("unsupported index")
+    length = number(f)
+    index = block(f, flag, length, number(f) if flag else length)
+    return index
+
+def inventory(root):
+    # Directory metadata only. Never read or unpack any resource payload.
+    totals = dict(archives=0, failed=0, markers=0, protected=0, plain=0, ks=0)
+    for path in root.glob("*.xp3"):
+        totals["archives"] += 1
+        counts = dict(markers=0, protected=0, plain=0, ks=0)
+        try:
+            if path.is_symlink() or not path.is_file():
+                raise ValueError("not a regular archive")
+            with path.open("rb") as f:
+                index = read_index(f)
+            restricted = False
+            for tag, data in chunks(index):
+                if tag != b"File":
+                    raise ValueError("nonstandard index")
+                fields = dict(chunks(data))
+                info = fields[b"info"]
+                flags, _, _, count = struct.unpack("<IQQH", info[:22])
+                name = info[22:].decode("utf-16le").rstrip(chr(0)).lower()
+                if len(name.encode("utf-16le")) != count*2:
+                    raise ValueError("name length mismatch")
+                if name.endswith(".sig") or name.startswith("$$$ this is a protected archive."):
+                    restricted = True
+                if name.startswith("$$$ this is a protected archive."):
+                    counts["markers"] += 1
+                elif name.endswith((".ks", ".txt", ".csv", ".json", ".tsv", ".xml")):
+                    counts["protected" if flags else "plain"] += 1
+                    if name.endswith(".ks") and (flags or not fields.get(b"segm") or
+                            any(m not in (0, 1) for m, *_ in struct.iter_unpack("<IQQQ", fields[b"segm"]))):
+                        restricted = True
+                    if not flags and name.endswith(".ks"):
+                        counts["ks"] += 1
+            if restricted:
+                counts["ks"] = 0
+            for key, value in counts.items():
+                totals[key] += value
+        except (ValueError, KeyError, OSError, struct.error, zlib.error, OverflowError):
+            totals["failed"] += 1
+    return totals
+
+def scripts(path):
+    with path.open("rb") as f:
+        index = read_index(f)
         entries = []
         seen = set()
         total = 0
@@ -72,7 +116,7 @@ def scripts(path):
             info = fields[b"info"]
             flags, size, packed, count = struct.unpack("<IQQH", info[:22])
             name = info[22:].decode("utf-16le").rstrip("\0")
-            if name.lower().endswith(".sig"):
+            if name.lower().endswith(".sig") or name.lower().startswith("$$$ this is a protected archive."):
                 raise ValueError("signed archive: skipped")
             if not name.lower().endswith(".ks"):
                 continue
@@ -121,10 +165,16 @@ def pack(files, target):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action",choices=["extract","pack"])
+    parser.add_argument("action",choices=["extract","pack","inspect"])
     parser.add_argument("source",type=Path)
-    parser.add_argument("target",type=Path)
+    parser.add_argument("target",type=Path,nargs="?")
     args=parser.parse_args()
+    if args.action=="inspect":
+        import json
+        print(json.dumps(inventory(args.source)))
+        raise SystemExit
+    if args.target is None:
+        parser.error("target required")
     if args.action=="extract":
         files=list(scripts(args.source))
         if not files:
