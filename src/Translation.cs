@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -159,6 +159,7 @@ partial class App {
   }
  }
  static async Task<string> Request(Profile config,string input,bool test,CancellationToken ct){
+  if(config.Protocol>=3)return await Offline.Run(config.Protocol,test?(config.Protocol==4?"今日はいい天気ですね。":"Good morning."):input,ct);
   EnsureTls();
   Uri address;
   if(!Uri.TryCreate(config.Url,UriKind.Absolute,out address)||address.UserInfo!=""||address.Query!=""||address.Fragment!=""||
@@ -221,7 +222,7 @@ partial class App {
   try{
    string entered=key.Password.Trim();
    string secret=entered.Length>0?Protect(entered,url):Get<CheckBox>("ClearKey").IsChecked==true?"":url==p.Url?p.Secret:"";
-   if(url!=p.Url||p.Model!=Box("Model").Text.Trim()||p.Prompt!=Box("Prompt").Text)Box("Output").Clear();
+   if(p.Protocol!=Get<ComboBox>("Protocol").SelectedIndex||url!=p.Url||p.Model!=Box("Model").Text.Trim()||p.Prompt!=Box("Prompt").Text)Box("Output").Clear();
    p.Protocol=Get<ComboBox>("Protocol").SelectedIndex;p.BackupModel=Box("Backup").Text.Trim();
    Get<TextBlock>("ModelLabel").Text=Box("Model").Text.Trim();p.Url=url;p.Secret=secret;p.Model=Box("Model").Text.Trim();p.Prompt=Box("Prompt").Text;
    Capture();if(!Save())return false;

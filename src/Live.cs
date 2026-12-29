@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text;
 using System.Linq;
@@ -281,6 +281,7 @@ partial class App {
   Box("LiveTarget").Text=value;Display();LiveStatus("正在监听 · "+liveProfile.Model+(fuzzyHit?" · 相似复用":""));
  }
  static async void DispatchFastTranslate(string text,int id,CancellationToken ct){
+  if(p.Protocol>=3||liveProfile.Protocol>=3)return;
   if(!p.FastMtEnabled&&fastOverlay==null)return;
   string cached;
   if(fastMemory.TryGetValue(text,out cached)){DisplayFast(cached);return;}

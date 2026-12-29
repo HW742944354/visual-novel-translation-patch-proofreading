@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -74,7 +74,7 @@ partial class App {
    else FilterProof();
   }
   Get<TextBlock>("Heading").Text=Btn(nav[n]).Tag.ToString();UpdateModelBadge();
-  Say(new[]{"双击启动游戏。移出列表会保留历史时长，不删除游戏文件。","切换行或关闭窗口时自动保存译文。",p.Secret==""?"尚未保存密钥":"已保存密钥","缓存未命中时将发送原文和翻译偏好至 "+(p.Url==""?"尚未配置的服务，请先保存设置":p.Url+" · "+p.Model),"仅本地读取。导出结果包含原文及来源，请留意隐私。","仅在开始监听后读取所选来源。"}[n]);
+  Say(new[]{"双击启动游戏。移出列表会保留历史时长，不删除游戏文件。","切换行或关闭窗口时自动保存译文。",p.Secret==""?"尚未保存密钥":"已保存密钥",p.Protocol>=3?"离线翻译 · Argos":"缓存未命中时将发送原文和翻译偏好至 "+(p.Url==""?"尚未配置的服务，请先保存设置":p.Url+" · "+p.Model),"仅本地读取。导出结果包含原文及来源，请留意隐私。","仅在开始监听后读取所选来源。"}[n]);
  }
  static void Init(){
   using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("Shell.xaml"))w=(Window)XamlReader.Load(s);
@@ -94,9 +94,11 @@ partial class App {
    Capture();Refresh();if(Save()&&row<2)lines.SelectedIndex=row+1;
   };
   Btn("Lock").Click+=delegate{Capture();p.Locked[row]=!p.Locked[row];Refresh();Save();};
+  Btn("MtEn").Click+=delegate{try{Offline.Install(false);}catch(Exception e){Say(e.Message);}};
+  Btn("MtJa").Click+=delegate{try{Offline.Install(true);}catch(Exception e){Say(e.Message);}};
   Get<ComboBox>("Protocol").SelectionChanged+=delegate{
    var mode=Get<ComboBox>("Protocol").SelectedIndex;
-   Get<TextBlock>("AddressHint").Text="服务地址示例  "+new[]{"https://api.deepseek.com","https://api.anthropic.com/v1","https://generativelanguage.googleapis.com/v1beta"}[mode];
+   Get<TextBlock>("AddressHint").Text=mode>=3?"离线模式 · 无需密钥，忽略下方服务配置和提示词":"服务地址示例  "+new[]{"https://api.deepseek.com","https://api.anthropic.com/v1","https://generativelanguage.googleapis.com/v1beta"}[mode];
   };
   Get<ComboBox>("Protocol").SelectedIndex=p.Protocol;Box("Backup").Text=p.BackupModel;Box("Limit").Text=p.RequestLimit.ToString();Box("Url").Text=p.Url;Box("Model").Text=p.Model;Box("Prompt").Text=p.Prompt;
   Btn("Save").Click+=delegate{Configure();};
