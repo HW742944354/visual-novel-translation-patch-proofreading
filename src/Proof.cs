@@ -1,0 +1,116 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Collections.Generic;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.VisualBasic.FileIO;
+
+partial class App {
+ static DataGrid proof;
+ static Segment focus;
+ static bool changing;
+ static void Change(Segment r,string value){
+  if(r.Locked||value==r.Target)return;
+  r.History.Add(r.Target??"");r.Target=value;
+ }
+ static void Flush(){
+  if(focus!=null&&!changing&&Box("ProofText").Text!=(focus.Target??""))Change(focus,Box("ProofText").Text);
+ }
+ static void ShowProof(){
+  changing=true;focus=proof.SelectedItem as Segment;
+  Box("ProofText").Text=focus==null?"":focus.Target;
+  Box("ProofSource").Text=focus==null?"":focus.Text;
+  Box("ProofText").IsReadOnly=focus==null||focus.Locked;
+  Btn("ProofLock").Content=focus!=null&&focus.Locked?"解锁":"保存并锁定";
+  changing=false;
+ }
+ static void FilterProof(){
+  if(current==null)return;
+  Flush();focus=null;
+  var q=Box("Query").Text;
+  proof.ItemsSource=current.Rows.Where(r=>(Get<CheckBox>("OnlyOpen").IsChecked!=true||!r.Locked)&&
+   String.Join(" ",r.Text,r.Role,r.Location,r.Target).IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0).ToList();
+  proof.SelectedIndex=proof.Items.Count>0?0:-1;ShowProof();
+ }
+ static string Tokens(string s){
+  return String.Join("|",Regex.Matches(s,@"\\(?:[A-Za-z]+\[\d+\]|.)|\[[^\]\r\n]+\]|\{[^}\r\n]+\}|%\d*[$]?[sdif]").Cast<Match>().Select(m=>m.Value).OrderBy(x=>x));
+ }
+ static string Issue(Segment s){
+  if(String.IsNullOrWhiteSpace(s.Target))return "空译文";
+  if(Tokens(s.Text)!=Tokens(s.Target))return "变量或控制符不一致";
+  if(s.Text==s.Target)return "原译相同";
+  if(s.Target.Length>Math.Max(80,s.Text.Length*3))return "检查长度";
+  if(String.Join(",",Regex.Matches(s.Text,@"\d+").Cast<Match>())!=String.Join(",",Regex.Matches(s.Target,@"\d+").Cast<Match>()))return "数字变化";
+  return "";
+ }
+ static string Csv(string s){
+  s=s??"";if(Regex.IsMatch(s,@"^[\s]*[=+@'-]"))s="'"+s;
+  return "\""+s.Replace("\"","\"\"")+"\"";
+ }
+ static void WriteRows(string path){
+  using(var writer=new StreamWriter(new FileStream(path,FileMode.CreateNew),new UTF8Encoding(true))){
+   writer.WriteLine("Location,Role,Text,Target,Locked");
+   foreach(var r in current.Rows)writer.WriteLine(String.Join(",",new[]{r.Location,r.Role,r.Text,r.Target,r.Locked.ToString()}.Select(Csv)));
+  }
+ }
+ static int Merge(string path){
+  var index=current.Rows.ToDictionary(r=>r.Location);
+  var updates=new Dictionary<Segment,string>();
+  using(var csv=new TextFieldParser(path,Encoding.UTF8,true)){
+   csv.SetDelimiters(",");csv.TrimWhiteSpace=false;
+   if(String.Join(",",csv.ReadFields())!="Location,Role,Text,Target,Locked")throw new Exception("列名与工程不符");
+   while(!csv.EndOfData){
+    var a=csv.ReadFields().Select(x=>x.StartsWith("'")?x.Substring(1):x).ToArray();
+    Segment row;
+    if(a.Length!=5||!index.TryGetValue(a[0],out row)||row.Text!=a[2])throw new Exception("原文或位置不符，未合并。");
+    if(!row.Locked&&a[3]!=""&&a[3]!=row.Target)updates.Add(row,a[3]);
+   }
+  }
+  foreach(var u in updates)Change(u.Key,u.Value);
+  return updates.Count;
+ }
+ static void SetupProof(){
+  proof=Get<DataGrid>("ProofGrid");
+  proof.SelectionChanged+=delegate{Flush();ShowProof();};
+  Box("ProofText").LostFocus+=delegate{Flush();if(focus!=null){Checkpoint();proof.Items.Refresh();}};
+  Box("Query").TextChanged+=delegate{FilterProof();};
+  Get<CheckBox>("OnlyOpen").Click+=delegate{FilterProof();};
+  Btn("ProofNext").Click+=delegate{
+   if(focus==null)return;Flush();if(!Checkpoint())return;
+   if(proof.SelectedIndex+1<proof.Items.Count)proof.SelectedIndex++;
+   proof.ScrollIntoView(proof.SelectedItem);Box("ProofText").Focus();
+  };
+  Btn("ProofLock").Click+=delegate{
+   if(focus==null)return;Flush();
+   if(!focus.Locked&&String.IsNullOrWhiteSpace(focus.Target)){Say("请先填写译文。");return;}
+   focus.Locked=!focus.Locked;Checkpoint();proof.Items.Refresh();ShowProof();
+   if(Get<CheckBox>("OnlyOpen").IsChecked==true)FilterProof();
+  };
+  Btn("Undo").Click+=delegate{
+   if(focus==null||focus.Locked||focus.History.Count==0)return;
+   focus.Target=focus.History.Last();focus.History.RemoveAt(focus.History.Count-1);ShowProof();Checkpoint();proof.Items.Refresh();
+  };
+  Btn("Replace").Click+=delegate{
+   string q=Box("Query").Text;if(q==""){Say("请在搜索框输入待替换内容。");return;}
+   var value=EditText("替换全部未锁定译文中的「"+q+"」为","");if(value==null)return;
+   foreach(var r in current.Rows.Where(x=>!String.IsNullOrEmpty(x.Target)))Change(r,r.Target.Replace(q,value));
+   ShowProof();Checkpoint();FilterProof();
+  };
+  Btn("Check").Click+=delegate{
+   var issues=current.Rows.Select(x=>new{Row=x,Error=Issue(x)}).Where(x=>x.Error!="").ToList();
+   Say(issues.Count+" 条待检查。"+String.Join("  ",issues.Take(3).Select(x=>x.Row.Location+" "+x.Error)));
+   if(issues.Count>0){proof.ItemsSource=issues.Select(x=>x.Row).ToList();proof.SelectedIndex=0;}
+  };
+  Btn("Share").Click+=delegate{
+   var d=new Microsoft.Win32.SaveFileDialog{Filter="Excel 可读 CSV|*.csv",FileName="proof.csv"};
+   try{if(d.ShowDialog(w)==true){WriteRows(d.FileName);Say("已导出校对表。");}}catch(Exception e){Say(e.Message);}
+  };
+  Btn("Exchange").Click+=delegate{
+   var d=new Microsoft.Win32.OpenFileDialog{Filter="校对表|*.csv"};
+   try{if(d.ShowDialog(w)==true){int n=Merge(d.FileName);ShowProof();Checkpoint();FilterProof();Say("已更新 "+n+" 条。");}}catch(Exception e){Say(e.Message);}
+  };
+ }
+}

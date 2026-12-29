@@ -7,7 +7,7 @@
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#16233D" Width="190" Padding="18,32"><DockPanel>
 <TextBlock DockPanel.Dock="Top" Foreground="White" FontWeight="Bold" FontSize="21" Margin="0,0,0,40">VNTranslate</TextBlock>
-<TextBlock DockPanel.Dock="Bottom" Foreground="#A1B8E8" FontSize="13">LOCAL   /   v0.5.0</TextBlock>
+<TextBlock DockPanel.Dock="Bottom" Foreground="#A1B8E8" FontSize="13">LOCAL   /   v0.6.0</TextBlock>
 <StackPanel><Button Name="Library" Content="游戏库"/><Button Name="ExtractPage" Content="文本提取"/><Button Name="TranslatePage" Content="文本翻译"/><Button Name="Review" Content="校对工作台"/><Button Name="Settings" Content="翻译设置"/></StackPanel>
 </DockPanel></Border>
 <DockPanel Margin="32">
@@ -39,6 +39,28 @@
 <DataGridTextColumn Header="译文" Binding="{Binding Target}" Width="2*"/><DataGridTextColumn Header="原文" Binding="{Binding Text}" Width="3*"/>
 </DataGrid.Columns>
 </DataGrid>
+</DockPanel>
+<DockPanel Name="ProofPanel">
+<WrapPanel DockPanel.Dock="Top">
+<TextBox Name="Query" Width="180" ToolTip="搜索原文、译文、位置或角色"/>
+<CheckBox Name="OnlyOpen" VerticalAlignment="Center" Margin="8" Content="未锁定"/>
+<Button Name="Replace" Content="替换译文"/>
+<Button Name="Exchange" Content="导入校对"/>
+<Button Name="Share" Content="导出校对"/>
+</WrapPanel>
+<StackPanel DockPanel.Dock="Bottom">
+<TextBox Name="ProofSource" IsReadOnly="True" Height="56" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+<TextBox Name="ProofText" Height="76" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
+<WrapPanel><Button Name="ProofNext" Content="保存并下一条"/><Button Name="ProofLock" Content="锁定"/><Button Name="Undo" Content="撤销记录"/><Button Name="Check" Content="质量检查"/></WrapPanel>
+</StackPanel>
+<DataGrid Name="ProofGrid" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single" HeadersVisibility="Column" RowHeight="32" Background="White">
+<DataGrid.Columns>
+<DataGridCheckBoxColumn Header="锁定" Binding="{Binding Locked}"/>
+<DataGridTextColumn Header="位置" Binding="{Binding Location}" Width="*"/>
+<DataGridTextColumn Header="角色" Binding="{Binding Role}" Width="80"/>
+<DataGridTextColumn Header="原文" Binding="{Binding Text}" Width="2*"/>
+<DataGridTextColumn Header="译文" Binding="{Binding Target}" Width="2*"/>
+</DataGrid.Columns></DataGrid>
 </DockPanel>
 <DockPanel Name="Editor">
 <TextBlock Name="Count" DockPanel.Dock="Top" Margin="0,0,0,14"/>

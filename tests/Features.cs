@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Threading.Tasks;
 partial class App {
@@ -18,6 +18,10 @@ partial class App {
   if(RunBatch(mock).Result!=1||calls!=2||current.Rows[1].Target!="A")return 11;
   current.Rows[0].Target=null;
   if(RunBatch(mock).Result!=1||calls!=2)return 12;
-  return 0;
+  Page(1);proof.SelectedIndex=0;Box("ProofText").Text="校对，\"好\"";
+  Flush();var output=Path.Combine(Path.GetDirectoryName(file),"test.csv");WriteRows(output);
+  Change(current.Rows[0],"临时");Change(current.Rows[1],"覆盖");
+  if(Merge(output)!=1||current.Rows[1].Target!="A"||Issue(new Segment{Text="[a]",Target="b"})=="")return 13;
+  ShowProof();Page(4);return 0;
  }
 }

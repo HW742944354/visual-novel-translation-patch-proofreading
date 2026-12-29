@@ -56,11 +56,15 @@ partial class App {
  static void Capture(){
   if(row>=0&&!p.Locked[row])p.Draft[row]=Box("Draft").Text;
  }
- static string[] nav={"Library","Review","Settings","TranslatePage","ExtractPage"}, panels={"Games","Editor","ConfigScroll","Translator","ExtractionPanel"};
+ static string[] nav={"Library","Review","Settings","TranslatePage","ExtractPage"}, panels={"Games","ProofPanel","ConfigScroll","Translator","ExtractionPanel"};
  static void Page(int n){
   for(int i=0;i<nav.Length;i++){
    Get<FrameworkElement>(panels[i]).Visibility=i==n?Visibility.Visible:Visibility.Collapsed;
    Btn(nav[i]).Background=new System.Windows.Media.SolidColorBrush(i==n?System.Windows.Media.Color.FromRgb(54,90,205):System.Windows.Media.Color.FromRgb(22,35,61));
+  }
+  if(n==1){
+   if(current==null||current.Rows.Count==0){Get<FrameworkElement>("ProofPanel").Visibility=Visibility.Collapsed;Get<FrameworkElement>("Editor").Visibility=Visibility.Visible;}
+   else FilterProof();
   }
   Get<TextBlock>("Heading").Text=Btn(nav[n]).Content.ToString();
   Say(new[]{"双击启动游戏。移出列表会保留历史时长，不删除游戏文件。","切换行或关闭窗口时自动保存译文。",p.Secret==""?"尚未保存密钥":"已保存密钥","缓存未命中时将发送原文和翻译偏好至 "+(p.Url==""?"尚未配置的服务，请先保存设置":p.Url+" · "+p.Model),"仅本地读取。导出结果包含原文及来源，请留意隐私。"}[n]);
@@ -73,7 +77,7 @@ partial class App {
    lines.Items.Add(new ListBoxItem());
   }
   Btn("TranslatePage").Click+=delegate{Page(3);};Btn("Demo").Click+=delegate{Page(1);};
-  SetupExtraction();SetupLauncher();lines.SelectionChanged+=delegate{
+  SetupProof();SetupExtraction();SetupLauncher();lines.SelectionChanged+=delegate{
    if(lines.SelectedIndex<0)return;
    if(row>=0){Capture();Save();}
    row=lines.SelectedIndex;
@@ -89,7 +93,7 @@ partial class App {
   Btn("Go").Click+=async delegate{await Translate(false,false);};
   Btn("Manual").Click+=async delegate{await Translate(false,true);};
   Box("Input").TextChanged+=delegate{Box("Output").Clear();};
-  w.Closing+=(s,e)=>{if(busy){stop=true;Say("等待当前请求结束后再退出。");e.Cancel=true;return;}if(!Checkpoint()){e.Cancel=true;return;}
+  w.Closing+=(s,e)=>{Flush();if(busy){stop=true;Say("等待当前请求结束后再退出。");e.Cancel=true;return;}if(!Checkpoint()){e.Cancel=true;return;}
    if(running.Count>0)Tick();
    if(running.Count>0){
     if(MessageBox.Show("退出助手将停止计时，游戏继续运行。仍要退出吗？","VNTranslate",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){e.Cancel=true;return;}
