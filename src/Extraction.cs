@@ -93,6 +93,9 @@ public class Extraction {
    }else throw new IOException("格式不支持");
   }catch(Exception e){Rows.RemoveRange(before,Rows.Count-before);Errors.Add(name+" · "+e.Message);}
  }
+ public static bool IsXp3(string root){
+  return File.Exists(Path.Combine(root,"data.xp3"))&&(File.Exists(Path.Combine(root,"plugin","KAGParserEx.dll"))||File.Exists(Path.Combine(root,"patch.xp3")));
+ }
  public static Extraction Scan(string root){
   var result=new Extraction{Engine="未识别"};
   string game=Path.Combine(root,"game");
@@ -147,6 +150,7 @@ public class Extraction {
     }
    }
   }
+  if(result.Rows.Count==0&&IsXp3(root))result.Engine="吉里吉里 / KAG · XP3 封包";
   if(result.Rows.Count==0&&(result.Engine=="未识别"||result.Engine.StartsWith("Unity")))return AdapterCatalog.Scan(root,AdapterCatalog.Folder)??result;
   return result;
  }

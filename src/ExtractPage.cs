@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
@@ -32,7 +32,7 @@ partial class App {
    });
    grid.ItemsSource=current.Rows;
    summary.Text=(scan?Path.GetFileName(path)+"   /   ":"")+current.Engine+"    ·    "+current.Rows.Count+" 条"+
-    (current.Errors.Count>0?"    ·    "+current.Errors.Count+" 项异常，悬停查看":current.Rows.Count==0?"    ·    未发现可读对白，可手动导入源码":"");
+    (current.Errors.Count>0?"    ·    "+current.Errors.Count+" 项异常，悬停查看":current.Engine.Contains("XP3")?"    ·    未发现明文脚本，请从游戏库进入实时翻译。":current.Rows.Count==0?"    ·    未发现可读对白，可手动导入源码":"");
    if(current.Errors.Count>0)summary.ToolTip=String.Join("\n",current.Errors);
    Btn("Export").IsEnabled=current.Rows.Count>0;
   }catch(Exception e){summary.Text="读取失败："+e.Message;}

@@ -39,4 +39,7 @@ if($adapted.Rows.Count -ne 2){throw 'Custom adapter failed'}
 Write-Sample 'invalid/project.json' '{"Name":"Custom","Marker":"dialog.txt","Files":["../dialog.txt"]}'
 $invalid=[AdapterCatalog]::Scan($root,"$root\invalid")
 if($invalid.Errors.Count -ne 1 -or $invalid.Rows.Count -ne 0){throw 'Unexpected file access'}
-'PASS: adapters, RenPy, MV, MZ, TXT, CSV, JSON, malformed file isolation'
+Write-Sample 'xp/data.xp3' ''
+Write-Sample 'xp/plugin/KAGParserEx.dll' ''
+if([Extraction]::Scan("$root\xp").Engine -notlike '*XP3*'){throw 'XP3 detection'}
+'PASS: XP3, adapters, RenPy, MV, MZ, TXT, CSV, JSON, malformed file isolation'

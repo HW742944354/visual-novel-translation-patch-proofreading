@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -17,6 +17,7 @@ partial class App {
   return operation.GetResults();
  }
  static async Task<string> Recognize(Drawing.Bitmap image,string tag){
+  if(tag==Japanese.English)return await Task.Run(()=>Japanese.ReadEnglish(image));
   if(tag==Japanese.Label)return await Task.Run(()=>Japanese.Read(image));
   var engine=OcrEngine.TryCreateFromLanguage(new Windows.Globalization.Language(tag));
   if(engine==null)throw new IOException("请安装所需 OCR 语言包");
@@ -43,9 +44,10 @@ partial class App {
  static void SetupOcr(){
   var langs=Get<ComboBox>("Languages");
   try{
+   if(Japanese.HasEnglish)langs.Items.Add(Japanese.English);
    if(Japanese.Installed)langs.Items.Add(Japanese.Label);
    foreach(var lang in OcrEngine.AvailableRecognizerLanguages)langs.Items.Add(lang.LanguageTag);
-   langs.SelectedIndex=0;
+   langs.SelectedIndex=Japanese.Installed?langs.Items.IndexOf(Japanese.Label):0;
   }catch{Btn("Region").IsEnabled=false;}
   Btn("Region").Click+=delegate{
    if(langs.SelectedItem==null){LiveStatus("请安装 Windows OCR 语言包。");return;}

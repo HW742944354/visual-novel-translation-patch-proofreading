@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Windows;
 using System.Threading.Tasks;
@@ -56,6 +56,14 @@ partial class App {
    var task=Task.Run(()=>Recognize(image,"zh-Hans-CN"));
    if(!task.Wait(12000)||!task.Result.Contains("游"))return 18;
    File.WriteAllText(Path.Combine(root,"ocr.txt"),task.Result);
+   if(Japanese.HasEnglish){
+    using(var g=System.Drawing.Graphics.FromImage(image)){
+     g.Clear(System.Drawing.Color.White);
+     using(var font=new System.Drawing.Font("Arial",28))g.DrawString("Spring is here.",font,System.Drawing.Brushes.Black,12,12);
+    }
+    var en=Japanese.ReadEnglish(image);File.AppendAllText(Path.Combine(root,"ocr.txt")," / "+en);
+    if(!en.Contains("Spring is here"))return 25;
+   }
    if(Japanese.Installed){
     using(var g=System.Drawing.Graphics.FromImage(image)){
      g.Clear(System.Drawing.Color.White);
