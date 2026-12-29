@@ -1,0 +1,6 @@
+*.db*
+profile.xml*
+*.log
+.env*
+bin/
+obj/

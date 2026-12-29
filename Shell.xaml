@@ -7,8 +7,8 @@
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#16233D" Width="190" Padding="18,32"><DockPanel>
 <TextBlock DockPanel.Dock="Top" Foreground="White" FontWeight="Bold" FontSize="21" Margin="0,0,0,40">VNTranslate</TextBlock>
-<TextBlock DockPanel.Dock="Bottom" Foreground="#A1B8E8" FontSize="13">LOCAL   /   v0.1.0</TextBlock>
-<StackPanel><Button Name="Library" Content="游戏库"/><Button Name="Review" Content="校对工作台"/><Button Name="Settings" Content="翻译设置"/></StackPanel>
+<TextBlock DockPanel.Dock="Bottom" Foreground="#A1B8E8" FontSize="13">LOCAL   /   v0.2.0</TextBlock>
+<StackPanel><Button Name="Library" Content="游戏库"/><Button Name="TranslatePage" Content="文本翻译"/><Button Name="Review" Content="校对工作台"/><Button Name="Settings" Content="翻译设置"/></StackPanel>
 </DockPanel></Border>
 <DockPanel Margin="32">
 <TextBlock Name="Heading" DockPanel.Dock="Top" FontSize="28" FontWeight="Bold" Margin="0,0,0,18"/>
@@ -27,11 +27,19 @@
 <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0"><TextBlock Name="Original" FontSize="18"/><TextBox Name="Draft" AcceptsReturn="True" TextWrapping="Wrap" Height="85" VerticalScrollBarVisibility="Auto"/><StackPanel Orientation="Horizontal"><Button Name="Next" Content="保存并下一条"/><Button Name="Lock" Background="#576B89"/></StackPanel></StackPanel>
 <ListBox Name="Lines"/>
 </DockPanel>
-<StackPanel Name="Config">
-<TextBlock Text="模型服务地址（OpenAI 兼容）"/><TextBox Name="Url"/>
-<TextBlock Text="模型名称"/><TextBox Name="Model"/>
+<Grid Name="Translator">
+<Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+<TextBlock Text="原文   /   输入或粘贴日语、英语等文本"/>
+<TextBox Grid.Row="1" Name="Input" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+<TextBlock Grid.Row="2" Text="译文   /   可直接编辑，保存后覆盖该条缓存"/>
+<TextBox Grid.Row="3" Name="Output" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+<StackPanel Grid.Row="4" Orientation="Horizontal"><Button Name="Go" Content="翻译"/><Button Name="Manual" Content="保存校对结果" Background="#576B89"/></StackPanel>
+</Grid>
+<ScrollViewer Name="ConfigScroll" VerticalScrollBarVisibility="Auto"><StackPanel Name="Config">
+<TextBlock Text="服务根地址（含版本路径，如 https://api.openai.com/v1）"/><TextBox Name="Url"/>
+<TextBlock Text="API Key   /   留空沿用同一地址的密钥，切换地址时自动清除"/><PasswordBox Name="Key" Padding="9" Margin="0,6"/><CheckBox Name="ClearKey" Content="清除已保存的密钥" Margin="0,0,0,10"/><TextBlock Text="模型名称"/><TextBox Name="Model"/>
 <TextBlock Text="翻译偏好"/><TextBox Name="Prompt" Height="105" TextWrapping="Wrap" AcceptsReturn="True"/>
-<TextBlock Text="本版仅保存配置，不会发送网络请求。请勿填写密钥。" Foreground="#536785"/>
-<Button Name="Save" Content="保存设置" HorizontalAlignment="Left" Margin="0,20"/>
-</StackPanel>
-</Grid></DockPanel></DockPanel></Window>
+<TextBlock Text="连接测试会保存设置并发送短请求，可能产生费用。" Foreground="#536785"/>
+<StackPanel Orientation="Horizontal"><Button Name="Save" Content="保存设置"/><Button Name="Test" Content="保存并测试连接"/></StackPanel>
+</StackPanel></ScrollViewer></Grid></DockPanel></DockPanel></Window>
+

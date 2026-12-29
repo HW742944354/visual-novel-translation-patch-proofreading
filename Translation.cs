@@ -1,0 +1,124 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Runtime.InteropServices;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows.Controls;
+
+static class Memory {
+ const string dll="winsqlite3.dll";
+ [DllImport(dll,CharSet=CharSet.Unicode)] static extern int sqlite3_open16(string path,out IntPtr db);
+ [DllImport(dll)] static extern int sqlite3_close(IntPtr db);
+ [DllImport(dll,CharSet=CharSet.Unicode)] static extern int sqlite3_prepare16_v2(IntPtr db,string sql,int n,out IntPtr stmt,IntPtr tail);
+ [DllImport(dll,CharSet=CharSet.Unicode)] static extern int sqlite3_bind_text16(IntPtr stmt,int i,string value,int n,IntPtr destructor);
+ [DllImport(dll)] static extern int sqlite3_step(IntPtr stmt);
+ [DllImport(dll)] static extern IntPtr sqlite3_column_text16(IntPtr stmt,int index);
+ [DllImport(dll)] static extern int sqlite3_finalize(IntPtr stmt);
+ static void Check(int code){if(code!=0)throw new IOException("SQLite 操作失败，错误码 "+code);}
+ static string Run(IntPtr db,string sql,params string[] values){
+  IntPtr stmt;
+  Check(sqlite3_prepare16_v2(db,sql,-1,out stmt,IntPtr.Zero));
+  try{
+   for(int i=0;i<values.Length;i++)Check(sqlite3_bind_text16(stmt,i+1,values[i],-1,new IntPtr(-1)));
+   int code=sqlite3_step(stmt);
+   if(code==100)return Marshal.PtrToStringUni(sqlite3_column_text16(stmt,0));
+   if(code!=101)Check(code);
+   return null;
+  }finally{sqlite3_finalize(stmt);}
+ }
+ public static string Access(string path,Profile p,string input,string output){
+  IntPtr db;
+  int result=sqlite3_open16(path,out db);
+  try{
+   Check(result);
+   Run(db,"CREATE TABLE IF NOT EXISTS translations(endpoint TEXT,model TEXT,prompt TEXT,source TEXT,target TEXT,PRIMARY KEY(endpoint,model,prompt,source))");
+   if(output==null)return Run(db,"SELECT target FROM translations WHERE endpoint=? AND model=? AND prompt=? AND source=?",p.Url,p.Model,p.Prompt,input);
+   return Run(db,"INSERT OR REPLACE INTO translations VALUES(?,?,?,?,?)",p.Url,p.Model,p.Prompt,input,output);
+  }finally{if(db!=IntPtr.Zero)sqlite3_close(db);}
+ }
+}
+
+partial class App {
+ static readonly HttpClient client=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(60)};
+ static string Database {get{return Path.Combine(Path.GetDirectoryName(file),"translations.db");}}
+ static string Protect(string key,string url){
+  if(key=="")return "";
+  return Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(key),Encoding.UTF8.GetBytes(url),DataProtectionScope.CurrentUser));
+ }
+ static async Task<string> Request(Profile config,string input,bool test){
+  Uri address;
+  if(!Uri.TryCreate(config.Url,UriKind.Absolute,out address)||address.UserInfo!=""||address.Query!=""||address.Fragment!=""||
+    (address.Scheme!="https"&&!(address.Scheme=="http"&&address.IsLoopback)))
+    throw new Exception("请填写 HTTPS 服务根地址，HTTP 仅限本机。");
+  if(config.Model=="")throw new Exception("请填写模型名称。");
+  var json=new JavaScriptSerializer();
+  string body=json.Serialize(new {model=config.Model,stream=false,messages=new[]{
+   new {role="system",content=test?"Reply OK.":"Translate the user text. Return only the translation. "+config.Prompt},
+   new {role="user",content=test?"ping":input}
+  }});
+  using(var req=new HttpRequestMessage(HttpMethod.Post,config.Url.TrimEnd('/')+"/chat/completions")){
+   if(config.Secret!=""){
+    var key=Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(config.Secret),Encoding.UTF8.GetBytes(config.Url),DataProtectionScope.CurrentUser));
+    req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",key);
+   }
+   req.Content=new StringContent(body,Encoding.UTF8,"application/json");
+   using(var response=await client.SendAsync(req)){
+    int code=(int)response.StatusCode;
+    if(!response.IsSuccessStatusCode)throw new Exception("HTTP "+code+" · "+(code==401||code==403?"请检查密钥与权限":code==429?"请求过多或额度不足":"请检查地址、模型和服务状态"));
+    string data=await response.Content.ReadAsStringAsync();
+    try{
+     var value=json.Deserialize<Reply>(data).choices[0].message.content;
+     if(!String.IsNullOrWhiteSpace(value))return value.Trim();
+    }catch(Exception){}
+    throw new Exception("没有收到有效文本，请检查 Chat Completions 接口格式。");
+   }
+  }
+ }
+ public class Reply {public Choice[] choices{get;set;}}
+ public class Choice {public Message message{get;set;}}
+ public class Message {public string content{get;set;}}
+ static bool Configure(){
+  string url=Box("Url").Text.Trim().TrimEnd('/');
+  var key=Get<PasswordBox>("Key");
+  try{
+   string secret=Get<CheckBox>("ClearKey").IsChecked==true?"":key.Password.Length>0?Protect(key.Password.Trim(),url):url==p.Url?p.Secret:"";
+   if(url!=p.Url||p.Model!=Box("Model").Text.Trim()||p.Prompt!=Box("Prompt").Text)Box("Output").Clear();
+   p.Url=url;p.Secret=secret;p.Model=Box("Model").Text.Trim();p.Prompt=Box("Prompt").Text;
+   Capture();if(!Save())return false;
+   key.Clear();Get<CheckBox>("ClearKey").IsChecked=false;
+   Say(secret==""?"已保存 · 未配置密钥":"已保存 · 密钥由 Windows 当前用户保护");
+   return true;
+  }catch(Exception){Say("密钥保存失败，请检查 Windows 用户环境。");return false;}
+ }
+ static async Task Translate(bool test,bool manual){
+  var input=Box("Input");var output=Box("Output");
+  var panel=Get<Panel>(test?"Config":"Translator");
+  try{
+   if(test&&!Configure())return;
+   if(!test&&String.IsNullOrWhiteSpace(input.Text))throw new Exception("请输入原文。");
+   if(manual){
+    if(String.IsNullOrWhiteSpace(output.Text))throw new Exception("译文不能为空。");
+    Memory.Access(Database,p,input.Text,output.Text);Say("已保存校对结果，下次优先使用。");return;
+   }
+   if(!test){
+    string cached=Memory.Access(Database,p,input.Text,null);
+    if(cached!=null){output.Text=cached;Say("已读取本地译文，未发送请求。");return;}
+   }
+   panel.IsEnabled=false;
+   foreach(string item in nav)Btn(item).IsEnabled=false;
+   Say("正在请求模型…");
+   string value=await Request(p,input.Text,test);
+   if(test){Say("连接成功 · 模型已返回文本");return;}
+   output.Text=value;Memory.Access(Database,p,input.Text,value);Say("翻译完成，已存入 SQLite。");
+  }catch(TaskCanceledException){Say("请求超时，请重试。");}
+  catch(HttpRequestException){Say("无法连接服务，请检查地址、网络和证书。");}
+  catch(FormatException){Say("请求格式错误，请检查 API 密钥。");}
+  catch(Exception e){Say(e.Message);}
+  finally{panel.IsEnabled=true;foreach(string item in nav)Btn(item).IsEnabled=true;}
+ }
+}
+

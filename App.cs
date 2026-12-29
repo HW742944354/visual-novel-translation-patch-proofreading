@@ -9,11 +9,11 @@ using System.Reflection;
 
 public class Profile {
  public List<string> Games=new List<string>();
- public string Url="",Model="",Prompt="译为自然的简体中文，保留变量和控制符。";
+ public string Secret="",Url="",Model="",Prompt="译为自然的简体中文，保留变量和控制符。";
  public string[] Draft={"雨停了。","赶得上末班车吗？","我们跑过去吧。"};
  public bool[] Locked=new bool[3];
 }
-class App {
+partial class App {
  static Window w;
  static Profile p=new Profile();
  static string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VNTranslate","profile.xml");
@@ -55,14 +55,14 @@ class App {
  static void Capture(){
   if(row>=0&&!p.Locked[row])p.Draft[row]=Box("Draft").Text;
  }
- static string[] nav={"Library","Review","Settings"}, panels={"Games","Editor","Config"};
+ static string[] nav={"Library","Review","Settings","TranslatePage"}, panels={"Games","Editor","ConfigScroll","Translator"};
  static void Page(int n){
-  for(int i=0;i<3;i++){
+  for(int i=0;i<nav.Length;i++){
    Get<FrameworkElement>(panels[i]).Visibility=i==n?Visibility.Visible:Visibility.Collapsed;
    Btn(nav[i]).Background=new System.Windows.Media.SolidColorBrush(i==n?System.Windows.Media.Color.FromRgb(54,90,205):System.Windows.Media.Color.FromRgb(22,35,61));
   }
   Get<TextBlock>("Heading").Text=Btn(nav[n]).Content.ToString();
-  Say(new[]{"本版仅登记游戏路径。示例工程与游戏文件相互独立。","切换行或关闭窗口时自动保存译文。","修改后请点击保存设置。"}[n]);
+  Say(new[]{"本版仅登记游戏路径。示例工程与游戏文件相互独立。","切换行或关闭窗口时自动保存译文。",p.Secret==""?"尚未保存密钥":"已保存密钥","缓存未命中时将发送原文和翻译偏好至 "+(p.Url==""?"尚未配置的服务，请先保存设置":p.Url+" · "+p.Model)}[n]);
  }
  static void Init(){
   using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("Shell.xaml"))w=(Window)XamlReader.Load(s);
@@ -71,7 +71,7 @@ class App {
    int j=i;Btn(nav[i]).Click+=delegate{Page(j);};
    lines.Items.Add(new ListBoxItem());
   }
-  Btn("Demo").Click+=delegate{Page(1);};
+  Btn("TranslatePage").Click+=delegate{Page(3);};Btn("Demo").Click+=delegate{Page(1);};
   Btn("Add").Click+=delegate{
    var d=new Microsoft.Win32.OpenFileDialog{Filter="游戏程序|*.exe"};
    if(d.ShowDialog(w)!=true)return;
@@ -93,9 +93,11 @@ class App {
   };
   Btn("Lock").Click+=delegate{Capture();p.Locked[row]=!p.Locked[row];Refresh();Save();};
   Box("Url").Text=p.Url;Box("Model").Text=p.Model;Box("Prompt").Text=p.Prompt;
-  Btn("Save").Click+=delegate{
-   p.Url=Box("Url").Text.Trim();p.Model=Box("Model").Text.Trim();p.Prompt=Box("Prompt").Text;Capture();Save();
-  };
+  Btn("Save").Click+=delegate{Configure();};
+  Btn("Test").Click+=async delegate{await Translate(true,false);};
+  Btn("Go").Click+=async delegate{await Translate(false,false);};
+  Btn("Manual").Click+=async delegate{await Translate(false,true);};
+  Box("Input").TextChanged+=delegate{Box("Output").Clear();};
   w.Closing+=(s,e)=>{Capture();if(!Save())e.Cancel=MessageBox.Show("保存失败，仍要退出吗？","VNTranslate",MessageBoxButton.YesNo)!=MessageBoxResult.Yes;};
   lines.SelectedIndex=0;ListGames();Page(0);
  }
@@ -109,6 +111,20 @@ class App {
     Btn("Lock").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     lines.SelectedIndex=1;Page(2);Box("Model").Text="local";
     Btn("Save").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    Page(3);Box("Input").Text="it's 雨。";
+    Box("Output").Text="下雨了。";Translate(false,true).Wait();Box("Output").Clear();Translate(false,false).Wait();
+    if(Box("Output").Text!="下雨了。")return 3;
+    if(args.Length==2){
+     var settings=new Profile{Url=args[1],Model="local",Secret=Protect("demo-key",args[1])};
+     System.Threading.SynchronizationContext.SetSynchronizationContext(null);
+     Request(settings,"",true).GetAwaiter().GetResult();
+     string result=Request(settings,"こんにちは",false).GetAwaiter().GetResult();
+     if(result!="你好")return 4;
+     Memory.Access(Database,settings,"こんにちは",result);
+     if(Memory.Access(Database,settings,"こんにちは",null)!=result)return 5;
+     try{Request(settings,"",true).GetAwaiter().GetResult();return 6;}
+     catch(Exception error){if(!error.Message.Contains("401"))throw;}
+    }
     w.Close();p=new Profile();Load();
     return p.Games.Count==1&&p.Locked[0]&&p.Draft[0]=="测试"&&p.Model=="local"?0:2;
    }
@@ -116,4 +132,6 @@ class App {
   }catch(Exception ex){if(test)File.WriteAllText("test-error.log",ex.ToString());else MessageBox.Show(ex.Message+"\n配置路径："+file);return 1;}
  }
 }
+
+
 
