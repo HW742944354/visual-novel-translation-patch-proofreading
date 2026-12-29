@@ -39,7 +39,11 @@ public static class OutlinedText {
   // Strip clear background-artifact currency/symbol specks inside English OCR (never touch accented letters like é)
   s=Regex.Replace(s,@"[€£¥¢®©™§°¤]","");
   s=Regex.Replace(s,@"\s{2,}"," ").Trim();
-  // Repair common English Tesseract misreads of Japanese corner brackets 「...」 without breaking [tag] or normal (...)
+  // Repair box-drawing corner ┌ (U+250C) misread for 「
+  if(s.StartsWith("┌"))s="「"+s.Substring(1).TrimStart();
+  // Repair trailing 」 misread as uppercase J right after sentence punctuation (e.g. ".J", "!J", "?J")
+  s=Regex.Replace(s,@"([.!?…])J$","$1」");
+  // Repair common English Tesseract/RapidOCR misreads of Japanese corner brackets 「...」 without breaking [tag] or normal (...)
   if(s.Length>3){
    bool isVarTag=s.StartsWith("[")&&s.EndsWith("]")&&!s.Contains(" ");
    bool isRealParen=s.StartsWith("(")&&s.EndsWith(")");
@@ -61,6 +65,10 @@ public static class OutlinedText {
     s=s.Substring(0,s.Length-1).TrimEnd()+"」";
    }
   }
+  // Repair closing 」 misread as ! after a period on an opened 「 quote (e.g. 「Wait.! -> 「Wait.」)
+  if(s.StartsWith("「")&&!s.Contains("」")&&s.EndsWith(".!"))s=s.Substring(0,s.Length-1)+"」";
+  // Repair opening 「 glued onto a capitalized word as leading I (e.g. IWait...」 / II'm...」)
+  if(s.EndsWith("」")&&!s.Contains("「")&&Regex.IsMatch(s,@"^I([A-Z][a-z]|I['\s])"))s="「"+s.Substring(1);
   // Repair leading or standalone pronoun I misread as vertical bar |
   s=Regex.Replace(s,@"^([「『]?)\s*\|(\s+[A-Za-z])","$1I$2");
   s=Regex.Replace(s,@"(\s)\|(\s+[a-z])","$1I$2");

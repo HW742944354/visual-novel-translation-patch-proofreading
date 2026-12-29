@@ -79,6 +79,10 @@ try {
     if([OutlinedText]::Normalize('Hello [note].') -ne 'Hello [note].'){throw 'Normalize corrupted inline brackets'}
     if([OutlinedText]::Normalize('Choice A] [Choice B') -ne 'Choice A] [Choice B'){throw 'Normalize corrupted paired brackets'}
     if([OutlinedText]::Normalize('Section 2]') -ne 'Section 2]'){throw 'Normalize corrupted non-dialogue trailing bracket'}
+    if([OutlinedText]::Normalize('┌Hello world.J') -ne '「Hello world.」'){throw 'Normalize failed ┌ or .J bracket repair'}
+    if([OutlinedText]::Normalize('「Stop right there!J') -ne '「Stop right there!」'){throw 'Normalize failed !J bracket repair'}
+    if([OutlinedText]::Normalize('「Wait a second.!') -ne '「Wait a second.」'){throw 'Normalize failed .! bracket repair'}
+    if([OutlinedText]::Normalize('IWait a minute.」') -ne '「Wait a minute.」'){throw 'Normalize failed leading I-glued 「 repair'}
     if([OutlinedText]::Normalize('Wait € here.') -ne 'Wait here.'){throw 'Normalize failed noise symbol strip'}
     if([OutlinedText]::Normalize('| am here.') -ne 'I am here.'){throw 'Normalize failed leading I repair'}
     if([OutlinedText]::EditDistance('/Hello world.|','(Hello world.|') -ne 1){throw 'EditDistance check failed'}

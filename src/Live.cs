@@ -41,7 +41,10 @@ partial class App {
  static string CurrentSpeakerDisplay(){return CurrentRoleBadge();}
  static string NormalizeSpeakerKey(string name){
   if(String.IsNullOrWhiteSpace(name))return "";
-  return System.Text.RegularExpressions.Regex.Replace(name.Trim(),@"[「」『』\[\]\|:：。.\s+*~^•●◦○·€£¥¢®©™§°¤!?—–-]+","").Trim();
+  string s=System.Text.RegularExpressions.Regex.Replace(name.Trim(),@"[「」『』\[\]\|:：。.\s+*~^•●◦○·€£¥¢®©™§°¤!?—–-]+","").Trim();
+  // Strip single stray lowercase decoration glyph glued before capitalized name (e.g. "cYuma" -> "Yuma")
+  if(s.Length>=4&&s[0]>='a'&&s[0]<='z'&&s[1]>='A'&&s[1]<='Z')s=s.Substring(1);
+  return s;
  }
  static bool IsThoughtBracket(string text){
   string t=(text??"").Trim();
@@ -50,7 +53,8 @@ partial class App {
  static bool IsSpokenQuote(string text){
   string t=(text??"").Trim();
   if(t.Length==0)return false;
-  if(t.StartsWith("「")||t.StartsWith("『")||t.StartsWith("“")||t.StartsWith("\""))return true;
+  if(t.StartsWith("「")||t.StartsWith("『")||t.StartsWith("┌")||t.StartsWith("“")||t.StartsWith("\""))return true;
+  if(t.StartsWith("[")&&t.Contains(" ")&&!t.EndsWith("]"))return true;
   if(t.EndsWith("」")||t.EndsWith("』")||t.EndsWith("”"))return true;
   if((t.StartsWith("...")||t.StartsWith("…"))&&(t.Contains("」")||t.Contains("』")))return true;
   return false;
@@ -104,7 +108,13 @@ partial class App {
   bool quote=IsSpokenQuote(text);
   if(hasSpk){
    UpdateSpeaker(capturedSpeaker);
-   currentLineKind=thought?"thought":"spoken";
+   if(thought){currentLineKind="thought";}
+   else if(quote){currentLineKind="spoken";}
+   else{
+    // Unquoted text while nameplate is still visible can be protagonist inner thought or fading nameplate!
+    currentLineKind="spoken";
+    askRoleTag=p.SmartRole;
+   }
   }else if(thought){
    currentSpeakerSrc="";currentSpeakerTarget="";
    currentLineKind="thought";
@@ -208,7 +218,7 @@ partial class App {
   var hint="输入来自视觉小说 OCR，可能因阴影或花哨字体存在少量误识（如破损引号、| 误作 I、背景噪点符号或个别字母错漏）。请结合语境与前文静默推测正确原文后再译为自然简体中文，仅输出中文译文。";
   var ctx=recentLines.Count>0?"\n前文（仅供参考，不要翻译）：\n"+String.Join("\n",recentLines):"";
   var spk=!String.IsNullOrEmpty(currentSpeakerSrc)?"\n说话人："+currentSpeakerSrc+(!String.IsNullOrEmpty(currentSpeakerTarget)&&currentSpeakerTarget!=currentSpeakerSrc?"（译名："+currentSpeakerTarget+"）":""):"";
-  var roleTag=askRoleTag?"\n此句无姓名框且无引号。请在译文最开头先输出一个标签：[旁白]（客观环境/动作/时间叙述）或 [心声]（第一人称内心独白/心理活动/自言自语/情绪疑问），紧接着输出自然简体中文译文，不要额外解释。":"";
+  var roleTag=askRoleTag?"\n此句无引号，请根据语境判断归属并在译文最开头输出一个标签：[旁白]（客观环境/动作/时间叙述）、[心声]（第一人称内心独白/心理活动/自言自语/情绪疑问）或 [对白]（角色直接开口说出的话），紧接着输出自然简体中文译文，并完整保留原文的感叹号、问号、省略号等情绪标点，不要额外解释。":"";
   var t=terms.Length>0?"\n术语：\n"+terms:"";
   return new Profile{Url=liveProfile.Url,Protocol=liveProfile.Protocol,BackupModel=liveProfile.BackupModel,Model=liveProfile.Model,Secret=liveProfile.Secret,MemoryScope=liveProfile.MemoryScope,Prompt=liveProfile.Prompt+"\n"+hint+spk+roleTag+t+ctx};
  }

@@ -24,6 +24,7 @@ partial class App {
  [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hWnd,int id);
  static Border overlayCard,fastCard;
  static TextBlock speakerLabel,dragHint,resizeGlyph;
+ static Button overlayCloseBtn,fastCloseBtn;
  static Window fastOverlay;
  static TextBlock fastCaption,fastSpeakerLabel,fastDragHint,fastResizeGlyph;
  static string lastFastText="";
@@ -97,6 +98,7 @@ partial class App {
    }
    if(dragHint!=null)dragHint.Visibility=tv;
    if(resizeGlyph!=null)resizeGlyph.Visibility=tv;
+   if(overlayCloseBtn!=null)overlayCloseBtn.Visibility=tv;
    foreach(var th in resizeThumbs)th.Visibility=tv;
    ApplyFittedFont(overlay,caption,speakerLabel,p.OverlayAutoFont,p.OverlayFontSize);
    SetWinExClickThrough(overlay,p.OverlayClickThrough);
@@ -109,6 +111,7 @@ partial class App {
    }
    if(fastDragHint!=null)fastDragHint.Visibility=tv;
    if(fastResizeGlyph!=null)fastResizeGlyph.Visibility=tv;
+   if(fastCloseBtn!=null)fastCloseBtn.Visibility=tv;
    foreach(var th in fastThumbs)th.Visibility=tv;
    ApplyFittedFont(fastOverlay,fastCaption,fastSpeakerLabel,p.OverlayAutoFont,Math.Max(14,p.OverlayFontSize-2));
    SetWinExClickThrough(fastOverlay,p.OverlayClickThrough);
@@ -190,7 +193,18 @@ partial class App {
   list.Add(t);
   return t;
  }
- static Grid BuildOverlayRoot(Func<Window> getWin,Border card,TextBlock glyph,List<Thumb> thumbs){
+ static Button MakeCloseBtn(string tip,Action onClose){
+  var b=new Button{
+   Content="×",Width=22,Height=22,Padding=new Thickness(0,-2,0,0),Margin=new Thickness(0,6,9,0),
+   HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,
+   Background=new SolidColorBrush(Color.FromArgb(170,180,60,70)),Foreground=Brushes.White,
+   FontSize=14,FontWeight=FontWeights.Bold,Cursor=Cursors.Hand,ToolTip=tip
+  };
+  Panel.SetZIndex(b,10);
+  b.Click+=delegate{onClose();};
+  return b;
+ }
+ static Grid BuildOverlayRoot(Func<Window> getWin,Border card,TextBlock glyph,Button closeBtn,List<Thumb> thumbs){
   var root=new Grid();
   root.Children.Add(card);
   root.Children.Add(glyph);
@@ -202,6 +216,7 @@ partial class App {
   root.Children.Add(MakeGripFor(getWin,thumbs,Cursors.SizeNESW,HorizontalAlignment.Right,VerticalAlignment.Top,14,14,false,true,true,false));
   root.Children.Add(MakeGripFor(getWin,thumbs,Cursors.SizeNESW,HorizontalAlignment.Left,VerticalAlignment.Bottom,14,14,true,false,false,true));
   root.Children.Add(MakeGripFor(getWin,thumbs,Cursors.SizeNWSE,HorizontalAlignment.Right,VerticalAlignment.Bottom,18,18,false,true,false,true));
+  root.Children.Add(closeBtn);
   return root;
  }
  static void ClampPos(ref double left,ref double top,double wVal,double hVal,double yOffset){
@@ -221,9 +236,9 @@ partial class App {
    Effect=new DropShadowEffect{Color=Colors.Black,BlurRadius=4,ShadowDepth=1,Opacity=0.95}
   };
   dragHint=new TextBlock{
-   Text="⋮⋮ 拖动 / 拖拽边缘缩放",Foreground=new SolidColorBrush(Color.FromArgb(150,180,210,235)),
+   Text="⋮⋮ 拖动 / 缩放",Foreground=new SolidColorBrush(Color.FromArgb(150,180,210,235)),
    FontSize=11,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,
-   IsHitTestVisible=false,Margin=new Thickness(0,1,4,0)
+   IsHitTestVisible=false,Margin=new Thickness(0,1,28,0)
   };
   caption=new TextBlock{
    Foreground=Brushes.White,FontSize=p.OverlayFontSize,FontWeight=FontWeights.Medium,
@@ -241,7 +256,8 @@ partial class App {
   body.Children.Add(header);body.Children.Add(caption);
   overlayCard=new Border{CornerRadius=new CornerRadius(10),Padding=new Thickness(16,10,16,10),Cursor=Cursors.SizeAll,Child=body};
   resizeGlyph=new TextBlock{Text="◢",Foreground=new SolidColorBrush(Color.FromArgb(180,124,218,245)),FontSize=12,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,5,3),IsHitTestVisible=false};
-  var root=BuildOverlayRoot(()=>overlay,overlayCard,resizeGlyph,resizeThumbs);
+  overlayCloseBtn=MakeCloseBtn("关闭主字幕窗（F10 重新打开）",()=>{SaveOverlayBounds();if(overlay!=null)overlay.Close();});
+  var root=BuildOverlayRoot(()=>overlay,overlayCard,resizeGlyph,overlayCloseBtn,resizeThumbs);
   double left=p.OverlayLeft,top=p.OverlayTop;
   ClampPos(ref left,ref top,p.OverlayWidth,p.OverlayHeight,90);
   overlay=new Window{
@@ -265,7 +281,7 @@ partial class App {
   menu.Items.Add(miDual);menu.Items.Add(miSpk);menu.Items.Add(miAuto);menu.Items.Add(miThrough);menu.Items.Add(miHide);
   overlayCard.ContextMenu=menu;
   overlay.SourceInitialized+=delegate{ApplyOverlayStyle();};
-  overlay.Closed+=delegate{overlay=null;overlayCard=null;caption=null;speakerLabel=null;dragHint=null;resizeGlyph=null;resizeThumbs.Clear();};
+  overlay.Closed+=delegate{overlay=null;overlayCard=null;caption=null;speakerLabel=null;dragHint=null;resizeGlyph=null;overlayCloseBtn=null;resizeThumbs.Clear();};
   Display();ApplyOverlayStyle();overlay.Show();
  }
  static void ToggleFastOverlay(){
@@ -280,7 +296,7 @@ partial class App {
   fastDragHint=new TextBlock{
    Text="⋮⋮ 快译窗",Foreground=new SolidColorBrush(Color.FromArgb(165,245,200,130)),
    FontSize=11,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,
-   IsHitTestVisible=false,Margin=new Thickness(0,1,4,0)
+   IsHitTestVisible=false,Margin=new Thickness(0,1,28,0)
   };
   fastCaption=new TextBlock{
    Foreground=new SolidColorBrush(Color.FromRgb(255,248,230)),FontSize=Math.Max(14,p.OverlayFontSize-2),FontWeight=FontWeights.Medium,
@@ -297,7 +313,8 @@ partial class App {
   body.Children.Add(header);body.Children.Add(fastCaption);
   fastCard=new Border{CornerRadius=new CornerRadius(10),Padding=new Thickness(15,9,15,9),Cursor=Cursors.SizeAll,Child=body};
   fastResizeGlyph=new TextBlock{Text="◢",Foreground=new SolidColorBrush(Color.FromArgb(180,245,180,80)),FontSize=12,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,5,3),IsHitTestVisible=false};
-  var root=BuildOverlayRoot(()=>fastOverlay,fastCard,fastResizeGlyph,fastThumbs);
+  fastCloseBtn=MakeCloseBtn("关闭快译窗（Alt+K 重新打开）",()=>{SaveOverlayBounds();if(fastOverlay!=null)fastOverlay.Close();});
+  var root=BuildOverlayRoot(()=>fastOverlay,fastCard,fastResizeGlyph,fastCloseBtn,fastThumbs);
   double left=p.FastLeft,top=p.FastTop;
   ClampPos(ref left,ref top,p.FastWidth,p.FastHeight,260);
   fastOverlay=new Window{
@@ -317,7 +334,7 @@ partial class App {
   menu.Items.Add(miThrough);menu.Items.Add(miClose);
   fastCard.ContextMenu=menu;
   fastOverlay.SourceInitialized+=delegate{ApplyOverlayStyle();};
-  fastOverlay.Closed+=delegate{fastOverlay=null;fastCard=null;fastCaption=null;fastSpeakerLabel=null;fastDragHint=null;fastResizeGlyph=null;fastThumbs.Clear();};
+  fastOverlay.Closed+=delegate{fastOverlay=null;fastCard=null;fastCaption=null;fastSpeakerLabel=null;fastDragHint=null;fastResizeGlyph=null;fastCloseBtn=null;fastThumbs.Clear();};
   DisplayFast(lastFastText);ApplyOverlayStyle();fastOverlay.Show();
  }
  static void RegisterGlobalHotkeys(){

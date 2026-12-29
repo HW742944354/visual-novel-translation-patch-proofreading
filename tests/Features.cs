@@ -150,6 +150,10 @@ partial class App {
   // Verify typewriter sentence-end detector
   if(!EndsSentence("Good morning.")||!EndsSentence("「Hello!」")||!EndsSentence("Wait...")||!EndsSentence("你好！"))return 57;
   if(EndsSentence("She walked toward the")||EndsSentence("Wait, I"))return 57;
+  // Verify v1.5.9 expressive symbol-only lines, stray lowercase speaker prefix strip, and spoken quote aliases
+  if(!IsExpressiveLine("!")||!IsExpressiveLine("!?")||!IsExpressiveLine("...")||!IsExpressiveLine("「…!」")||IsExpressiveLine("."))return 58;
+  if(NormalizeSpeakerKey("cYuma")!="Yuma"||NormalizeSpeakerKey("cyuma")!="cyuma")return 59;
+  if(!IsSpokenQuote("┌Wait!")||!IsSpokenQuote("[Hello world."))return 60;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

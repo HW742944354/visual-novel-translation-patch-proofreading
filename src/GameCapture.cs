@@ -242,6 +242,10 @@ partial class App {
   var r=await GameTextResult(preview,null,null,true);
   return r.Text;
  }
+ static bool IsExpressiveLine(string text){
+  if(String.IsNullOrWhiteSpace(text))return false;
+  return Regex.IsMatch(text.Trim(),@"^[「『（(“""\s]*([!?！？…—~]+|\.{2,})[」』）)”""\s]*$");
+ }
  static async Task<CaptureResult> GameTextResult(bool preview,byte[] prevTick,byte[] lastOcr,bool forceOcr){
   var lang=Stats(boundGame).Ocr;
   string path=boundGame;var box=crop;bool light=enhance,outlined=useOutlined;
@@ -259,8 +263,9 @@ partial class App {
     string rapidText=GameCapture.Clean(await Recognize(raw,lang));
     if(lang==RapidOcr.English)rapidText=OutlinedText.Normalize(rapidText);
     int rConf=RapidOcr.Confidence;
-    if(!preview&&lang==RapidOcr.English&&(rConf<60||!Regex.IsMatch(rapidText,@"[a-zA-Z]{2}")))return new CaptureResult{Text="",Sig=sig};
-    if(!preview&&lang==RapidOcr.Japanese&&(rConf<60||rapidText.Length==0))return new CaptureResult{Text="",Sig=sig};
+    bool expr=IsExpressiveLine(rapidText);
+    if(!preview&&lang==RapidOcr.English&&((rConf<(expr?50:60))||(!expr&&!Regex.IsMatch(rapidText,@"[a-zA-Z]{2}"))))return new CaptureResult{Text="",Sig=sig};
+    if(!preview&&lang==RapidOcr.Japanese&&(rConf<(expr?50:60)||rapidText.Length==0))return new CaptureResult{Text="",Sig=sig};
     return new CaptureResult{Text=rapidText,Sig=sig};
    }
    Bitmap chosen=outlined?OutlinedText.Prepare(raw):light?GameCapture.LightText(raw):new Bitmap(raw);
