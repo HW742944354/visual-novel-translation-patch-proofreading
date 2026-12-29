@@ -168,7 +168,7 @@ partial class App {
     var info=new System.Diagnostics.ProcessStartInfo("py.exe","-3.12 -I \""+script+"\" "+(pack?"pack":"extract")+" \""+source+"\" \""+target+"\""){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true};
     using(var proc=System.Diagnostics.Process.Start(info)){
      string err=proc.StandardError.ReadToEnd();proc.WaitForExit();
-     if(proc.ExitCode!=0)throw new IOException("仅支持标准未保护 UTF-8 KS，输出须为新文件。"+err.Trim().Split('\n').Last());
+     if(proc.ExitCode!=0)throw new IOException("支持标准未保护 UTF-8 或带 BOM 的 UTF-16 KS。混合编码请用 scripts/xp3.py 的 --legacy 选项。输出须为新文件。"+err.Trim().Split('\n').Last());
     }
    }finally{File.Delete(script);}
    if(pack)Say("已导出覆盖包，请在测试副本验证加载顺序。");

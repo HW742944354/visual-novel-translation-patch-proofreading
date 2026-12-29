@@ -1,6 +1,7 @@
 ﻿"""Standard unprotected XP3 only. Extract scripts to a NEW directory or pack an override."""
 import argparse
 import io
+import json
 import re
 import struct
 import zlib
@@ -8,6 +9,87 @@ from pathlib import Path
 
 MAGIC = b"XP3\r\n \n\x1a\x8bg\x01"
 LIMIT = 32 << 20
+META_LIMIT = 4 << 20
+ENCODING_META = "scenario-encodings.json"
+UTF16_BOMS = {
+    "utf-16-le-bom": (b"\xff\xfe", "utf-16-le"),
+    "utf-16-be-bom": (b"\xfe\xff", "utf-16-be"),
+}
+
+LEGACY = {"cp932", "gbk"}
+
+def decode_script(raw, legacy=None):
+    if raw.startswith((b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")):
+        raise ValueError("unsupported UTF-32 script")
+    for label, (bom, codec) in UTF16_BOMS.items():
+        if raw.startswith(bom):
+            return raw[len(bom):].decode(codec).encode("utf-8"), label
+    try:
+        raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        if legacy not in LEGACY:
+            raise ValueError("ambiguous encoding: specify --legacy cp932 or gbk")
+        text = raw.decode(legacy)
+        if text.encode(legacy) != raw:
+            raise ValueError("legacy encoding does not round trip")
+        return text.encode("utf-8"), legacy
+    return raw, "utf-8"
+
+def encode_script(data, encoding=None):
+    if encoding is None:
+        data.decode("utf-8-sig")
+        return data
+    if encoding in LEGACY:
+        text = data.decode("utf-8-sig")
+        raw = text.encode(encoding)
+        if raw.decode(encoding) != text:
+            raise ValueError("unrepresentable character")
+        return raw
+    if encoding not in UTF16_BOMS:
+        raise ValueError("unsupported encoding")
+    if len(data) > LIMIT * 2:
+        raise ValueError("too large")
+    bom, codec = UTF16_BOMS[encoding]
+    # Use utf-8-sig so an editor-added UTF-8 BOM cannot produce a double BOM.
+    return bom + data.decode("utf-8-sig").encode(codec)
+
+def save_encodings(target, encodings):
+    if not encodings:
+        return
+    meta = {"version": 1, "encodings": dict(sorted(encodings.items()))}
+    payload = json.dumps(meta, ensure_ascii=False, indent=2) + "\n"
+    with (target / ENCODING_META).open("x", encoding="utf-8", newline="\n") as out:
+        out.write(payload)
+
+def load_encodings(root):
+    meta_path = root / ENCODING_META
+    if meta_path.is_symlink():
+        raise ValueError("external link")
+    if not meta_path.exists():
+        return {}
+    if not meta_path.is_file() or not meta_path.resolve().is_relative_to(root.resolve()):
+        raise ValueError("invalid encoding metadata path")
+    with meta_path.open("rb") as f:
+        raw = f.read(META_LIMIT + 1)
+    if len(raw) > META_LIMIT:
+        raise ValueError("encoding metadata too large")
+    meta = json.loads(raw.decode("utf-8"))
+    if not isinstance(meta, dict) or set(meta) != {"version", "encodings"}:
+        raise ValueError("invalid encoding metadata")
+    if type(meta["version"]) is not int or meta["version"] != 1:
+        raise ValueError("unsupported encoding metadata version")
+    items = meta["encodings"]
+    if not isinstance(items, dict) or len(items) > 10000:
+        raise ValueError("invalid encoding metadata entries")
+    result = {}
+    for name, label in items.items():
+        if not isinstance(name, str) or not isinstance(label, str) or label not in UTF16_BOMS and label not in LEGACY:
+            raise ValueError("invalid encoding metadata entry")
+        key = safe(name).casefold()
+        if key in result:
+            raise ValueError("duplicate encoding metadata entry")
+        result[key] = label
+    return result
 
 def read(f, n):
     if not 0 <= n <= LIMIT:
@@ -103,7 +185,7 @@ def inventory(root):
             totals["failed"] += 1
     return totals
 
-def scripts(path):
+def extract_scripts(path, legacy=None):
     with path.open("rb") as f:
         index = read_index(f)
         entries = []
@@ -137,18 +219,29 @@ def scripts(path):
                 packed -= length
             if packed or len(buf)!=size or struct.pack("<I",zlib.adler32(buf))!=fields[b"adlr"]:
                 raise ValueError("checksum mismatch")
-            buf.decode("utf-8-sig")
-            yield name, bytes(buf)
+            data, encoding = decode_script(bytes(buf), legacy)
+            yield name, data, encoding
+
+def scripts(path):
+    for name, data, _ in extract_scripts(path):
+        yield name, data
 
 def chunk(tag, data):
     return tag+struct.pack("<Q",len(data))+data
 
-def pack(files, target):
+def pack(files, target, encodings=None):
     index = bytearray()
     body = bytearray()
+    enc_map = {}
+    for key, label in (encodings or {}).items():
+        norm = safe(key).casefold()
+        if norm in enc_map or label not in UTF16_BOMS and label not in LEGACY:
+            raise ValueError("invalid encoding map")
+        enc_map[norm] = label
     for name, data in files:
-        encoded = safe(name).encode("utf-16le")
-        data.decode("utf-8-sig")
+        safe_name = safe(name)
+        encoded = safe_name.encode("utf-16le")
+        data = encode_script(data, enc_map.get(safe_name.casefold()))
         n = len(data)
         if n>LIMIT or len(body)+n>128<<20:
             raise ValueError("too large")
@@ -168,25 +261,30 @@ if __name__=="__main__":
     parser.add_argument("action",choices=["extract","pack","inspect"])
     parser.add_argument("source",type=Path)
     parser.add_argument("target",type=Path,nargs="?")
+    parser.add_argument("--legacy", choices=sorted(LEGACY))
     args=parser.parse_args()
     if args.action=="inspect":
-        import json
         print(json.dumps(inventory(args.source)))
         raise SystemExit
     if args.target is None:
         parser.error("target required")
     if args.action=="extract":
-        files=list(scripts(args.source))
+        files=list(extract_scripts(args.source,args.legacy))
         if not files:
             raise ValueError("no plain KS")
         args.target.mkdir()
-        for name, data in files:
+        encodings={}
+        for name, data, encoding in files:
             path=args.target/"scenario"/name
             path.parent.mkdir(parents=True,exist_ok=True)
             with path.open("xb") as out:
                 out.write(data)
+            if encoding!="utf-8":
+                encodings[name]=encoding
+        save_encodings(args.target,encodings)
     else:
         folder=args.source/"scenario"
+        encodings=load_encodings(args.source)
         files=[]
         for path in folder.rglob("*.ks"):
             if not path.resolve().is_relative_to(folder.resolve()):
@@ -194,5 +292,5 @@ if __name__=="__main__":
             backup=path.with_name(path.name+".vn-original")
             if backup.exists():
                 files.append((path.relative_to(folder).as_posix(),path.read_bytes()))
-        pack(files,args.target)
+        pack(files,args.target,encodings)
     print("Scripts:",len(files))

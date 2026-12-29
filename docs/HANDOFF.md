@@ -1,4 +1,12 @@
-﻿# 龙龙交接 · 2.0.0-preview.3
+﻿# 龙龙、猫猫、鱼鱼 · Saku 连续采集阶段
+
+基于 5bbfa05，开发分支 longlong/saku-flow。先读 docs/SURVEY.md。龙龙协调与复核，猫猫负责 HOOK 验收和编码兼容，鱼鱼负责候选对齐。CLI 无写权限时输出补丁供审核，无需更改权限设置。
+
+- Saku 真实进程 120 秒观测 bound=1 events=0 rows=0 exit=124。游戏是否推进无法确认，不可宣称连续采集成功。桌面控制工具未暴露 Saku 窗口。等到游戏进入英文剧情，使用 tests/TestRealHook.ps1 并正常推进 3–5 句，再对 capture.vnproj 运行 tests/TestAlignedPatch.ps1 -Online。核实姓名、逐句校对、锁定、命中、停用与回退。禁止把旧工程或 OCR 冒充 HOOK 结果。
+- 历史工程三句助手复核产物仅在工作区上一级的 Saku本地校对成果。不是原生文本替换，不得公开。下一步优先审核翻译对齐与无正文原因，再用真实明文副本验证安装。不要绕过保护或修改原版。
+- Windows PowerShell 若把 D 盘判为网络位置，复制本次自行编译的 dist 和测试到本地隔离目录测试；不更改安全策略。鱼鱼的 CLI 缺少可核实额度，避免长时间反复调用。五小时额度低于 10% 须交接。
+
+# 龙龙交接 · 2.0.0-preview.3
 
 DeepSeek Flash 本机连接通过，TestSakuPair.ps1 -OnlineSamples 2 返回两条中文。密钥只保留在用户本机受保护配置中。TestRealGame.ps1 -GameExe <路径> -JournalOnly 已验证 8 个包、597 个候选条目带标记、7 条保护声明、可直接打开 150 条记录。下一步优先实测 HOOK 连续正文和双候选校对，保留全剧情与原生包验收门槛。按 AGENTS.md 执行 40% 指挥和 10% 交接规则。
 
