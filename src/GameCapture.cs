@@ -175,8 +175,8 @@ partial class App {
   if(Selected==null){LiveStatus("请先在游戏库选择游戏。");return;}
   StopLive();ClearSession();liveProfile=null;Box("LiveSource").Clear();Box("LiveTarget").Clear();HidePreviews();boundGame=Selected;streamPath="WINDOW";
   var record=Stats(boundGame);
-  bool isDefaultSaku=IsSaku(boundGame)&&(String.IsNullOrEmpty(record.Region)||record.Region=="20,82,86,98");
-  Box("Crop").Text=String.IsNullOrEmpty(record.Region)?(IsSaku(boundGame)?"20,82,86,98":"8,73,92,93"):record.Region;
+  bool isDefaultSaku=IsSaku(boundGame)&&(String.IsNullOrEmpty(record.Region)||record.Region=="20,82,86,98"||record.Region=="16,80,92,99");
+  Box("Crop").Text=String.IsNullOrEmpty(record.Region)?(IsSaku(boundGame)?"16,80,92,99":"8,73,92,93"):record.Region;
   Box("SpeakerCrop").Text=record.SpeakerRegion!=null?record.SpeakerRegion:(IsSaku(boundGame)?"4,71,42,82":"");
   speakerCrop=ParseOptionalCrop(Box("SpeakerCrop").Text);
   ResetSpeaker();

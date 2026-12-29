@@ -9,7 +9,16 @@ partial class App {
  static Extraction session;
  static string sessionFile,sessionKey;
  static bool sessionDirty;
- static DateTime nextSessionFlush;
+ static DateTime nextSessionFlush,lastStoreUtc;
+ static bool IsPrefixContinuation(string prev,string next){
+  if(String.IsNullOrEmpty(prev)||String.IsNullOrEmpty(next))return false;
+  string p=prev.Trim(),n=next.Trim();
+  if(p.Length<8||n.Length<=p.Length+2)return false;
+  string core=p.TrimEnd('.','…','!','?','」','』','"', ' ');
+  if(core.Length<8)return false;
+  int prefixLen=Math.Min(core.Length,18);
+  return n.StartsWith(core,StringComparison.Ordinal)||n.StartsWith(core.Substring(0,prefixLen),StringComparison.Ordinal);
+ }
  static void FlushSession(){
   if(!sessionDirty||session==null||String.IsNullOrEmpty(sessionFile))return;
   Atomic(sessionFile,Json().Serialize(session));
@@ -83,16 +92,32 @@ partial class App {
  }
  static bool StoreLine(string source,string target,bool manual,out string lockedTarget){
   lockedTarget=null;
-  if(session==null||!IsBound||sessionKey!=boundGame)return true;
+  if(session==null||!(IsBound||IsHookMode)||sessionKey!=boundGame)return true;
   if(current!=null&&String.Equals(projectFile,sessionFile,StringComparison.OrdinalIgnoreCase))throw new IOException("该游戏记录正在校对工作台打开，请先切换工程或重新开始监听。");
   var row=session.Rows.LastOrDefault(x=>x.Text==source);
   if(row!=null&&row.Locked){lockedTarget=row.Target;LiveStatus("该译文已锁定，请到校对工作台解锁。");return false;}
   if(row==null){
+   // Prefix-merge: if OCR/HOOK captured a mid-typewriter fragment within the last 6s, replace it in place!
+   if(!manual&&session.Rows.Count>0&&(DateTime.UtcNow-lastStoreUtc).TotalSeconds<=6){
+    var tail=session.Rows[session.Rows.Count-1];
+    if(!tail.Locked&&IsPrefixContinuation(tail.Text,source)){
+     tail.Text=source;
+     Change(tail,target);
+     string mrole=String.IsNullOrEmpty(CurrentSpeakerDisplay())?"对白":CurrentSpeakerDisplay();
+     tail.Role=mrole;
+     lastStoreUtc=DateTime.UtcNow;
+     if(session.Rows.Count<=200||DateTime.UtcNow>=nextSessionFlush){
+      Atomic(sessionFile,Json().Serialize(session));sessionDirty=false;nextSessionFlush=DateTime.UtcNow.AddSeconds(5);
+     }else sessionDirty=true;
+     JournalStatus();return true;
+    }
+   }
    string role=String.IsNullOrEmpty(CurrentSpeakerDisplay())?"对白":CurrentSpeakerDisplay();
    row=new Segment{Location="OCR/"+(session.Rows.Count+1).ToString("D6"),Role=role,Text=source,Target=target};
    session.Rows.Add(row);
   }else if(manual||String.IsNullOrWhiteSpace(row.Target))Change(row,target);
   else return true;
+  lastStoreUtc=DateTime.UtcNow;
   if(manual)row.Locked=true;
   if(manual||session.Rows.Count<=200||DateTime.UtcNow>=nextSessionFlush){
    Atomic(sessionFile,Json().Serialize(session));sessionDirty=false;nextSessionFlush=DateTime.UtcNow.AddSeconds(5);
@@ -101,7 +126,7 @@ partial class App {
  }
  static void ReviewGame(){
   if(fetching||busy){LiveStatus("请等当前请求结束。");return;}
-  if(!IsBound||boundGame==null){LiveStatus("请先绑定游戏。");return;}
+  if(!(IsBound||IsHookMode)||boundGame==null){LiveStatus("请先绑定游戏。");return;}
   StopLive();
   try{
    string path=JournalFile(boundGame);
@@ -118,7 +143,7 @@ partial class App {
  }
  static void EditLiveTerms(){
   if(fetching||busy){LiveStatus("请等当前请求结束。");return;}
-  if(!IsBound||boundGame==null){LiveStatus("请先绑定游戏。");return;}
+  if(!(IsBound||IsHookMode)||boundGame==null){LiveStatus("请先绑定游戏。");return;}
   try{
    string path=JournalFile(boundGame);
    if(current!=null&&String.Equals(projectFile,path,StringComparison.OrdinalIgnoreCase)){
@@ -154,7 +179,7 @@ partial class App {
  static void PrepareLive(){
   liveProfile=new Profile{Url=p.Url,Protocol=p.Protocol,BackupModel=p.BackupModel,Model=p.Model,Secret=p.Secret,Prompt=p.Prompt};
   ClearSession();liveMemory.Clear();canonicalKeys.Clear();speakerMemory.Clear();fastMemory.Clear();
-  if(IsBound){
+  if(IsBound||IsHookMode){
    LoadJournal(boundGame);
    liveProfile.MemoryScope=LibraryKey(boundGame);
   }else if(current!=null)foreach(var row in current.Rows.Where(r=>!String.IsNullOrWhiteSpace(r.Target)).OrderBy(r=>r.Locked)){liveMemory[row.Text]=row.Target;canonicalKeys.Add(row.Text);}

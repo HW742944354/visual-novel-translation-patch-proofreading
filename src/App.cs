@@ -118,7 +118,7 @@ partial class App {
    if(e.Key==System.Windows.Input.Key.F9&&!registeredHotkeys.Contains(HK_PAUSE)){Page(5);Box("LiveTarget").Focus();e.Handled=true;}
    if(e.Key==System.Windows.Input.Key.F10&&!registeredHotkeys.Contains(HK_OVERLAY)){Floating();e.Handled=true;}
   };
-  w.Closed+=delegate{UnregisterGlobalHotkeys();StopLive();FlushSession();if(fastOverlay!=null){SaveOverlayBounds();fastOverlay.Close();}if(overlay!=null){SaveOverlayBounds();overlay.Close();}Japanese.Close();RapidOcr.Close();};lines.SelectedIndex=0;ListGames();Page(0);
+  w.Closed+=delegate{UnregisterGlobalHotkeys();StopLive();HookEngine.Stop();FlushSession();if(fastOverlay!=null){SaveOverlayBounds();fastOverlay.Close();}if(overlay!=null){SaveOverlayBounds();overlay.Close();}Japanese.Close();RapidOcr.Close();};lines.SelectedIndex=0;ListGames();Page(0);
  }
  [STAThread] static int Main(string[] args){
   EnsureTls();

@@ -1,6 +1,6 @@
 # 视觉小说翻译,补丁及校对整合软件开发
 
-VNTranslate 1.5.9（开发中，目标里程碑 v2.0.0）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、可选 RapidOCR（ONNX 离线深度学习）与本地/系统 OCR。
+VNTranslate 1.6.0（开发中，目标里程碑 v2.0.0）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、可选 **HOOK 文本钩子（Textractor v5.2.0）**、可选 **RapidOCR（ONNX 离线深度学习）** 与本地/系统 OCR。
 
 ## 版本规则
 - **大版本（`vX.0.0`）**：实际工程完整里程碑。`v2.0.0` 需同时跑通「实时翻译一部完整游戏」与「制作并验证一款真实游戏的完整汉化补丁」。
@@ -11,7 +11,9 @@ VNTranslate 1.5.9（开发中，目标里程碑 v2.0.0）· Windows 10/11 x64，
 ## 启动
 直接运行 dist/VNTranslate.exe，或解压 VNTranslate-Portable.zip。安装版运行 VNTranslate-Setup.exe，选择“是”安装至当前用户的 Programs 目录并创建开始菜单快捷方式。再次运行同版本安装包选择“否”可卸载，保留用户数据。发布文件未签名，SHA256SUMS.txt 可用于核对下载完整性。关闭旧版本后再更新。
 
-## 1.2 – 1.5 新增功能
+## 1.2 – 1.6 新增功能
+- **可选 HOOK 文本钩子模式（v1.6.0 · 方案 A，治本推荐）**：接入官方 `Artikash/Textractor v5.2.0`（`scripts/install-hook.ps1` 自动校验 SHA256 安装至 `%LOCALAPPDATA%\VNTranslate\hook\`，不破解/不修改 `.xp3` 游戏文件）。自动识别目标 EXE 位宽（`x86` / `x64`），使用无 BOM UTF-16LE 管道驱动 `TextractorCLI.exe`，过滤 `Console`/`Clipboard` 杂音线程；提供「选择 HOOK 线程」弹窗与手动 `HookCode` 注入，支持按游戏记忆 **正文线程 + 姓名线程**，零截断、零 OCR 符号误差、`<1 ms` 抓取。若杀毒软件误报钩子 DLL，请将组件目录加入信任。
+- **OCR 防截断与前缀合并加固（v1.6.0 · 方案 B，零注入兜底）**：《Saku Saku》默认对白范围放宽至 `16,80,92,99`（防右侧 `!`/`」` 切边），动态背景强制放行阈值增至 `12` 周期（约 `2.4 s`）；新增 `IsPrefixContinuation`，6 秒内捕捉到更长的同前缀完整句时直接原地覆盖上一条半句记录，不再产生重复残行。
 - **实时游玩体验增强（v1.5.2 – v1.5.9）**：**智能像素判停防打字机半句抢翻**、**纯符号情绪句直通**（`!` / `!?` / `...` / `……` 不再被字母过滤丢弃）、**强化角括号误识修复**（`┌` / `.J` / `!J` / `.!` / `I+大写` 归位为 `「」「」`）、**姓名框残影与心声/旁白精确区分**（无引号纯文本即使姓名框仍在也经 LLM 三分类 `[旁白]/[心声]/[对白]` 校验并保真保留情绪标点，清洗 `cYuma` 前缀噪点）、**主/快译双窗右上角独立 `×` 关闭键**、拖动 + 8 向缩放 + 自动字号铺满 + `Alt+L` 鼠标穿透、`Google gtx`/`MyMemory` 快译窗（`Alt+K`）、SSE 流式译文、系统级全局热键、可视化框选与术语表。
 - **离线深度学习 OCR · RapidOCR（v1.5.0）**：可选独立 Python 3.12 虚拟环境 + `rapidocr_onnxruntime`（`PP-OCRv4` 检出/中英识别 + `PP-OCRv5` 日文识别），直接读取彩色原图，显著消除 Tesseract `eng` 因字符集缺失导致的「英文↔符号」乱跳与描边阈值脆弱问题，CPU 单帧约 45–130 ms；`ocr_worker.py` 内置嵌入程序，通过常驻 stdin/stdout JSON 通道保持模型热驻留，崩溃自动重启、退出自动清理。运行 `scripts/install-rapidocr.ps1`（或便携包同目录 `install-rapidocr.ps1`）即可安装至 `%LOCALAPPDATA%\VNTranslate\ocr-rapid\`，卸载仅需删除该目录。
 - **吉里吉里 / KAG XP3 封包识别（v1.2）**：检测游戏目录下受保护的 `.xp3` 封包并提示推荐使用窗口 OCR 实时翻译，绝不破解或修改原封包。

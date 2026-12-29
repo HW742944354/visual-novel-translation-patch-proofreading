@@ -16,7 +16,8 @@ partial class App {
  static Window overlay;
  static TextBlock caption;
  static int epoch,transientErrors,candidateConf,stableTicks,movingTicks;
- static bool fetching,paused;
+ static bool fetching,paused,hookListening;
+ static bool IsListening {get{return watcher.IsEnabled||hookListening;}}
  static byte[] lastSig,lastOcrSig,lastSpeakerSig;
  static CancellationTokenSource liveCts;
  static string inflightText,currentSpeakerSrc="",currentSpeakerTarget="",currentLineKind="spoken",lastSpokenSrc="",lastSpokenTarget="";
@@ -99,7 +100,7 @@ partial class App {
   currentSpeakerTarget=ResolveSpeakerName(clean,out needTr);
   lastSpokenSrc=currentSpeakerSrc;lastSpokenTarget=currentSpeakerTarget;
   if(w!=null)Display();
-  if(needTr&&liveProfile!=null&&watcher.IsEnabled)TranslateSpeakerAsync(clean,epoch);
+  if(needTr&&liveProfile!=null&&IsListening)TranslateSpeakerAsync(clean,epoch);
  }
  static void ClassifyAndApplySpeaker(string text,string capturedSpeaker){
   askRoleTag=false;
@@ -163,7 +164,7 @@ partial class App {
  static void UpdateModelBadge(){
   if(w==null)return;
   string m=String.IsNullOrWhiteSpace(p.Model)?"未选择模型":p.Model;
-  Get<TextBlock>("ModelLabel").Text=watcher.IsEnabled?(paused?"已暂停 · ":"● 监听中 · ")+m:m;
+  Get<TextBlock>("ModelLabel").Text=IsListening?(paused?"已暂停 · ":"● 监听中 · ")+m:m;
  }
  static void LiveStatus(string message){Get<TextBlock>("LiveState").Text=message;}
  static bool EndsSentence(string text){
@@ -175,7 +176,7 @@ partial class App {
   return false;
  }
  static void TogglePause(){
-  if(!watcher.IsEnabled)return;
+  if(!IsListening)return;
   paused=!paused;lastSig=null;lastOcrSig=null;stableTicks=0;movingTicks=0;candidate=null;candidateConf=0;
   if(paused)CancelLiveRequest();
   Btn("PauseWatch").Content=paused?"继续监听":"暂停监听";
@@ -183,6 +184,9 @@ partial class App {
   UpdateModelBadge();
  }
  static void StopLive(){
+  hookListening=false;hookDebounce.Stop();
+  pendingHookText="";pendingHookSpeaker="";
+  if(IsHookMode)HookEngine.Stop();
   CancelLiveRequest();FlushSession();
   sessionGame=null;candidate=null;candidateConf=0;transientErrors=0;paused=false;lastSig=null;lastOcrSig=null;stableTicks=0;movingTicks=0;
   watcher.Stop();epoch++;last="";recentLines.Clear();ResetSpeaker();
@@ -213,7 +217,7 @@ partial class App {
   return best;
  }
  static Profile LiveRequestProfile(string text){
-  if(!(IsBound||streamPath=="OCR"))return liveProfile;
+  if(!(IsBound||IsHookMode||streamPath=="OCR"))return liveProfile;
   var terms=String.Join("\n",((p.GlobalTerms??"")+"\n"+(session!=null?session.Terms??"":"")).Split('\n').Where(x=>x.Contains("=")&&text.Contains(x.Split('=')[0].Trim())));
   var hint="输入来自视觉小说 OCR，可能因阴影或花哨字体存在少量误识（如破损引号、| 误作 I、背景噪点符号或个别字母错漏）。请结合语境与前文静默推测正确原文后再译为自然简体中文，仅输出中文译文。";
   var ctx=recentLines.Count>0?"\n前文（仅供参考，不要翻译）：\n"+String.Join("\n",recentLines):"";
@@ -238,7 +242,7 @@ partial class App {
  }
  static async Task Receive(string text,int id,Func<Profile,string,bool,CancellationToken,Task<string>> request,Action<string> onDelta,CancellationToken ct){
   if(String.IsNullOrWhiteSpace(text)||text==last||id!=epoch||ct.IsCancellationRequested)return;
-  if((IsBound||streamPath=="OCR")&&!String.IsNullOrEmpty(last)&&IsFuzzyMatch(last,text))return;
+  if((IsBound||IsHookMode||streamPath=="OCR")&&!String.IsNullOrEmpty(last)&&IsFuzzyMatch(last,text))return;
   last=text;Box("LiveSource").Text=text;Box("LiveTarget").Clear();Display();
   string value;bool fuzzyHit=false;
   if(!liveMemory.TryGetValue(text,out value)){
@@ -287,7 +291,7 @@ partial class App {
  static async void DispatchLiveTranslate(string text,int id){
   if(String.IsNullOrWhiteSpace(text)||id!=epoch)return;
   if(text==last)return;
-  if((IsBound||streamPath=="OCR")&&!String.IsNullOrEmpty(last)&&IsFuzzyMatch(last,text))return;
+  if((IsBound||IsHookMode||streamPath=="OCR")&&!String.IsNullOrEmpty(last)&&IsFuzzyMatch(last,text))return;
   if(inflightText!=null&&(text==inflightText||IsFuzzyMatch(inflightText,text)))return;
   CancelLiveRequest();
   if(IsBound&&speakerCrop!=null){
@@ -328,8 +332,8 @@ partial class App {
  }
  static async Task<CaptureResult> SourceResult(){
   if(IsBound){
-   // Allow a safety read after ~1.6s of continuous animated CG motion so dynamic backgrounds never deadlock OCR
-   bool force=movingTicks>=8;
+   // Allow a safety read after ~2.4s of continuous animated CG motion so dynamic backgrounds never deadlock OCR without cutting slow typewriters
+   bool force=movingTicks>=12;
    return await GameTextResult(false,lastSig,lastOcrSig,force);
   }
   if(streamPath=="OCR")return new CaptureResult{Text=await ReadScreen()};
@@ -337,10 +341,15 @@ partial class App {
   return new CaptureResult{Text=Latest(streamPath)};
  }
  static void StartLive(bool launch){
-  if(watcher.IsEnabled){StopLive();return;}
+  if(IsListening){StopLive();return;}
   if(launch&&Selected==null){Say("请先在游戏库选择未运行的游戏。");return;}
   if(fetching)return;
   if(IsBound){if(Selected!=boundGame){LiveStatus("请重新绑定当前游戏。");return;}try{ApplyCrop();}catch(Exception e){LiveStatus(e.Message);return;}}
+  if(IsHookMode){
+   if(Selected!=boundGame){LiveStatus("请重新绑定 HOOK 游戏。");return;}
+   if(String.IsNullOrEmpty(hookTextKey)){LiveStatus("请先点「选择 HOOK 线程」绑定正文线程。");return;}
+   try{HookEngine.Attach(boundGame);}catch(Exception e){LiveStatus(e.Message);return;}
+  }
   if(streamPath==null){LiveStatus("请先选择来源。");return;}
   if(!p.SkipLiveConfirm&&MessageBox.Show("启动后，新识别且未缓存的对白会自动发送给 "+p.Url+" / "+p.Model+"，可能持续计费。只选择可信的游戏对白来源。\n"+(IsBound?boundGame+" "+Box("Crop").Text:streamPath),"实时翻译",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
   sessionGame=launch?Selected:null;
@@ -348,11 +357,11 @@ partial class App {
   try{PrepareLive();}catch(Exception e){LiveStatus(e.Message);return;}
   epoch++;last="";candidate=null;candidateConf=0;transientErrors=0;paused=false;lastSig=null;lastOcrSig=null;stableTicks=0;movingTicks=0;
   watcher.Interval=TimeSpan.FromMilliseconds((IsBound&&IsRapid(Stats(boundGame).Ocr))?200:650);
-  watcher.Start();
+  if(IsHookMode)hookListening=true;else watcher.Start();
   Btn("Watch").Content="停止监听";
   Btn("PauseWatch").IsEnabled=true;Btn("PauseWatch").Content="暂停监听";
   UpdateModelBadge();
-  LiveStatus("等待对白…");if(overlay==null&&streamPath!="OCR")Floating();
+  LiveStatus(IsHookMode?"HOOK 监听中 · 等待正文线程…":"等待对白…");if(overlay==null&&streamPath!="OCR")Floating();
  }
  static void ResetSourceView(string path,string label){
   StopLive();ClearSession();liveProfile=null;Box("LiveSource").Clear();Box("LiveTarget").Clear();
@@ -360,7 +369,7 @@ partial class App {
   streamPath=path;Get<TextBlock>("StreamName").Text=label;
  }
  static void SetupLive(){
-  SetupTranscript();SetupCapture();SetupOcr();Btn("LivePage").Click+=delegate{Page(5);};
+  SetupTranscript();SetupCapture();SetupOcr();SetupHook();Btn("LivePage").Click+=delegate{Page(5);};
   Btn("SelectStream").Click+=delegate{
    if(fetching){LiveStatus("请等待当前请求结束后再切换来源。");return;}
    var d=new Microsoft.Win32.OpenFileDialog{Filter="对白文件|*.txt;*.log"};

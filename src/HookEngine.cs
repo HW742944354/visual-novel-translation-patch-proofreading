@@ -1,0 +1,238 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+
+public class HookThread {
+ public string Key {get;set;}
+ public string Handle {get;set;}
+ public string Name {get;set;}
+ public string HookCode {get;set;}
+ public string Context {get;set;}
+ public string LastText {get;set;}
+ public int Count {get;set;}
+ public DateTime UpdatedUtc {get;set;}
+}
+
+static class HookEngine {
+ static readonly string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VNTranslate","hook","textractor","Textractor");
+ static readonly Regex lineRx=new Regex(@"^\[([^:\]]+):([^:\]]+):([^:\]]+):([^:\]]+):([^:\]]+):([^:\]]+):([^\]]+)\]\s?(.*)$");
+ static readonly object gate=new object();
+ static Process proc;
+ static StreamWriter input;
+ static int attachedPid;
+ static string attachedExe;
+ public static readonly Dictionary<string,HookThread> Threads=new Dictionary<string,HookThread>();
+ public static bool Installed {get{return File.Exists(Path.Combine(root,"x86","TextractorCLI.exe"));}}
+ public static bool Running {get{lock(gate)return proc!=null&&!proc.HasExited;}}
+ public static string Status {get;private set;}
+ public static event Action<HookThread,string> TextReceived;
+ public static bool Is64BitExe(string exePath){
+  using(var fs=File.OpenRead(exePath))
+  using(var br=new BinaryReader(fs)){
+   fs.Seek(0x3C,SeekOrigin.Begin);
+   int peOff=br.ReadInt32();
+   fs.Seek(peOff+4,SeekOrigin.Begin);
+   ushort mach=br.ReadUInt16();
+   return mach==0x8664;
+  }
+ }
+ public static string CliPathFor(string exePath){
+  string arch=Is64BitExe(exePath)?"x64":"x86";
+  return Path.Combine(root,arch,"TextractorCLI.exe");
+ }
+ public static HookThread ParseLine(string raw){
+  if(String.IsNullOrEmpty(raw))return null;
+  var m=lineRx.Match(raw);
+  if(!m.Success)return null;
+  string handle=m.Groups[1].Value;
+  string pid=m.Groups[2].Value;
+  string ctx=m.Groups[4].Value;
+  string name=m.Groups[6].Value;
+  string code=m.Groups[7].Value;
+  string text=m.Groups[8].Value;
+  // Filter internal Textractor Console and Clipboard noise threads
+  if(pid=="0"||name=="Console"||name=="Clipboard")return null;
+  if(String.IsNullOrWhiteSpace(text))return null;
+  return new HookThread{
+   Handle=handle,Name=name,HookCode=code,Context=ctx,
+   Key=name+"|"+code+"|"+ctx,LastText=text.Trim(),Count=1,UpdatedUtc=DateTime.UtcNow
+  };
+ }
+ public static void Attach(string gameExe){
+  if(!Installed)throw new IOException("未安装 HOOK 组件，请运行 scripts/install-hook.ps1。");
+  using(var game=GameCapture.FindCached(gameExe)){
+   if(game==null)throw new IOException("请先启动目标游戏，再启动 HOOK 监听。");
+   int pid=game.Id;
+   lock(gate){
+    if(proc!=null&&!proc.HasExited&&attachedPid==pid)return;
+    StopLocked();
+    string cli=CliPathFor(gameExe);
+    if(!File.Exists(cli))throw new IOException("缺少对应位宽的 TextractorCLI.exe："+cli);
+    Threads.Clear();
+    var psi=new ProcessStartInfo{
+     FileName=cli,
+     WorkingDirectory=Path.GetDirectoryName(cli),
+     UseShellExecute=false,
+     CreateNoWindow=true,
+     RedirectStandardInput=true,
+     RedirectStandardOutput=true,
+     RedirectStandardError=true,
+     StandardOutputEncoding=new UnicodeEncoding(false,false)
+    };
+    var p=new Process{StartInfo=psi};
+    p.OutputDataReceived+=(s,e)=>{
+     if(String.IsNullOrEmpty(e.Data))return;
+     var parsed=ParseLine(e.Data);
+     if(parsed==null)return;
+     HookThread stored;
+     lock(gate){
+      if(!Threads.TryGetValue(parsed.Key,out stored)){
+       Threads[parsed.Key]=parsed;stored=parsed;
+      }else{
+       stored.Handle=parsed.Handle;stored.LastText=parsed.LastText;
+       stored.Count++;stored.UpdatedUtc=parsed.UpdatedUtc;
+      }
+     }
+     var handler=TextReceived;
+     if(handler!=null)handler(stored,parsed.LastText);
+    };
+    p.ErrorDataReceived+=delegate{};
+    if(!p.Start())throw new IOException("无法启动 TextractorCLI.exe。");
+    p.BeginOutputReadLine();
+    p.BeginErrorReadLine();
+    proc=p;attachedPid=pid;attachedExe=gameExe;
+    input=new StreamWriter(p.StandardInput.BaseStream,new UnicodeEncoding(false,false)){AutoFlush=true};
+    input.WriteLine("attach -P"+pid);
+    Status="已附加 PID "+pid+"（"+(Is64BitExe(gameExe)?"x64":"x86")+"）";
+   }
+  }
+ }
+ public static void AddHookCode(string hookCode){
+  if(String.IsNullOrWhiteSpace(hookCode))return;
+  lock(gate){
+   if(proc!=null&&!proc.HasExited&&input!=null&&attachedPid>0){
+    input.WriteLine(hookCode.Trim()+" -P"+attachedPid);
+   }
+  }
+ }
+ static void StopLocked(){
+  try{
+   if(proc!=null&&!proc.HasExited&&input!=null&&attachedPid>0){
+    input.WriteLine("detach -P"+attachedPid);
+    proc.WaitForExit(400);
+   }
+  }catch{}
+  try{if(input!=null)input.Dispose();}catch{}
+  try{if(proc!=null&&!proc.HasExited)proc.Kill();}catch{}
+  try{if(proc!=null)proc.Dispose();}catch{}
+  input=null;proc=null;attachedPid=0;attachedExe=null;
+  Status="未连接";
+ }
+ public static void Stop(){lock(gate){StopLocked();}}
+ public static List<HookThread> Snapshot(){
+  lock(gate){
+   return Threads.Values.OrderByDescending(x=>x.UpdatedUtc).ToList();
+  }
+ }
+}
+
+partial class App {
+ static string hookTextKey,hookSpeakerKey,pendingHookText="",pendingHookSpeaker="";
+ static DispatcherTimer hookDebounce=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(120)};
+ static bool hookWired;
+ static bool IsHookMode {get{return streamPath=="HOOK";}}
+ static void SetupHook(){
+  if(hookWired)return;
+  hookWired=true;
+  HookEngine.TextReceived+=OnHookText;
+  hookDebounce.Tick+=delegate{
+   hookDebounce.Stop();
+   if(!IsHookMode||paused||!hookListening)return;
+   string txt=OutlinedText.Normalize(GameCapture.Clean(pendingHookText));
+   string spk=String.IsNullOrWhiteSpace(pendingHookSpeaker)?"":pendingHookSpeaker;
+   pendingHookSpeaker="";
+   if(String.IsNullOrWhiteSpace(txt))return;
+   ClassifyAndApplySpeaker(txt,spk);
+   DispatchLiveTranslate(txt,epoch);
+  };
+  Btn("HookMode").Click+=delegate{BindHookGame();};
+  Btn("HookThreads").Click+=delegate{ShowHookThreads();};
+ }
+ static void BindHookGame(){
+  if(fetching){LiveStatus("请等待当前请求结束。");return;}
+  if(Selected==null){LiveStatus("请先在游戏库选择游戏。");return;}
+  if(!HookEngine.Installed){LiveStatus("未安装 HOOK 组件，请运行 scripts/install-hook.ps1。");return;}
+  StopLive();ClearSession();liveProfile=null;Box("LiveSource").Clear();Box("LiveTarget").Clear();HidePreviews();
+  boundGame=Selected;streamPath="HOOK";
+  var rec=Stats(boundGame);
+  hookTextKey=rec.HookTextKey;hookSpeakerKey=rec.HookSpeakerKey;
+  Get<TextBlock>("StreamName").Text="HOOK 文本钩子 · "+GameTitle(rec)+(String.IsNullOrEmpty(hookTextKey)?"（待选正文线程）":"（已记忆线程）");
+  try{
+   HookEngine.Attach(boundGame);
+   LiveStatus(HookEngine.Status+" · 推进一句对白后点「选择 HOOK 线程」绑定正文/姓名。");
+  }catch(Exception e){LiveStatus(e.Message);}
+ }
+ static void OnHookText(HookThread thread,string text){
+  if(!IsHookMode||paused||!hookListening)return;
+  if(!String.IsNullOrEmpty(hookSpeakerKey)&&thread.Key==hookSpeakerKey){
+   pendingHookSpeaker=text;
+   return;
+  }
+  if(!String.IsNullOrEmpty(hookTextKey)&&thread.Key==hookTextKey){
+   w.Dispatcher.BeginInvoke(new Action(delegate{
+    pendingHookText=text;
+    hookDebounce.Stop();hookDebounce.Start();
+   }));
+  }
+ }
+ static void ShowHookThreads(){
+  if(boundGame==null&&Selected!=null)boundGame=Selected;
+  if(boundGame==null){LiveStatus("请先在游戏库选择游戏。");return;}
+  if(!HookEngine.Running){
+   try{HookEngine.Attach(boundGame);}catch(Exception e){LiveStatus(e.Message);return;}
+  }
+  var gridView=new DataGrid{AutoGenerateColumns=false,IsReadOnly=true,SelectionMode=DataGridSelectionMode.Single,Height=340,Background=System.Windows.Media.Brushes.SlateGray};
+  gridView.Columns.Add(new DataGridTextColumn{Header="线程名",Binding=new System.Windows.Data.Binding("Name"),Width=130});
+  gridView.Columns.Add(new DataGridTextColumn{Header="HookCode",Binding=new System.Windows.Data.Binding("HookCode"),Width=140});
+  gridView.Columns.Add(new DataGridTextColumn{Header="次数",Binding=new System.Windows.Data.Binding("Count"),Width=55});
+  gridView.Columns.Add(new DataGridTextColumn{Header="最新文本（先在游戏中点一句）",Binding=new System.Windows.Data.Binding("LastText"),Width=new DataGridLength(1,DataGridLengthUnitType.Star)});
+  var info=new TextBlock{Margin=new Thickness(0,0,0,8),Foreground=System.Windows.Media.Brushes.White,Text="已记忆 正文："+(String.IsNullOrEmpty(hookTextKey)?"未绑定":hookTextKey)+"  |  姓名："+(String.IsNullOrEmpty(hookSpeakerKey)?"未绑定":hookSpeakerKey)};
+  var codeBox=new TextBox{Width=210,Margin=new Thickness(0,0,8,0),ToolTip="可选：手动注入特殊 HookCode"};
+  var btnInject=new Button{Content="注入 HookCode"};
+  var btnRefresh=new Button{Content="刷新线程"};
+  var btnText=new Button{Content="设为正文线程"};
+  var btnSpk=new Button{Content="设为姓名线程"};
+  var btnClearSpk=new Button{Content="清除姓名线程"};
+  Action reload=()=>{
+   gridView.ItemsSource=HookEngine.Snapshot();
+   info.Text="已记忆 正文："+(String.IsNullOrEmpty(hookTextKey)?"未绑定":hookTextKey)+"  |  姓名："+(String.IsNullOrEmpty(hookSpeakerKey)?"未绑定":hookSpeakerKey);
+  };
+  btnRefresh.Click+=delegate{reload();};
+  btnInject.Click+=delegate{HookEngine.AddHookCode(codeBox.Text);codeBox.Clear();reload();};
+  btnText.Click+=delegate{
+   var sel=gridView.SelectedItem as HookThread;if(sel==null)return;
+   hookTextKey=sel.Key;Stats(boundGame).HookTextKey=sel.Key;Save();reload();
+   Get<TextBlock>("StreamName").Text="HOOK 文本钩子 · "+GameTitle(Stats(boundGame))+"（已绑定正文线程）";
+  };
+  btnSpk.Click+=delegate{
+   var sel=gridView.SelectedItem as HookThread;if(sel==null)return;
+   hookSpeakerKey=sel.Key;Stats(boundGame).HookSpeakerKey=sel.Key;Save();reload();
+  };
+  btnClearSpk.Click+=delegate{
+   hookSpeakerKey="";Stats(boundGame).HookSpeakerKey="";Save();reload();
+  };
+  var bar1=new WrapPanel{Margin=new Thickness(0,8,0,0)};bar1.Children.Add(btnRefresh);bar1.Children.Add(btnText);bar1.Children.Add(btnSpk);bar1.Children.Add(btnClearSpk);
+  var bar2=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,8,0,0)};bar2.Children.Add(codeBox);bar2.Children.Add(btnInject);
+  var panel=new StackPanel{Margin=new Thickness(14)};panel.Children.Add(info);panel.Children.Add(gridView);panel.Children.Add(bar1);panel.Children.Add(bar2);
+  var dlg=new Window{Title="HOOK 线程选择器（Textractor）",Width=820,SizeToContent=SizeToContent.Height,Owner=w,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(17,27,41)),Content=panel};
+  reload();
+  dlg.ShowDialog();
+ }
+}

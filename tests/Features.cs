@@ -154,6 +154,13 @@ partial class App {
   if(!IsExpressiveLine("!")||!IsExpressiveLine("!?")||!IsExpressiveLine("...")||!IsExpressiveLine("「…!」")||IsExpressiveLine("."))return 58;
   if(NormalizeSpeakerKey("cYuma")!="Yuma"||NormalizeSpeakerKey("cyuma")!="cyuma")return 59;
   if(!IsSpokenQuote("┌Wait!")||!IsSpokenQuote("[Hello world."))return 60;
+  // Verify v1.6.0 HOOK line parser, internal thread filtering, and OCR prefix-merge continuation
+  if(HookEngine.ParseLine("[0:0:FFFF:FFFF:FFFF:Console:HB0@0] ignored")!=null)return 61;
+  if(HookEngine.ParseLine("[1:0:0:FFFF:FFFF:FFFF:Clipboard:HB0@0] ignored")!=null)return 61;
+  var ht=HookEngine.ParseLine("[2:1234:401000:ABCD:0:KiriKiri:HS-4@401000] 「Hello!」");
+  if(ht==null||ht.Name!="KiriKiri"||ht.LastText!="「Hello!」"||ht.Key!="KiriKiri|HS-4@401000|ABCD")return 62;
+  if(!IsPrefixContinuation("She walked down the","She walked down the cherry-lined street."))return 63;
+  if(IsPrefixContinuation("Hello world.","Completely different line."))return 63;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){
