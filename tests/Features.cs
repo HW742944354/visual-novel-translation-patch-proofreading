@@ -106,6 +106,14 @@ partial class App {
   if(p.OverlayFontSize!=21||p.OverlayOpacity!=0.80)return 44;
   ToggleClickThrough();if(!p.OverlayClickThrough)return 44;
   ToggleClickThrough();if(p.OverlayClickThrough)return 44;
+  // Verify superseded CancellationToken aborts stale request cleanly & RectToCrop rounds accurately
+  using(var cts=new System.Threading.CancellationTokenSource()){
+   cts.Cancel();last="";Box("LiveTarget").Text="保持不变";
+   Receive("Canceled line.",epoch,async (cfg,s,t,c)=>{await Task.Delay(50,c);return "不应写入";},cts.Token).Wait();
+   if(Box("LiveTarget").Text!="保持不变")return 45;
+  }
+  var rc=GameCapture.RectToCrop(256,590,844,115,1280,720);
+  if(rc==null||rc[0]!=20||rc[1]!=82||rc[2]!=86||rc[3]!=98)return 46;
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){
     g.Clear(System.Drawing.Color.White);

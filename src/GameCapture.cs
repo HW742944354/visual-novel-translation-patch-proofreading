@@ -23,6 +23,14 @@ public static class GameCapture {
   }
   return null;
  }
+ public static int[] RectToCrop(double x,double y,double w,double h,double viewW,double viewH){
+  if(viewW<=1||viewH<=1||w<4||h<4)return null;
+  int l=Math.Max(0,Math.Min(99,(int)Math.Round(x*100.0/viewW)));
+  int t=Math.Max(0,Math.Min(99,(int)Math.Round(y*100.0/viewH)));
+  int r=Math.Max(l+1,Math.Min(100,(int)Math.Round((x+w)*100.0/viewW)));
+  int b=Math.Max(t+1,Math.Min(100,(int)Math.Round((y+h)*100.0/viewH)));
+  return new int[]{l,t,r,b};
+ }
  public static Rectangle Crop(int width,int height,int left,int top,int right,int bottom){
   if(left<0||top<0||right>100||bottom>100||left>=right||top>=bottom)throw new IOException("请按左、上、右、下填写 0 至 100 的百分比。");
   return Rectangle.FromLTRB(width*left/100,height*top/100,width*right/100,height*bottom/100);
@@ -243,8 +251,62 @@ partial class App {
   }
  }
  [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
+ static int[] DragSelectCrop(Bitmap full){
+  var handle=full.GetHbitmap();
+  System.Windows.Media.Imaging.BitmapSource src;
+  try{src=System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(handle,IntPtr.Zero,System.Windows.Int32Rect.Empty,System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());}
+  finally{DeleteObject(handle);}
+  double maxW=Math.Max(480,System.Windows.SystemParameters.WorkArea.Width*0.86);
+  double maxH=Math.Max(300,System.Windows.SystemParameters.WorkArea.Height*0.82);
+  double scale=Math.Min(1.0,Math.Min(maxW/full.Width,maxH/full.Height));
+  double dispW=Math.Round(full.Width*scale),dispH=Math.Round(full.Height*scale);
+  var img=new System.Windows.Controls.Image{Source=src,Width=dispW,Height=dispH,Stretch=System.Windows.Media.Stretch.Fill};
+  var canvas=new Canvas{Width=dispW,Height=dispH,Cursor=System.Windows.Input.Cursors.Cross};
+  canvas.Children.Add(img);
+  var sel=new Border{BorderBrush=System.Windows.Media.Brushes.Cyan,BorderThickness=new System.Windows.Thickness(2.5),Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(64,64,200,255)),Visibility=System.Windows.Visibility.Collapsed};
+  canvas.Children.Add(sel);
+  var tip=new TextBlock{Text="在游戏画面上拖动框选对白区域，松开保存，Esc 取消",Foreground=System.Windows.Media.Brushes.White,Margin=new System.Windows.Thickness(0,0,0,8),HorizontalAlignment=System.Windows.HorizontalAlignment.Center};
+  var panel=new StackPanel{Margin=new System.Windows.Thickness(12)};panel.Children.Add(tip);panel.Children.Add(canvas);
+  var dlg=new System.Windows.Window{Title="框选对白区",SizeToContent=System.Windows.SizeToContent.WidthAndHeight,WindowStartupLocation=System.Windows.WindowStartupLocation.CenterOwner,Owner=w,ResizeMode=System.Windows.ResizeMode.NoResize,Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(12,21,34)),Content=panel};
+  System.Windows.Point start=new System.Windows.Point();
+  int[] chosen=null;
+  dlg.KeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape)dlg.Close();};
+  canvas.MouseLeftButtonDown+=(s,e)=>{start=e.GetPosition(canvas);sel.Visibility=System.Windows.Visibility.Visible;canvas.CaptureMouse();};
+  canvas.MouseMove+=(s,e)=>{
+   if(!canvas.IsMouseCaptured)return;
+   var cur=e.GetPosition(canvas);
+   double x=Math.Max(0,Math.Min(start.X,cur.X)),y=Math.Max(0,Math.Min(start.Y,cur.Y));
+   double x2=Math.Min(dispW,Math.Max(start.X,cur.X)),y2=Math.Min(dispH,Math.Max(start.Y,cur.Y));
+   Canvas.SetLeft(sel,x);Canvas.SetTop(sel,y);sel.Width=x2-x;sel.Height=y2-y;
+  };
+  canvas.MouseLeftButtonUp+=(s,e)=>{
+   if(!canvas.IsMouseCaptured)return;
+   canvas.ReleaseMouseCapture();
+   var cur=e.GetPosition(canvas);
+   double x=Math.Max(0,Math.Min(start.X,cur.X)),y=Math.Max(0,Math.Min(start.Y,cur.Y));
+   double x2=Math.Min(dispW,Math.Max(start.X,cur.X)),y2=Math.Min(dispH,Math.Max(start.Y,cur.Y));
+   chosen=GameCapture.RectToCrop(x,y,x2-x,y2-y,dispW,dispH);
+   dlg.Close();
+  };
+  dlg.ShowDialog();
+  return chosen;
+ }
  static void SetupCapture(){
   Btn("Bind").Click+=delegate{BindGame();};
+  Btn("DragCrop").Click+=async delegate{
+   if(fetching)return;
+   if(!IsBound)BindGame();
+   if(!IsBound)return;
+   StopLive();liveProfile=null;
+   try{
+    int[] picked;
+    using(var full=await Task.Run(()=>GameCapture.Grab(boundGame,new int[]{0,0,100,100}))){picked=DragSelectCrop(full);}
+    if(picked==null){LiveStatus("已取消框选。");return;}
+    Box("Crop").Text=String.Join(",",picked);
+    ApplyCrop();
+    Btn("Preview").RaiseEvent(new System.Windows.RoutedEventArgs(Button.ClickEvent));
+   }catch(Exception e){LiveStatus(e.Message);}
+  };
   Btn("Preview").Click+=async delegate{
    if(fetching)return;
    if(!IsBound)BindGame();

@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Controls;
@@ -59,7 +60,10 @@ partial class App {
  static void UpdateUsage(){
   if(w!=null&&w.Dispatcher.CheckAccess())Get<TextBlock>("Usage").Text="本次运行 · "+requests+" 次请求 · 服务返回 "+tokens+" tokens";
  }
- static async Task<string> Request(Profile config,string input,bool test){
+ static Task<string> Request(Profile config,string input,bool test){
+  return Request(config,input,test,CancellationToken.None);
+ }
+ static async Task<string> Request(Profile config,string input,bool test,CancellationToken ct){
   EnsureTls();
   Uri address;
   if(!Uri.TryCreate(config.Url,UriKind.Absolute,out address)||address.UserInfo!=""||address.Query!=""||address.Fragment!=""||
@@ -90,11 +94,11 @@ partial class App {
    req.Content=new StringContent(body,Encoding.UTF8,"application/json");
    if(p.RequestLimit>0&&requests>=p.RequestLimit)throw new IOException("已达到本次运行请求上限，可在翻译设置中调整。");
    requests++;UpdateUsage();
-   using(var response=await client.SendAsync(req)){
+   using(var response=await client.SendAsync(req,ct)){
     int code=(int)response.StatusCode;
     if(!test&&(code==429||code>=500)&&!String.IsNullOrEmpty(config.BackupModel)&&config.BackupModel!=config.Model){
      var backup=new Profile{Secret=config.Secret,Model=config.BackupModel,Protocol=config.Protocol,Prompt=config.Prompt,Url=config.Url};
-     return await Request(backup,input,false);
+     return await Request(backup,input,false,ct);
     }
     if(!response.IsSuccessStatusCode)throw new Exception("HTTP "+code+" · "+(code==401||code==403?"请检查密钥与权限":code==402?"账户余额不足":code==429?"请求过多或额度不足":"请检查地址、模型和服务状态"));
     string data=await response.Content.ReadAsStringAsync();

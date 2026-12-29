@@ -8,6 +8,13 @@ using System.Windows.Controls;
 partial class App {
  static Extraction session;
  static string sessionFile,sessionKey;
+ static bool sessionDirty;
+ static DateTime nextSessionFlush;
+ static void FlushSession(){
+  if(!sessionDirty||session==null||String.IsNullOrEmpty(sessionFile))return;
+  Atomic(sessionFile,Json().Serialize(session));
+  sessionDirty=false;
+ }
  static string LibraryKey(string path){
   return Hash(Encoding.UTF8.GetBytes(path.ToUpperInvariant())).Replace('/','_').Replace('+','-').TrimEnd('=');
  }
@@ -15,7 +22,8 @@ partial class App {
   return Path.Combine(Path.GetDirectoryName(file),"dialogues",LibraryKey(path)+".vnproj");
  }
  static void ClearSession(){
-  session=null;sessionFile=null;sessionKey=null;JournalStatus();
+  FlushSession();
+  session=null;sessionFile=null;sessionKey=null;sessionDirty=false;JournalStatus();
  }
  static void LoadJournal(string path){
   string target=JournalFile(path);
@@ -52,7 +60,10 @@ partial class App {
   }else if(manual||String.IsNullOrWhiteSpace(row.Target))Change(row,target);
   else return true;
   if(manual)row.Locked=true;
-  Atomic(sessionFile,Json().Serialize(session));JournalStatus();return true;
+  if(manual||session.Rows.Count<=200||DateTime.UtcNow>=nextSessionFlush){
+   Atomic(sessionFile,Json().Serialize(session));sessionDirty=false;nextSessionFlush=DateTime.UtcNow.AddSeconds(5);
+  }else sessionDirty=true;
+  JournalStatus();return true;
  }
  static void ReviewGame(){
   if(fetching||busy){LiveStatus("请等当前请求结束。");return;}
@@ -71,8 +82,30 @@ partial class App {
    Page(1);
   }catch(Exception e){LiveStatus(e.Message);}
  }
+ static void EditLiveTerms(){
+  if(fetching||busy){LiveStatus("请等当前请求结束。");return;}
+  if(!IsBound||boundGame==null){LiveStatus("请先绑定游戏。");return;}
+  try{
+   string path=JournalFile(boundGame);
+   if(current!=null&&String.Equals(projectFile,path,StringComparison.OrdinalIgnoreCase)){
+    var updated=EditText("本游戏术语 · 每行填写 原文=译名",current.Terms);
+    if(updated!=null){current.Terms=updated;Checkpoint();LiveStatus("已保存本游戏术语（立即生效）。");}
+    return;
+   }
+   Extraction model=session!=null&&sessionKey==boundGame?session:
+    (File.Exists(path)?Json().Deserialize<Extraction>(File.ReadAllText(path)):new Extraction{Engine="窗口对白 · "+Path.GetFileNameWithoutExtension(boundGame)});
+   if(model==null||model.Rows==null)throw new IOException("记录格式无效。");
+   var next=EditText("本游戏术语 · 每行填写 原文=译名",model.Terms);
+   if(next==null)return;
+   model.Terms=next;
+   if(session!=null&&sessionKey==boundGame){session.Terms=next;sessionDirty=false;}
+   Atomic(path,Json().Serialize(model));
+   LiveStatus("已保存本游戏术语（立即生效）。");
+  }catch(Exception e){LiveStatus(e.Message);}
+ }
  static void SetupTranscript(){
   Btn("Journal").Click+=delegate{ReviewGame();};
+  Btn("LiveTerms").Click+=delegate{EditLiveTerms();};
   Btn("TranslateOnce").Click+=async delegate{
    if(fetching||watcher.IsEnabled||!IsBound||String.IsNullOrWhiteSpace(Box("LiveSource").Text)){LiveStatus("请先停止监听并预览游戏对白。");return;}
    if(MessageBox.Show("仅发送预览框中的文字到 "+p.Url+"（"+p.Model+"），结果存入本地游戏记录。","翻译这一句",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;

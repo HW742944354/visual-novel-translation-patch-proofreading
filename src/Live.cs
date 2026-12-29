@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 
@@ -17,10 +18,16 @@ partial class App {
  static int epoch,transientErrors,candidateConf;
  static bool fetching,paused;
  static byte[] lastSig;
+ static CancellationTokenSource liveCts;
+ static string inflightText;
  static Profile liveProfile;
  static Dictionary<string,string> liveMemory=new Dictionary<string,string>();
  static HashSet<string> canonicalKeys=new HashSet<string>();
  static List<string> recentLines=new List<string>();
+ static void CancelLiveRequest(){
+  var old=liveCts;liveCts=null;inflightText=null;
+  if(old!=null){try{old.Cancel();}catch{}try{old.Dispose();}catch{}}
+ }
  static void UpdateModelBadge(){
   if(w==null)return;
   string m=String.IsNullOrWhiteSpace(p.Model)?"未选择模型":p.Model;
@@ -30,11 +37,13 @@ partial class App {
  static void TogglePause(){
   if(!watcher.IsEnabled)return;
   paused=!paused;lastSig=null;candidate=null;candidateConf=0;
+  if(paused)CancelLiveRequest();
   Btn("PauseWatch").Content=paused?"继续监听":"暂停监听";
   LiveStatus(paused?"已暂停监听（不抓图、不请求模型）":"继续监听 · 等待对白…");
   UpdateModelBadge();
  }
  static void StopLive(){
+  CancelLiveRequest();FlushSession();
   sessionGame=null;candidate=null;candidateConf=0;transientErrors=0;paused=false;lastSig=null;
   watcher.Stop();epoch++;last="";recentLines.Clear();
   Btn("Watch").Content="开始监听";
@@ -79,8 +88,11 @@ partial class App {
    }
   }
  }
- static async Task Receive(string text,int id,Func<Profile,string,bool,Task<string>> request){
-  if(String.IsNullOrWhiteSpace(text)||text==last||id!=epoch)return;
+ static Task Receive(string text,int id,Func<Profile,string,bool,Task<string>> request){
+  return Receive(text,id,request==null?(Func<Profile,string,bool,CancellationToken,Task<string>>)null:((cfg,s,t,c)=>request(cfg,s,t)),CancellationToken.None);
+ }
+ static async Task Receive(string text,int id,Func<Profile,string,bool,CancellationToken,Task<string>> request,CancellationToken ct){
+  if(String.IsNullOrWhiteSpace(text)||text==last||id!=epoch||ct.IsCancellationRequested)return;
   if((IsBound||streamPath=="OCR")&&!String.IsNullOrEmpty(last)&&IsFuzzyMatch(last,text))return;
   last=text;Box("LiveSource").Text=text;Box("LiveTarget").Clear();Display();
   string value;bool fuzzyHit=false;
@@ -91,9 +103,10 @@ partial class App {
   if(value==null){
    LiveStatus("正在翻译…");
    var reqProfile=LiveRequestProfile(text);
-   try{value=await request(reqProfile,text,false);}
-   catch{if(id==epoch)last="";throw;}
-   if(id!=epoch)return;
+   try{value=await request(reqProfile,text,false,ct);}
+   catch(OperationCanceledException){if(ct.IsCancellationRequested||id!=epoch)return;last="";throw;}
+   catch{if(id==epoch&&!ct.IsCancellationRequested)last="";throw;}
+   if(id!=epoch||ct.IsCancellationRequested)return;
    Memory.Access(Database,liveProfile,text,value);
   }
   string lockedTarget;
@@ -104,6 +117,24 @@ partial class App {
    recentLines.Add(text);if(recentLines.Count>2)recentLines.RemoveAt(0);
   }
   Box("LiveTarget").Text=value;Display();LiveStatus("正在监听 · "+liveProfile.Model+(fuzzyHit?" · 相似复用":""));
+ }
+ static async void DispatchLiveTranslate(string text,int id){
+  if(String.IsNullOrWhiteSpace(text)||id!=epoch)return;
+  if(text==last)return;
+  if((IsBound||streamPath=="OCR")&&!String.IsNullOrEmpty(last)&&IsFuzzyMatch(last,text))return;
+  if(inflightText!=null&&(text==inflightText||IsFuzzyMatch(inflightText,text)))return;
+  CancelLiveRequest();
+  var local=new CancellationTokenSource();
+  liveCts=local;inflightText=text;
+  try{
+   await Receive(text,id,Request,local.Token);
+  }catch(OperationCanceledException){
+  }catch(Exception e){
+   if(id==epoch&&!local.IsCancellationRequested){StopLive();LiveStatus("已停止 · "+(e.InnerException!=null?e.Message+"（"+e.InnerException.Message+"）":e.Message));}
+  }finally{
+   if(liveCts==local){liveCts=null;inflightText=null;}
+   try{local.Dispose();}catch{}
+  }
  }
  static async Task<CaptureResult> SourceResult(){
   if(IsBound)return await GameTextResult(false,lastSig);
@@ -117,7 +148,7 @@ partial class App {
   if(fetching)return;
   if(IsBound){if(Selected!=boundGame){LiveStatus("请重新绑定当前游戏。");return;}try{ApplyCrop();}catch(Exception e){LiveStatus(e.Message);return;}}
   if(streamPath==null){LiveStatus("请先选择来源。");return;}
-  if(MessageBox.Show("启动后，新识别且未缓存的对白会自动发送给 "+p.Url+" / "+p.Model+"，可能持续计费。只选择可信的游戏对白来源。\n"+(IsBound?boundGame+" "+Box("Crop").Text:streamPath),"实时翻译",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+  if(!p.SkipLiveConfirm&&MessageBox.Show("启动后，新识别且未缓存的对白会自动发送给 "+p.Url+" / "+p.Model+"，可能持续计费。只选择可信的游戏对白来源。\n"+(IsBound?boundGame+" "+Box("Crop").Text:streamPath),"实时翻译",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
   sessionGame=launch?Selected:null;
   if(launch&&!running.ContainsKey(Selected)){Launch();if(!running.ContainsKey(Selected))return;}
   try{PrepareLive();}catch(Exception e){LiveStatus(e.Message);return;}
@@ -157,11 +188,14 @@ partial class App {
   Btn("PlayLive").Click+=delegate{if(fetching){LiveStatus("请等待当前请求结束。");return;}if(watcher.IsEnabled)StopLive();StartLive(true);};
   Btn("Float").Click+=delegate{Floating();};
   Get<CheckBox>("Dual").Click+=delegate{Display();};
+  Get<CheckBox>("SkipLiveConfirm").IsChecked=p.SkipLiveConfirm;
+  Get<CheckBox>("SkipLiveConfirm").Click+=delegate{p.SkipLiveConfirm=Get<CheckBox>("SkipLiveConfirm").IsChecked==true;Save();};
   Btn("Correct").Click+=delegate{
    if(fetching){LiveStatus("请等待当前请求结束后再保存纠错。");return;}
    if(liveProfile==null||(IsBound&&session==null)){LiveStatus("请先开始监听或翻译一句，再保存纠错。");return;}
    if(String.IsNullOrWhiteSpace(Box("LiveSource").Text)||String.IsNullOrWhiteSpace(Box("LiveTarget").Text)){LiveStatus("原文和译文均不能为空。");return;}
    try{
+    CancelLiveRequest();
     string source=Box("LiveSource").Text,target=Box("LiveTarget").Text;
     if(!StoreLine(source,target,true))return;Memory.Access(Database,liveProfile,source,target);liveMemory[source]=target;canonicalKeys.Add(source);Display();LiveStatus(IsBound?"已保存并锁定当前行。":"已保存至本地翻译记忆");
    }catch(Exception e){LiveStatus(e.Message);}
@@ -192,7 +226,7 @@ partial class App {
       if(prevScore>curScore)input=candidate;else{candidate=input;candidateConf=conf;}
      }
     }
-    await Receive(input,id,Request);
+    DispatchLiveTranslate(input,id);
    }
    catch(IOException e){
     if(id==epoch){
