@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Diagnostics;
 using System.Drawing;
@@ -173,7 +173,7 @@ partial class App {
  static void BindGame(){
   if(fetching)return;
   if(Selected==null){LiveStatus("请先在游戏库选择游戏。");return;}
-  StopLive();ClearSession();liveProfile=null;Box("LiveSource").Clear();Box("LiveTarget").Clear();HidePreviews();boundGame=Selected;streamPath="WINDOW";
+  StopLive();ClearSession();liveProfile=null;Box("LiveSource").Clear();Box("LiveTarget").Clear();HidePreviews();boundGame=Selected;streamPath="WINDOW";RefreshSourceOptions();
   var record=Stats(boundGame);
   bool isDefaultSaku=IsSaku(boundGame)&&(String.IsNullOrEmpty(record.Region)||record.Region=="20,82,86,98"||record.Region=="16,80,92,99");
   Box("Crop").Text=String.IsNullOrEmpty(record.Region)?(IsSaku(boundGame)?"16,80,92,99":"8,73,92,93"):record.Region;
@@ -186,7 +186,7 @@ partial class App {
   if(record.Ocr!=null&&langs.Items.Contains(record.Ocr))langs.SelectedItem=record.Ocr;
   else if(IsSaku(boundGame)&&RapidOcr.Installed)langs.SelectedItem=RapidOcr.English;
   else if(IsSaku(boundGame)&&Japanese.HasEnglish)langs.SelectedItem=Japanese.English;
-  Get<TextBlock>("StreamName").Text="目标窗口 · "+GameTitle(record)+"  /  不截取桌面";
+  Get<TextBlock>("StreamName").Text="OCR · 目标窗口 · "+GameTitle(record)+"  /  不截取桌面";
   LiveStatus("先点「本地预览」确认范围"+(IsRapid(langs.SelectedItem as string)?"（RapidOCR 直读彩色原图）":"与黑白识别图")+"，调整后再次预览。");
  }
  static int[] ParseOptionalCrop(string text){
@@ -337,8 +337,7 @@ partial class App {
   Btn("Bind").Click+=delegate{BindGame();};
   Btn("DragSpeaker").Click+=async delegate{
    if(fetching)return;
-   if(!IsBound)BindGame();
-   if(!IsBound)return;
+   if(!IsBound||Selected!=boundGame){LiveStatus("请先为当前游戏选择 OCR。");return;}
    StopLive();
    try{
     int[] picked;
@@ -361,8 +360,7 @@ partial class App {
   Btn("EditSpeakerName").Click+=delegate{EditCurrentSpeaker();};
   Btn("DragCrop").Click+=async delegate{
    if(fetching)return;
-   if(!IsBound)BindGame();
-   if(!IsBound)return;
+   if(!IsBound||Selected!=boundGame){LiveStatus("请先为当前游戏选择 OCR。");return;}
    StopLive();liveProfile=null;
    try{
     int[] picked;
@@ -375,8 +373,7 @@ partial class App {
   };
   Btn("Preview").Click+=async delegate{
    if(fetching)return;
-   if(!IsBound)BindGame();
-   if(!IsBound)return;
+   if(!IsBound||Selected!=boundGame){LiveStatus("请先为当前游戏选择 OCR。");return;}
    StopLive();liveProfile=null;fetching=true;
    try{
     ApplyCrop();Box("LiveTarget").Clear();Box("LiveSource").Clear();

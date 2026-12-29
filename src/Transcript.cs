@@ -166,7 +166,7 @@ partial class App {
   Btn("Journal").Click+=delegate{ReviewGame();};
   Btn("LiveTerms").Click+=delegate{EditLiveTerms();};
   Btn("TranslateOnce").Click+=async delegate{
-   if(fetching||watcher.IsEnabled||!IsBound||String.IsNullOrWhiteSpace(Box("LiveSource").Text)){LiveStatus("请先停止监听并预览游戏对白。");return;}
+   if(fetching||IsListening||!IsBound||String.IsNullOrWhiteSpace(Box("LiveSource").Text)){LiveStatus("请先停止监听并预览游戏对白。");return;}
    if(MessageBox.Show(p.Protocol>=3?"使用本机离线模型并保存至本地记录。":"仅发送预览框中的文字到 "+p.Url+"（"+p.Model+"），结果存入本地游戏记录。","翻译这一句",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
    try{
     fetching=true;PrepareLive();last="";

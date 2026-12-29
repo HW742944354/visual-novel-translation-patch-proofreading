@@ -1,10 +1,10 @@
 ﻿# 视觉小说翻译,补丁及校对整合软件开发
 
-VNTranslate 2.0.0-preview.1（预览，正式版验收尚未完成）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、可选 **HOOK 文本钩子（Textractor v5.2.0）**、可选 **RapidOCR（ONNX 离线深度学习）** 与本地/系统 OCR。
+VNTranslate 2.0.0-preview.2（预览，正式版验收尚未完成）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、可选 **HOOK 文本钩子（Textractor v5.2.0）**、可选 **RapidOCR（ONNX 离线深度学习）** 与本地/系统 OCR。
 
 ## 从这里开始
 
-[快速上手](docs/START.md) · [阶段能力和限制](docs/ROADMAP-2.md)
+[三方分工与实机验收](docs/ACCEPTANCE.md) · [快速上手](docs/START.md) · [阶段能力和限制](docs/ROADMAP-2.md)
 
 1.7 增加可选本机翻译，1.8 扩展脚本回填，1.9 增加双候选与字幕补丁。2.0 预览版按任务折叠设置。在线服务和离线模型分别配置。Saku 目前使用实时字幕，不支持原生补丁。
 

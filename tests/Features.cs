@@ -45,7 +45,13 @@ partial class App {
   Install(root,patch,true);
   string game=Selected;
   if(String.IsNullOrEmpty(game))return 28;
-  Page(5);BindGame();PrepareLive();
+  Btn("LiveGo").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+  if(streamPath!=null||IsListening||Get<FrameworkElement>("WindowOptions").Visibility!=Visibility.Collapsed)return 93;
+  Btn("Preview").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+  if(streamPath!=null)return 94;
+  Btn("Bind").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+  if(!IsBound||Get<FrameworkElement>("WindowOptions").Visibility!=Visibility.Visible)return 95;
+  PrepareLive();
   Receive("Today's the day.",epoch,(c,s,t)=>Task.FromResult("就是今天。")).Wait();
   if(!File.Exists(JournalFile(game))||session.Rows.Count!=1)return 29;
   if(!StoreLine("Today's the day.","就在今天。",true)||StoreLine("Today's the day.","错误",true))return 30;

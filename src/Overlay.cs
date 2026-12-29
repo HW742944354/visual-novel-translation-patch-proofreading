@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -387,7 +387,7 @@ partial class App {
   if(msg==WM_HOTKEY){
    int id=wParam.ToInt32();
    if(id==HK_DUAL){ToggleDual();handled=true;}
-   else if(id==HK_PAUSE){if(watcher.IsEnabled)TogglePause();else{Page(5);Box("LiveTarget").Focus();}handled=true;}
+   else if(id==HK_PAUSE){if(IsListening)TogglePause();else{Page(5);Box("LiveTarget").Focus();}handled=true;}
    else if(id==HK_OVERLAY){Floating();handled=true;}
    else if(id==HK_THROUGH){ToggleClickThrough();handled=true;}
    else if(id==HK_FAST){ToggleFastOverlay();handled=true;}

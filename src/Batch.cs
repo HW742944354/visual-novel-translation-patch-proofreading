@@ -79,7 +79,7 @@ partial class App {
   };
   Btn("SaveProject").Click+=delegate{if(!busy&&Ready())ProgressInfo("已保存");};
   Btn("OpenProject").Click+=delegate{
-   if(watcher.IsEnabled||fetching){Say("请先停止实时翻译。");return;}
+   if(IsListening||fetching){Say("请先停止实时翻译。");return;}
    Flush();
    if(busy||!Checkpoint())return;
    var d=new Microsoft.Win32.OpenFileDialog{Filter="翻译工程|*.vnproj"};
@@ -98,7 +98,7 @@ partial class App {
    if(terms!=null){current.Terms=terms;Checkpoint();}
   };
   Btn("Batch").Click+=async delegate{
-   if(watcher.IsEnabled||fetching){Say("请先停止实时监听，再启动批量翻译。");return;}
+   if(IsListening||fetching){Say("请先停止实时监听，再启动批量翻译。");return;}
    if(busy){stop=true;Btn("Batch").Content="正在暂停";return;}
    if(!Ready())return;
    int count=current.Rows.Count(x=>!x.Locked&&String.IsNullOrWhiteSpace(x.Target));

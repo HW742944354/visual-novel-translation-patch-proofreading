@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -77,7 +77,7 @@ partial class App {
     region=new Drawing.Rectangle((int)area.X,(int)area.Y,(int)area.Width,(int)area.Height);
     ClearSession();liveProfile=null;candidate=null;Box("LiveSource").Clear();Box("LiveTarget").Clear();
     HidePreviews();
-    streamPath="OCR";Get<TextBlock>("StreamName").Text="OCR "+region+"  ·  避免遮挡，按需打开悬浮窗。";
+    streamPath="OCR";RefreshSourceOptions();Get<TextBlock>("StreamName").Text="OCR "+region+"  ·  避免遮挡，按需打开悬浮窗。";
    };
    selector.ShowDialog();
   };

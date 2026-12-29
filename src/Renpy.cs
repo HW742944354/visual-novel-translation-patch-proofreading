@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -29,7 +29,7 @@ partial class App {
   return map;
  }
  static void ManageBridge(int mode){
-  if(busy||watcher.IsEnabled){Say("请先暂停翻译和监听。");return;}
+  if(busy||IsListening){Say("请先暂停翻译和监听。");return;}
   try{
    var dir=GameDir();
    var script=Path.Combine(dir,"vntranslate_bridge.rpy");
@@ -44,7 +44,7 @@ partial class App {
      using(var writer=new StreamWriter(new FileStream(script,FileMode.CreateNew)))writer.Write(Bridge);
      using(new FileStream(text,FileMode.CreateNew)){}
     }
-    streamPath=text;Get<TextBlock>("StreamName").Text=text;
+    streamPath=text;RefreshSourceOptions();Get<TextBlock>("StreamName").Text=text;
     Say("接口已就绪。启动一次游戏再关闭，然后点击「识别并提取」。");return;
    }
    if(!exists)throw new IOException("未找到匹配的 VNTranslate 接口。");

@@ -21,20 +21,25 @@ partial class App {
   if(map.Count==0)throw new IOException("请先在校对台锁定已确认的译文。");
   return map;
  }
+ static void UpdateSubtitle(string game,string project,Extraction model,bool remove,Func<string,bool> confirm){
+  if(!remove&&(String.IsNullOrEmpty(project)||!String.Equals(Path.GetFullPath(project),Path.GetFullPath(JournalFile(game)),StringComparison.OrdinalIgnoreCase)))
+   throw new IOException("请从当前游戏的「校对游戏记录」打开对应对白工程，防止应用到其他游戏。");
+  string path=SubtitleFile(game);
+  var map=remove?null:SubtitleMap(model??new Extraction());
+  if(!confirm((remove?"停用字幕补丁":"应用 "+map.Count+" 条锁定字幕（覆盖旧字幕补丁）")+"\n"+game+"\n仅在本软件监听时精确匹配，不修改游戏文件。"))return;
+  if(remove){if(File.Exists(path))File.Delete(path);}
+  else Atomic(path,Json().Serialize(map));
+  subtitles.Clear();Say("已更新，下次绑定该游戏监听时生效。");
+ }
  static void SubtitleAction(bool remove){
   try{
-   if(Selected==null||busy||watcher.IsEnabled||fetching){Say("请选择游戏并停止监听。");return;}
-   string path=SubtitleFile(Selected);
-   var map=remove?null:SubtitleMap(current??new Extraction());
-   if(MessageBox.Show((remove?"停用字幕补丁":"应用 "+map.Count+" 条锁定字幕（覆盖旧字幕补丁）")+"\n"+Selected+"\n仅在本软件监听时精确匹配，不修改游戏文件。","确认目标",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-   if(remove){if(File.Exists(path))File.Delete(path);}
-   else Atomic(path,Json().Serialize(map));
-   subtitles.Clear();Say("已更新，下次绑定该游戏监听时生效。");
+   if(Selected==null||busy||IsListening||fetching){Say("请选择游戏并停止监听。");return;}
+   UpdateSubtitle(Selected,projectFile,current,remove,message=>MessageBox.Show(message,"确认目标",MessageBoxButton.YesNo)==MessageBoxResult.Yes);
   }catch(Exception e){Say(e.Message);}
  }
  static async void CompareLine(){
   var row=focus;
-  if(row==null||row.Locked||busy||fetching||watcher.IsEnabled){Say("请选择未锁定行并停止监听。");return;}
+  if(row==null||row.Locked||busy||fetching||IsListening){Say("请选择未锁定行并停止监听。");return;}
   if(p.Protocol>=3){Say("请先保存在线协议和模型。离线候选使用本机英中包。");return;}
   if(MessageBox.Show("本机英中翻译，并发送当前原文至 "+p.Url+" 获取候选，可能产生费用。","对照翻译",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
   Flush();var before=row.Target;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -206,9 +206,9 @@ partial class App {
  static void BindHookGame(){
   if(fetching){LiveStatus("请等待当前请求结束。");return;}
   if(Selected==null){LiveStatus("请先在游戏库选择游戏。");return;}
-  if(!HookEngine.Installed){LiveStatus("未安装 HOOK 组件，请运行 scripts/install-hook.ps1。");return;}
+  if(!HookEngine.Installed){ResetSourceView(null,"HOOK 未安装 · 未绑定来源");LiveStatus("未安装 HOOK 组件，请运行 scripts/install-hook.ps1。");return;}
   StopLive();ClearSession();ResetSpeaker();liveProfile=null;Box("LiveSource").Clear();Box("LiveTarget").Clear();HidePreviews();
-  boundGame=Selected;streamPath="HOOK";
+  boundGame=Selected;streamPath="HOOK";RefreshSourceOptions();
   var rec=Stats(boundGame);
   hookTextKey=rec.HookTextKey;hookSpeakerKey=rec.HookSpeakerKey;
   Get<TextBlock>("StreamName").Text="HOOK 文本钩子 · "+GameTitle(rec)+(String.IsNullOrEmpty(hookTextKey)?"（自动探测正文线程中）":"（已记忆线程）");

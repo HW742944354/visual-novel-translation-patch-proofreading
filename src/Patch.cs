@@ -132,7 +132,7 @@ partial class App {
  static string xpFolder;
  static void Archive(bool pack){
   try{
-   if(busy||watcher.IsEnabled||fetching||!Btn("Scan").IsEnabled)return;
+   if(busy||IsListening||fetching||!Btn("Scan").IsEnabled)return;
    string source,target;
    if(pack){
     if(xpFolder==null)throw new IOException("请先提取 XP3 并在工作副本安装差异补丁。");
