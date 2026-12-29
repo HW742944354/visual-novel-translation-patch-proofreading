@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Reflection;
 
 public class Profile {
+ public List<PlayRecord> Stats=new List<PlayRecord>();
  public List<string> Games=new List<string>();
  public string Secret="",Url="",Model="",Prompt="译为自然的简体中文，保留变量和控制符。";
  public string[] Draft={"雨停了。","赶得上末班车吗？","我们跑过去吧。"};
@@ -40,7 +41,7 @@ partial class App {
  static void ListGames(){
   titles.ItemsSource=null;titles.ItemsSource=p.Games;
   Get<TextBlock>("Empty").Visibility=p.Games.Count==0?Visibility.Visible:Visibility.Collapsed;
-  Btn("Remove").IsEnabled=p.Games.Count>0;
+  if(p.Games.Count>0)titles.SelectedIndex=0;RenderGame();
  }
  static void Refresh(){
   int count=0;
@@ -62,7 +63,7 @@ partial class App {
    Btn(nav[i]).Background=new System.Windows.Media.SolidColorBrush(i==n?System.Windows.Media.Color.FromRgb(54,90,205):System.Windows.Media.Color.FromRgb(22,35,61));
   }
   Get<TextBlock>("Heading").Text=Btn(nav[n]).Content.ToString();
-  Say(new[]{"本版仅登记游戏路径。示例工程与游戏文件相互独立。","切换行或关闭窗口时自动保存译文。",p.Secret==""?"尚未保存密钥":"已保存密钥","缓存未命中时将发送原文和翻译偏好至 "+(p.Url==""?"尚未配置的服务，请先保存设置":p.Url+" · "+p.Model)}[n]);
+  Say(new[]{"双击启动游戏。移出列表会保留历史时长，不删除游戏文件。","切换行或关闭窗口时自动保存译文。",p.Secret==""?"尚未保存密钥":"已保存密钥","缓存未命中时将发送原文和翻译偏好至 "+(p.Url==""?"尚未配置的服务，请先保存设置":p.Url+" · "+p.Model)}[n]);
  }
  static void Init(){
   using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("Shell.xaml"))w=(Window)XamlReader.Load(s);
@@ -72,17 +73,7 @@ partial class App {
    lines.Items.Add(new ListBoxItem());
   }
   Btn("TranslatePage").Click+=delegate{Page(3);};Btn("Demo").Click+=delegate{Page(1);};
-  Btn("Add").Click+=delegate{
-   var d=new Microsoft.Win32.OpenFileDialog{Filter="游戏程序|*.exe"};
-   if(d.ShowDialog(w)!=true)return;
-   if(p.Games.Exists(x=>String.Equals(x,d.FileName,StringComparison.OrdinalIgnoreCase))){Say("游戏已在列表中");return;}
-   p.Games.Add(d.FileName);ListGames();Save();
-  };
-  Btn("Remove").Click+=delegate{
-   if(titles.SelectedIndex<0){Say("请先选择游戏");return;}
-   p.Games.RemoveAt(titles.SelectedIndex);ListGames();Save();
-  };
-  lines.SelectionChanged+=delegate{
+  SetupLauncher();lines.SelectionChanged+=delegate{
    if(lines.SelectedIndex<0)return;
    if(row>=0){Capture();Save();}
    row=lines.SelectedIndex;
@@ -98,7 +89,13 @@ partial class App {
   Btn("Go").Click+=async delegate{await Translate(false,false);};
   Btn("Manual").Click+=async delegate{await Translate(false,true);};
   Box("Input").TextChanged+=delegate{Box("Output").Clear();};
-  w.Closing+=(s,e)=>{Capture();if(!Save())e.Cancel=MessageBox.Show("保存失败，仍要退出吗？","VNTranslate",MessageBoxButton.YesNo)!=MessageBoxResult.Yes;};
+  w.Closing+=(s,e)=>{
+   if(running.Count>0)Tick();
+   if(running.Count>0){
+    if(MessageBox.Show("退出助手将停止计时，游戏继续运行。仍要退出吗？","VNTranslate",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){e.Cancel=true;return;}
+    Tick();
+   }
+   Capture();if(!Save())e.Cancel=MessageBox.Show("保存失败，仍要退出吗？","VNTranslate",MessageBoxButton.YesNo)!=MessageBoxResult.Yes;};
   lines.SelectedIndex=0;ListGames();Page(0);
  }
  [STAThread] static int Main(string[] args){
@@ -132,6 +129,3 @@ partial class App {
   }catch(Exception ex){if(test)File.WriteAllText("test-error.log",ex.ToString());else MessageBox.Show(ex.Message+"\n配置路径："+file);return 1;}
  }
 }
-
-
-

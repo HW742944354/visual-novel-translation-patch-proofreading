@@ -1,0 +1,51 @@
+﻿$ErrorActionPreference='Stop'
+Set-Location -LiteralPath $PSScriptRoot
+$dir=Join-Path ([IO.Path]::GetTempPath()) ("VN test "+[Guid]::NewGuid())
+New-Item -ItemType Directory -Path $dir | Out-Null
+$fx="$env:windir\Microsoft.NET\Framework64\v4.0.30319"
+@"
+class Fixture {
+ static void Main(){
+  if(System.Environment.CurrentDirectory==System.AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'))
+   System.IO.File.WriteAllText("started.txt","ok");
+  System.Threading.Thread.Sleep(1250);
+ }
+}
+"@ | Set-Content "$dir\Fixture.cs"
+@"
+using System;
+using System.IO;
+using System.Windows;
+partial class App {
+ public static int TestMain(){
+  file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profile.xml");
+  var app=new Application();Init();w.Show();
+  var path=Path.Combine(Path.GetDirectoryName(file),"测试 game.exe");
+  AddGame(path);AddGame(path);
+  if(p.Games.Count!=1)return 1;
+  for(int i=1;i<=2;i++){
+   Launch();Launch();
+   if(running.Count!=1||Stats(path).Starts!=i||Btn("Remove").IsEnabled)return 2;
+   if(!running[path].Game.WaitForExit(6000))return 3;
+   Tick();
+   if(running.Count!=0||Stats(path).Milliseconds<1200*i)return 4;
+  }
+  if(!File.Exists(Path.Combine(Path.GetDirectoryName(file),"started.txt")))return 5;
+  p=new Profile();Load();ListGames();
+  if(Stats(path).Starts!=2||Stats(path).Milliseconds<2400)return 6;
+  File.Delete(path);Launch();
+  if(Stats(path).Starts!=2)return 7;
+  w.Close();return 0;
+ }
+}
+class Verify {
+ [STAThread] static int Main(){return App.TestMain();}
+}
+"@ | Set-Content "$dir\Verify.cs" -Encoding UTF8
+& "$fx\csc.exe" /nologo /target:winexe "/out:$dir\测试 game.exe" "$dir\Fixture.cs"
+if($LASTEXITCODE){throw 'Fixture build failed'}
+& "$fx\csc.exe" /nologo /codepage:65001 /main:Verify "/out:$dir\Verify.exe" /resource:Shell.xaml,Shell.xaml "/lib:$fx\WPF" /r:PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Xaml.dll,System.Net.Http.dll,System.Security.dll,System.Web.Extensions.dll App.cs Translation.cs Launcher.cs "$dir\Verify.cs"
+if($LASTEXITCODE){throw 'Test build failed'}
+$check=Start-Process "$dir\Verify.exe" -WindowStyle Hidden -PassThru -Wait
+if($check.ExitCode){throw "Launcher test failed $($check.ExitCode)"}
+'PASS: add, duplicate prevention, launch, working directory, timing, persistence, missing file'
