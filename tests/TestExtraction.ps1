@@ -24,6 +24,9 @@ foreach($version in 'MV','MZ'){
  $r=[Extraction]::Scan("$root\$version")
  if($r.Engine -ne "RPG Maker $version" -or $r.Rows.Count -ne 5 -or $r.Errors.Count -ne 1 -or ($r.Rows|Where-Object Role -eq '澪').Text -ne '\C[2]雨'){throw ($r|ConvertTo-Json -Depth 6)}
 }
+Write-Sample 'ks/data/scenario/intro.ks' "#樱`n你好[p]`n[iscript]`nignore`n[endscript]"
+$ks=[Extraction]::Scan("$root\ks")
+if($ks.Rows.Count -ne 1 -or $ks.Rows[0].Text -ne '你好'){throw 'KS failed'}
 Write-Sample 'dialog.csv' '"one,two","a""b"'
 Write-Sample 'dialog.json' '{"a":[1,"二"],"b":false}'
 Write-Sample 'dialog.txt' "雨`n`n駅"

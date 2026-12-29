@@ -10,11 +10,14 @@ using System.Reflection;
 public class Profile {
  public List<PlayRecord> Stats=new List<PlayRecord>();
  public List<string> Games=new List<string>();
+ public string GlobalTerms="";
+ public int RequestLimit=0;
  public string Secret="",Url="",Model="",Prompt="译为自然的简体中文，保留变量和控制符。";
  public string[] Draft={"雨停了。","赶得上末班车吗？","我们跑过去吧。"};
  public bool[] Locked=new bool[3];
 }
 partial class App {
+ static System.Threading.Mutex instance;
  static Window w;
  static Profile p=new Profile();
  static string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VNTranslate","profile.xml");
@@ -57,13 +60,16 @@ partial class App {
   if(row>=0&&!p.Locked[row])p.Draft[row]=Box("Draft").Text;
  }
  static string[] nav={"Library","Review","Settings","TranslatePage","ExtractPage","LivePage"}, panels={"Games","ProofPanel","ConfigScroll","Translator","ExtractionPanel","LiveScroll"};
- static void Page(int n){
+ static void Page(int n,bool demo=false){
+  if(n==1&&!demo&&current!=null&&current.Rows.Count>0&&projectFile==null&&!Ready())return;
+  if(focus!=null){Flush();if(!Checkpoint())return;focus=null;proof.ItemsSource=null;grid.Items.Refresh();}
+  Get<FrameworkElement>("Editor").Visibility=Visibility.Collapsed;
   for(int i=0;i<nav.Length;i++){
    Get<FrameworkElement>(panels[i]).Visibility=i==n?Visibility.Visible:Visibility.Collapsed;
    Btn(nav[i]).Background=new System.Windows.Media.SolidColorBrush(i==n?System.Windows.Media.Color.FromRgb(54,90,205):System.Windows.Media.Color.FromRgb(22,35,61));
   }
   if(n==1){
-   if(current==null||current.Rows.Count==0){Get<FrameworkElement>("ProofPanel").Visibility=Visibility.Collapsed;Get<FrameworkElement>("Editor").Visibility=Visibility.Visible;}
+   if(demo||current==null||current.Rows.Count==0){Get<FrameworkElement>("ProofPanel").Visibility=Visibility.Collapsed;Get<FrameworkElement>("Editor").Visibility=Visibility.Visible;}
    else FilterProof();
   }
   Get<TextBlock>("Heading").Text=Btn(nav[n]).Content.ToString();
@@ -76,7 +82,7 @@ partial class App {
    int j=i;Btn(nav[i]).Click+=delegate{Page(j);};
    lines.Items.Add(new ListBoxItem());
   }
-  Btn("TranslatePage").Click+=delegate{Page(3);};Btn("Demo").Click+=delegate{Page(1);};
+  Btn("TranslatePage").Click+=delegate{Page(3);};Btn("Demo").Click+=delegate{Page(1,true);};
   SetupLive();SetupPatch();SetupProof();SetupExtraction();SetupLauncher();lines.SelectionChanged+=delegate{
    if(lines.SelectedIndex<0)return;
    if(row>=0){Capture();Save();}
@@ -87,7 +93,7 @@ partial class App {
    Capture();Refresh();if(Save()&&row<2)lines.SelectedIndex=row+1;
   };
   Btn("Lock").Click+=delegate{Capture();p.Locked[row]=!p.Locked[row];Refresh();Save();};
-  Box("Url").Text=p.Url;Box("Model").Text=p.Model;Box("Prompt").Text=p.Prompt;
+  Box("Limit").Text=p.RequestLimit.ToString();Box("Url").Text=p.Url;Box("Model").Text=p.Model;Box("Prompt").Text=p.Prompt;
   Btn("Save").Click+=delegate{Configure();};
   Btn("Test").Click+=async delegate{await Translate(true,false);};
   Btn("Go").Click+=async delegate{await Translate(false,false);};
@@ -100,11 +106,19 @@ partial class App {
     Tick();
    }
    Capture();if(!Save())e.Cancel=MessageBox.Show("保存失败，仍要退出吗？","VNTranslate",MessageBoxButton.YesNo)!=MessageBoxResult.Yes;};
+  w.PreviewKeyDown+=(s,e)=>{
+   if(e.Key==System.Windows.Input.Key.F8){var dual=Get<CheckBox>("Dual");dual.IsChecked=dual.IsChecked!=true;Display();e.Handled=true;}
+   if(e.Key==System.Windows.Input.Key.F9){Page(5);Box("LiveTarget").Focus();e.Handled=true;}
+  };
   w.Closed+=delegate{StopLive();};lines.SelectedIndex=0;ListGames();Page(0);
  }
  [STAThread] static int Main(string[] args){
   bool test=args.Length>0&&args[0]=="--test";
   try{
+   if(!test){
+    bool first;instance=new System.Threading.Mutex(true,"Local\\VNTranslate.Desktop",out first);
+    if(instance==null||!first){MessageBox.Show("VNTranslate 已在运行。");return 0;}
+   }
    if(test)file=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString(),"test.xml");
    var app=new Application();Load();Init();
    if(test){

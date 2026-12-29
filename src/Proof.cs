@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -42,6 +42,11 @@ partial class App {
   if(String.IsNullOrWhiteSpace(s.Target))return "空译文";
   if(Tokens(s.Text)!=Tokens(s.Target))return "变量或控制符不一致";
   if(s.Text==s.Target)return "原译相同";
+  foreach(var term in ((p.GlobalTerms??"")+"\n"+(current.Terms??"")).Split('\n')){
+   int split=term.IndexOf('=');
+   if(split>0&&s.Text.Contains(term.Substring(0,split).Trim())&&!s.Target.Contains(term.Substring(split+1).Trim()))return "术语不符";
+  }
+  if(s.Target.Length<500&&Regex.IsMatch(s.Target,@"(.{5,80})\1\1"))return "疑似重复";
   if(s.Target.Length>Math.Max(80,s.Text.Length*3))return "检查长度";
   if(String.Join(",",Regex.Matches(s.Text,@"\d+").Cast<Match>())!=String.Join(",",Regex.Matches(s.Target,@"\d+").Cast<Match>()))return "数字变化";
   return "";
@@ -73,7 +78,7 @@ partial class App {
   return updates.Count;
  }
  static void SetupProof(){
-  proof=Get<DataGrid>("ProofGrid");
+  proof=Get<DataGrid>("ProofGrid");Btn("ResetList").Click+=delegate{Box("Query").Clear();Get<CheckBox>("OnlyOpen").IsChecked=false;FilterProof();};
   proof.SelectionChanged+=delegate{Flush();ShowProof();};
   Box("ProofText").LostFocus+=delegate{Flush();if(focus!=null){Checkpoint();proof.Items.Refresh();}};
   Box("Query").TextChanged+=delegate{FilterProof();};
@@ -105,12 +110,12 @@ partial class App {
    if(issues.Count>0){proof.ItemsSource=issues.Select(x=>x.Row).ToList();proof.SelectedIndex=0;}
   };
   Btn("Share").Click+=delegate{
-   var d=new Microsoft.Win32.SaveFileDialog{Filter="Excel 可读 CSV|*.csv",FileName="proof.csv"};
-   try{if(d.ShowDialog(w)==true){WriteRows(d.FileName);Say("已导出校对表。");}}catch(Exception e){Say(e.Message);}
+   var d=new Microsoft.Win32.SaveFileDialog{Filter="Excel 工作簿|*.xlsx|CSV|*.csv",FileName="proof"};
+   try{if(d.ShowDialog(w)==true){if(d.FileName.EndsWith(".xlsx",StringComparison.OrdinalIgnoreCase))Book(d.FileName);else WriteRows(d.FileName);Say("已导出校对表。");}}catch(Exception e){Say(e.Message);}
   };
   Btn("Exchange").Click+=delegate{
-   var d=new Microsoft.Win32.OpenFileDialog{Filter="校对表|*.csv"};
-   try{if(d.ShowDialog(w)==true){int n=Merge(d.FileName);ShowProof();Checkpoint();FilterProof();Say("已更新 "+n+" 条。");}}catch(Exception e){Say(e.Message);}
+   var d=new Microsoft.Win32.OpenFileDialog{Filter="校对表|*.csv;*.xlsx"};
+   try{if(d.ShowDialog(w)==true){int n=d.FileName.EndsWith(".xlsx",StringComparison.OrdinalIgnoreCase)?MergeBook(d.FileName):Merge(d.FileName);ShowProof();Checkpoint();FilterProof();Say("已更新 "+n+" 条。");}}catch(Exception e){Say(e.Message);}
   };
  }
 }

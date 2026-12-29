@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -46,7 +46,7 @@ partial class App {
  }
  static Profile Context(int i){
   var row=current.Rows[i];
-  string terms=String.Join("\n",(current.Terms??"").Split('\n').Where(x=>x.Contains("=")&&row.Text.Contains(x.Split('=')[0].Trim())));
+  string terms=String.Join("\n",((p.GlobalTerms??"")+"\n"+(current.Terms??"")).Split('\n').Where(x=>x.Contains("=")&&row.Text.Contains(x.Split('=')[0].Trim())));
   var prev=current.Rows.Skip(Math.Max(0,i-2)).Take(Math.Min(2,i)).Select(x=>x.Role+" "+x.Text);
   return new Profile{Url=p.Url,Model=p.Model,Secret=p.Secret,Prompt=p.Prompt+"\n只翻译用户当前句，保留控制符。术语：\n"+terms+"\n前文：\n"+String.Join("\n",prev)+"\n当前角色："+row.Role};
  }
@@ -65,12 +65,18 @@ partial class App {
     config.Prompt=cacheKey;Memory.Access(Database,config,row.Text,data);
    }
    row.Target=data;done++;
-   if(done%10==0){if(!Checkpoint())break;ProgressInfo("翻译中");await Task.Yield();}
+   if(done%10==0){if(!Checkpoint()){stop=true;break;}ProgressInfo("翻译中");await Task.Yield();}
    else Get<TextBlock>("Summary").Text="正在翻译  "+(i+1)+" / "+current.Rows.Count;
   }
   return done;
  }
  static void SetupBatch(){
+  UpdateUsage();
+  Btn("Glossary").Click+=delegate{
+   var t=EditText("全局批量翻译术语 · 每行 原文=译名",p.GlobalTerms);
+   if(t!=null){p.GlobalTerms=t;Save();}
+  };
+  Btn("SaveProject").Click+=delegate{if(!busy&&Ready())ProgressInfo("已保存");};
   Btn("OpenProject").Click+=delegate{
    if(busy||!Checkpoint())return;
    var d=new Microsoft.Win32.OpenFileDialog{Filter="翻译工程|*.vnproj"};
@@ -87,16 +93,17 @@ partial class App {
    if(terms!=null){current.Terms=terms;Checkpoint();}
   };
   Btn("Batch").Click+=async delegate{
+   if(watcher.IsEnabled){Say("请先停止实时监听，再启动批量翻译。");return;}
    if(busy){stop=true;Btn("Batch").Content="正在暂停";return;}
    if(!Ready())return;
    int count=current.Rows.Count(x=>!x.Locked&&String.IsNullOrWhiteSpace(x.Target));
    if(count==0){ProgressInfo("无待译行");return;}
    if(MessageBox.Show("最多 "+count+" 次请求，发送原文、角色、前两句和匹配术语到 "+p.Url+"（"+p.Model+"），可能计费。继续？","批量续翻",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-   busy=true;stop=false;Btn("Batch").Content="暂停翻译";
+   busy=true;stop=false;Btn("Use").IsEnabled=false;Btn("Batch").Content="暂停翻译";
    foreach(var n in nav)Btn(n).IsEnabled=false;
    try{await RunBatch(Request);ProgressInfo(stop?"已暂停":"完成");}
    catch(Exception e){ProgressInfo("中断："+e.Message);}
-   finally{Checkpoint();busy=false;Btn("Batch").Content="批量续翻";foreach(var n in nav)Btn(n).IsEnabled=true;}
+   finally{Checkpoint();busy=false;Btn("Use").IsEnabled=true;Btn("Batch").Content="批量续翻";foreach(var n in nav)Btn(n).IsEnabled=true;}
   };
  }
 }

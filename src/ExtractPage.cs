@@ -18,7 +18,7 @@ partial class App {
    if(dialog.ShowDialog(w)!=true)return;
    files=dialog.FileNames;
   }
-  if(busy||!Checkpoint())return;projectFile=null;Page(4);
+  if(busy||!Checkpoint())return;Page(4);projectFile=null;
   Btn("OpenProject").IsEnabled=Btn("Scan").IsEnabled=Btn("Import").IsEnabled=Btn("Export").IsEnabled=false;
   grid.ItemsSource=null;current=null;
   var summary=Get<TextBlock>("Summary");
@@ -40,7 +40,7 @@ partial class App {
  }
  static void SetupExtraction(){
   grid=Get<DataGrid>("Segments");
-  SetupBatch();Btn("ExtractPage").Click+=delegate{if(busy||!Checkpoint())return;projectFile=null;Page(4);};
+  SetupBatch();Btn("ExtractPage").Click+=delegate{Page(4);};
   Btn("Scan").Click+=delegate{Extract(true);};
   Btn("Import").Click+=delegate{Extract(false);};
   Btn("Use").Click+=delegate{

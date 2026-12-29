@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -84,7 +84,7 @@ partial class App {
   if(running.Count==0)timer.Stop();
   if(ended||DateTime.UtcNow>=checkpoint){
    checkpoint=DateTime.UtcNow.AddSeconds(30);
-   if(Save()&&Get<FrameworkElement>("Games").IsVisible)Say("已记录游玩时长 · 运行中 "+running.Count+" 款");
+   var status=Get<TextBlock>("Status").Text;if(!Save())return;if(!Get<FrameworkElement>("Games").IsVisible)Say(status);else Say("已记录游玩时长 · 运行中 "+running.Count+" 款");
   }
  }
  static void SetupLauncher(){

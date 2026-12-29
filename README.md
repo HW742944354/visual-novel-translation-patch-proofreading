@@ -1,42 +1,46 @@
 # 视觉小说翻译,补丁及校对整合软件开发
 
-VNTranslate v0.4.0 · Windows 10/11 x64，使用系统 SQLite 和 .NET Framework 4.8.1。路线图见 [PLAN.md](docs/PLAN.md)。
+VNTranslate 1.0.0 · Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite 和系统 OCR。
 
-## 目录和入口
-- dist/VNTranslate.exe 为可运行版本。源码和界面在 src，构建脚本在 scripts，独立测试在 tests，计划在 docs。
-- 游戏资源、提取结果和个人配置请放在工程之外。
+## 启动
+直接运行 dist/VNTranslate.exe，或解压 VNTranslate-Portable.zip。安装版运行 VNTranslate-Setup.exe，选择“是”安装至当前用户的 Programs 目录并创建开始菜单快捷方式。再次运行同版本安装包选择“否”可卸载，保留用户数据。发布文件未签名，SHA256SUMS.txt 可用于核对下载完整性。关闭旧版本后再更新。
 
-## 提取对白
-在游戏库添加并选中游戏主程序，点击「识别并提取」。无需启动游戏。也可在「文本提取」多选文件导入。选中行查看全文，点击「送至文本翻译」后再手动翻译。扫描本身不联网，不修改游戏文件。再次导入会替换当前列表。关闭前可导出 JSON 到新文件，包含来源、角色、原文及错误详情，手动导入会带绝对路径。
+## 第一次翻译
+在“翻译设置”填写 OpenAI 兼容根地址、模型和密钥。DeepSeek 可填 https://api.deepseek.com 和 deepseek-flash。接口自动追加 /chat/completions，使用非流式文本响应。远程使用 HTTPS，回环地址允许 HTTP。相同地址留空沿用密钥。建议先设置单次运行请求上限，0 表示不限。连接测试、重试操作和翻译均可能收费，计数按尝试次数，token 仅统计服务实际返回的用量。需要限制金额时在服务商后台设置。
 
-- Ren'Py 扫描 game 下明文 .rpy，跳过 tl、cache 和 saves。按行识别常见角色发言、旁白和菜单项。保留脚本转义，复杂语句可能漏提或误提，不解析 .rpa 和 .rpyc。
-- RPG Maker MV/MZ 识别 www/data 或 data 下的地图、公共事件和战斗事件，提取 401 对白、405 滚动文字和 102 选项，保留控制符。无核心脚本时依据 System.json 推断系列。
-- 手动导入 TXT 按行、CSV 按非空单元格（含表头）、JSON 按字符串值读取。通用 JSON 会包含非剧情字段。建议使用 UTF-8，单文件最大 32 MB。
+“文本翻译”可以直接输入一段文字。缓存按地址、模型、提示词和原文区分。点击“保存校对结果”更新本地记忆。
 
-## 翻译一段文字
-1. 双击 dist\VNTranslate.exe，打开「翻译设置」。填写服务商提供的 OpenAI 兼容 API 根地址（含版本路径，例如 https://api.openai.com/v1）、模型名称、密钥和翻译偏好。程序自动追加 /chat/completions。支持返回非流式 choices[0].message.content 的接口。本机 HTTP 服务可以不填密钥，远程服务须使用 HTTPS。
-2. 点击「保存并测试连接」。程序发送短消息 ping，收到非空文本即通过。测试及翻译可能计费。请确认服务地址可信，避免在地址或提示词中填写密钥。
-3. 在「文本翻译」输入日语或英语，点击「翻译」。缓存未命中时向指定服务发送原文和翻译偏好。可编辑译文后点击「保存校对结果」。相同地址、模型、偏好及原文直接复用本地结果。修改原文或保存不同模型设置前，请先保存校对结果。
-4. 游戏库支持批量添加本地 EXE，双击游戏或点击启动按钮。校对工作台提供三行独立示例，支持锁定和自动保存。游戏内取词和补丁生成尚未接入。
+## 建立汉化工程
+1. 游戏库添加可信的本地 EXE。双击可普通启动，统计直接启动的进程时长，每 30 秒保存。退出助手或启动器切换到子进程会停止计时。
+2. 选中 EXE 后点击“识别并提取”，或者在“文本提取”手动导入。只处理有权修改的资源。留意跳过的文件和错误详情。
+3. “保存工程”创建 .vnproj。重新提取会替换当前列表，需要继续时用“打开工程”。JSON 是可读导出，继续编辑请保留 vnproj。每次保存保留一份 .bak，可复制并改回 .vnproj 打开。
+4. 工程术语和设置中的全局术语均按每行 原文=译名 填写。批量续翻仅处理未锁定的空译文，每次向模型发送当前句、角色、前两句和匹配术语。每 10 条保存一次，暂停等待当前请求完成。已缓存结果可恢复。未覆盖的译文需先清空再续翻。
+5. 进入“校对工作台”，选择行后编辑，切换行时保存。支持锁定、逐条撤销、按角色、位置和文本筛选、对全工程未锁定译文做字面替换。质量检查会筛出空译、控制符、数字、术语、长度等问题，点击“全部”重置。可导出 Excel 或 CSV，仅编辑 Target 列后导回。按来源位置和原文匹配，锁定行及空白译文不会被导入覆盖。
+6. 对支持补丁的引擎，先在游戏副本验证。游戏库选中目标，关闭游戏，在提取页生成 .vnpatch，选择同一补丁安装或恢复。程序校验文件摘要及对白位置，安装时在资源旁保留 .vn-original。请同时保留原始游戏、备份和补丁。恢复遇到二次修改会停止。升级补丁前请先恢复原版。
 
-## 游戏计时
-选择可信的游戏主程序。助手使用 EXE 所在目录启动游戏，按路径保存启动次数、上次启动时间和累计时长。运行时每秒更新，每 30 秒和进程结束时保存。移出列表后添加相同路径可恢复记录。
+## 兼容范围
+- Ren’Py 支持 game 下常见单行明文 .rpy 发言、旁白和菜单项，跳过 tl、cache 和 saves。保留转义，复杂脚本需人工检查。支持差异补丁，含冲突引号或不匹配标签的行会被拒绝。未适配 .rpa、.rpyc 或需要重签名的资源。
+- RPG Maker MV/MZ 支持 www/data 或 data 下的地图、公共事件和战斗事件，提取 401、405、102。补丁会重新序列化 JSON，请验证插件行为和排版。
+- TyranoScript/KAG 支持常见目录的简单 .ks 纯文本行，跳过脚本块并去掉行内标签，仅供翻译。Unity 仅识别 UnityPlayer.dll，可手动导入明文本地化资源。
+- 通用 TXT 逐行，CSV 逐非空单元格含表头，JSON 提取所有字符串值。建议 UTF-8，单文件最大 32 MB。通用导入不直接生成游戏补丁。
 
-仅跟踪直接启动的进程，启动器退出后另开的子进程不会计时。退出助手后停止记录，游戏继续运行。可最小化助手保持计时。请勿同时运行多个助手实例。
+## 实时翻译
+在“实时翻译”中选择可信的 UTF-8 对白文件，或选择已安装的 OCR 语言并拖动框选屏幕，Esc 取消。OCR 仅在本机识别，识别出的文字可能发送到已配置的模型。保持区域不被窗口覆盖，切换应用前停止监听。日语识别需要 Windows 日语 OCR 语言包。
 
-DeepSeek 兼容接口可填写 https://api.deepseek.com 和 deepseek-flash。
+“开始监听”约每 650 ms 读取一次文件末行或屏幕区域，处理请求期间不并发抓取。也可在游戏库选定游戏后使用“翻译启动”，直接进程结束时停止。先匹配当前工程的同文译文，再查本地缓存，最后请求 API。快速推进可能漏行，同文不同义需核对。F8 在主窗口切换双语，F9 进入纠错，双击悬浮窗也可切换。纠错写入本地记忆，工程锁定译文仍优先。OCR 模式请手动打开悬浮窗并移出识别区域。
 
-## 数据与安全
-使用单实例。%LOCALAPPDATA%\VNTranslate 下的 profile.xml 保存设置、游戏和示例，.bak 是上一次保存的副本。密钥用 Windows 当前用户 DPAPI 保护，切换地址时不沿用旧密钥。清除密钥后备份中可能仍有旧密文。translations.db 以明文保存原文、译文、地址、模型和提示词。请勿上传这些文件。
+对自有 Ren’Py 开发工程，可将“导出 Ren’Py 接口”保存到 game 目录，重新启动。需要引擎支持 config.say_menu_text_filters 并允许写入 game。它输出最新一句到同目录 vntranslate_dialogue.txt。移除时关闭游戏，移走该接口和对应编译缓存。实时显示使用独立窗口，原生对白替换使用离线补丁。
 
-## 编译与离线测试
-关闭程序后在工程目录运行 PowerShell。使用系统 Framework64 编译器，无第三方包。测试在临时目录使用独立配置和数据库，模拟本机服务，不访问外部模型。
+## 本地数据与开发
+%LOCALAPPDATA%\VNTranslate 下 profile.xml 用 Windows 当前用户 DPAPI 保护密钥。其他配置、translations.db、术语、原文、译文、备份及工程历史是明文。不要把它们上传。安装包不携带用户配置。
+
+源码位于 src，阶段计划在 docs/PLAN.md。使用系统 Framework64 编译器和 Windows Runtime 元数据。在仓库根目录依次运行以下 Windows PowerShell 命令。
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\TestApi.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\TestLauncher.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\TestExtraction.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/TestApi.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/TestExtraction.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/TestLauncher.ps1
 ```
 
-测试覆盖设置持久化、示例锁定、人工修订、SQLite 缓存、请求路径与鉴权、中文响应及 HTTP 401。
+测试使用临时目录、模拟 API、样例资源与独立测试进程，OCR 测试需要 zh-Hans-CN。未在商业游戏、完整 Ren’Py 运行时及所有 Windows 版本做兼容性认证。

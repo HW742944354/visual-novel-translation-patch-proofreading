@@ -1,8 +1,10 @@
 ﻿using System;
 using System.IO;
+using System.Windows;
 using System.Threading.Tasks;
 partial class App {
  static int FeatureTests(){
+  if(Get<FrameworkElement>("Editor").IsVisible)return 19;
   projectFile=Path.Combine(Path.GetDirectoryName(file),"sample.vnproj");
   grid.ItemsSource=null;current.Terms="明天=明日";
   current.Rows.Add(new Segment{Text="a",Location="2",Locked=true,Target="A"});
@@ -22,7 +24,8 @@ partial class App {
   Flush();var output=Path.Combine(Path.GetDirectoryName(file),"test.csv");WriteRows(output);
   Change(current.Rows[0],"临时");Change(current.Rows[1],"覆盖");
   if(Merge(output)!=1||current.Rows[1].Target!="A"||Issue(new Segment{Text="[a]",Target="b"})=="")return 13;
-  ShowProof();Page(4);
+  Book(output+".xlsx");Change(current.Rows[0],"修订");if(MergeBook(output+".xlsx")!=1)return 21;
+  ShowProof();Btn("ExtractPage").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));if(projectFile==null||focus!=null)return 20;
   var root=Path.GetDirectoryName(file);
   var model=Extraction.Scan(root);model.Rows[0].Target="再见";
   var patch=Build(root,model);Install(root,patch,false);

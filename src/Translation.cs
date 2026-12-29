@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text;
 using System.Runtime.InteropServices;
@@ -49,6 +49,11 @@ partial class App {
   if(key=="")return "";
   return Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(key),Encoding.UTF8.GetBytes(url),DataProtectionScope.CurrentUser));
  }
+ static int requests;
+ static long tokens;
+ static void UpdateUsage(){
+  if(w!=null&&w.Dispatcher.CheckAccess())Get<TextBlock>("Usage").Text="本次运行 · "+requests+" 次请求 · 服务返回 "+tokens+" tokens";
+ }
  static async Task<string> Request(Profile config,string input,bool test){
   Uri address;
   if(!Uri.TryCreate(config.Url,UriKind.Absolute,out address)||address.UserInfo!=""||address.Query!=""||address.Fragment!=""||
@@ -66,22 +71,30 @@ partial class App {
     req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",key);
    }
    req.Content=new StringContent(body,Encoding.UTF8,"application/json");
+   if(p.RequestLimit>0&&requests>=p.RequestLimit)throw new IOException("已达到本次运行请求上限，可在翻译设置中调整。");
+   requests++;UpdateUsage();
    using(var response=await client.SendAsync(req)){
     int code=(int)response.StatusCode;
     if(!response.IsSuccessStatusCode)throw new Exception("HTTP "+code+" · "+(code==401||code==403?"请检查密钥与权限":code==429?"请求过多或额度不足":"请检查地址、模型和服务状态"));
     string data=await response.Content.ReadAsStringAsync();
     try{
-     var value=json.Deserialize<Reply>(data).choices[0].message.content;
+     var reply=json.Deserialize<Reply>(data);
+     if(reply.usage!=null){tokens+=reply.usage.total_tokens;UpdateUsage();}
+     var value=reply.choices[0].message.content;
      if(!String.IsNullOrWhiteSpace(value))return value.Trim();
     }catch(Exception){}
     throw new Exception("没有收到有效文本，请检查 Chat Completions 接口格式。");
    }
   }
  }
- public class Reply {public Choice[] choices{get;set;}}
+ public class Usage {public int total_tokens{get;set;}}
+ public class Reply {public Usage usage{get;set;}public Choice[] choices{get;set;}}
  public class Choice {public Message message{get;set;}}
  public class Message {public string content{get;set;}}
  static bool Configure(){
+  int limit;
+  if(!int.TryParse(Box("Limit").Text,out limit)||limit<0){Say("上限必须为非负整数。");return false;}
+  p.RequestLimit=limit;
   string url=Box("Url").Text.Trim().TrimEnd('/');
   var key=Get<PasswordBox>("Key");
   try{
@@ -121,4 +134,3 @@ partial class App {
   finally{panel.IsEnabled=true;foreach(string item in nav)Btn(item).IsEnabled=true;}
  }
 }
-

@@ -7,12 +7,12 @@
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#16233D" Width="190" Padding="18,32"><DockPanel>
 <TextBlock DockPanel.Dock="Top" Foreground="White" FontWeight="Bold" FontSize="21" Margin="0,0,0,40">VNTranslate</TextBlock>
-<TextBlock DockPanel.Dock="Bottom" Foreground="#A1B8E8" FontSize="13">LOCAL   /   v0.9.0</TextBlock>
+<TextBlock DockPanel.Dock="Bottom" Foreground="#A1B8E8" FontSize="13">LOCAL   /   v1.0.0</TextBlock>
 <StackPanel><Button Name="Library" Content="游戏库"/><Button Name="ExtractPage" Content="文本提取"/><Button Name="TranslatePage" Content="文本翻译"/><Button Name="Review" Content="校对工作台"/><Button Name="LivePage" Content="实时翻译"/><Button Name="Settings" Content="翻译设置"/></StackPanel>
 </DockPanel></Border>
 <DockPanel Margin="32">
 <TextBlock Name="Heading" DockPanel.Dock="Top" FontSize="28" FontWeight="Bold" Margin="0,0,0,18"/>
-<TextBlock Name="Status" DockPanel.Dock="Bottom" Foreground="#536785" Margin="0,16,0,0" TextWrapping="Wrap"/>
+<TextBlock Name="Status" MaxHeight="58" DockPanel.Dock="Bottom" Foreground="#536785" Margin="0,16,0,0" TextWrapping="Wrap"/>
 <Grid>
 <DockPanel Name="Games">
 <Border DockPanel.Dock="Top" Background="#254681" CornerRadius="12" Padding="24" Margin="0,0,0,20"><StackPanel>
@@ -24,7 +24,7 @@
 </DockPanel>
 <DockPanel Name="ExtractionPanel">
 <StackPanel DockPanel.Dock="Top">
-<WrapPanel><Button Name="OpenProject" Content="打开工程"/><Button Name="Batch" Content="批量续翻"/><Button Name="Terms" Content="工程术语"/></WrapPanel>
+<WrapPanel><Button Name="OpenProject" Content="打开工程"/><Button Name="Batch" Content="批量续翻"/><Button Name="SaveProject" Content="保存工程"/><Button Name="Terms" Content="工程术语"/></WrapPanel>
 <StackPanel Orientation="Horizontal" Margin="0,12">
 <Button Name="Import" Content="导入文件"/>
 <Button Name="Use" Content="送至文本翻译"/>
@@ -45,7 +45,7 @@
 <WrapPanel DockPanel.Dock="Top">
 <TextBox Name="Query" Width="180" ToolTip="搜索原文、译文、位置或角色"/>
 <CheckBox Name="OnlyOpen" VerticalAlignment="Center" Margin="8" Content="未锁定"/>
-<Button Name="Replace" Content="替换译文"/>
+<Button Name="ResetList" Content="全部"/><Button Name="Replace" Content="替换译文"/>
 <Button Name="Exchange" Content="导入校对"/>
 <Button Name="Share" Content="导出校对"/>
 </WrapPanel>
@@ -90,6 +90,6 @@
 <TextBlock Text="服务根地址（含版本路径，如 https://api.openai.com/v1）"/><TextBox Name="Url"/>
 <TextBlock Text="API Key   /   留空沿用同一地址的密钥，切换地址时自动清除"/><PasswordBox Name="Key" Padding="9" Margin="0,6"/><CheckBox Name="ClearKey" Content="清除已保存的密钥" Margin="0,0,0,10"/><TextBlock Text="模型名称"/><TextBox Name="Model"/>
 <TextBlock Text="翻译偏好"/><TextBox Name="Prompt" Height="105" TextWrapping="Wrap" AcceptsReturn="True"/>
-<TextBlock Text="连接测试会保存设置并发送短请求，可能产生费用。" Foreground="#536785"/>
-<StackPanel Orientation="Horizontal"><Button Name="Save" Content="保存设置"/><Button Name="Test" Content="保存并测试连接"/></StackPanel>
+<TextBlock Text="每次启动的请求上限（0 为不限）"/><TextBox Name="Limit"/><TextBlock Name="Usage" Margin="0,0,0,6"/><TextBlock Text="连接测试会保存设置并发送短请求，可能产生费用。" Foreground="#536785"/>
+<StackPanel Orientation="Horizontal"><Button Name="Save" Content="保存设置"/><Button Name="Test" Content="保存并测试连接"/><Button Name="Glossary" Content="全局术语"/></StackPanel>
 </StackPanel></ScrollViewer></Grid></DockPanel></DockPanel></Window>

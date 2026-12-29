@@ -11,7 +11,7 @@ using System.Collections.Generic;
 
 partial class App {
  static DispatcherTimer watcher=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(650)};
- static string streamPath,last="";
+ static string streamPath,last="",sessionGame;
  static Window overlay;
  static TextBlock caption;
  static int epoch;
@@ -20,7 +20,7 @@ partial class App {
  static Dictionary<string,string> liveMemory=new Dictionary<string,string>();
  static void LiveStatus(string message){Get<TextBlock>("LiveState").Text=message;}
  static void StopLive(){
-  watcher.Stop();epoch++;last="";Btn("Watch").Content="开始监听";LiveStatus("已停止");
+  sessionGame=null;watcher.Stop();epoch++;last="";Btn("Watch").Content="开始监听";LiveStatus("已停止");
  }
  static string Latest(string path){
   using(var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
@@ -58,6 +58,7 @@ partial class App {
   if(launch&&(Selected==null||running.ContainsKey(Selected))){Say("请先在游戏库选择未运行的游戏。");return;}
   if(streamPath==null){LiveStatus("请先选择来源。");return;}
   if(MessageBox.Show("启动后，新识别且未缓存的对白会自动发送给 "+p.Url+" / "+p.Model+"，可能持续计费。只选择可信的游戏对白来源。\n"+streamPath,"实时翻译",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+  sessionGame=launch?Selected:null;
   if(launch){Launch();if(!running.ContainsKey(Selected))return;}
   liveProfile=new Profile{Url=p.Url,Model=p.Model,Secret=p.Secret,Prompt=p.Prompt};
   liveMemory.Clear();
@@ -81,7 +82,7 @@ partial class App {
    }catch(Exception e){LiveStatus(e.Message);}
   };
   Btn("Watch").Click+=delegate{StartLive(false);};
-  Btn("PlayLive").Click+=delegate{StartLive(true);};
+  Btn("PlayLive").Click+=delegate{if(watcher.IsEnabled)StopLive();StartLive(true);};
   Btn("Float").Click+=delegate{Floating();};
   Get<CheckBox>("Dual").Click+=delegate{Display();};
   Btn("Correct").Click+=delegate{
@@ -92,6 +93,7 @@ partial class App {
    }catch(Exception e){LiveStatus(e.Message);}
   };
   watcher.Tick+=async delegate{
+   if(sessionGame!=null&&!running.ContainsKey(sessionGame)){StopLive();return;}
    if(fetching||Box("LiveTarget").IsKeyboardFocused)return;
    fetching=true;int id=epoch;
    try{await Receive(await SourceText(),id,Request);}

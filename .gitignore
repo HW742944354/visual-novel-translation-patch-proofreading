@@ -4,3 +4,9 @@ profile.xml*
 .env*
 bin/
 obj/
+
+*.vnproj*
+*.vnpatch
+*.vn-original
+*.vn-undo
+*.tmp
