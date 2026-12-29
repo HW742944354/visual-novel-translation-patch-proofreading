@@ -3,6 +3,7 @@
     [string]$Region='20,82,86,98',
     [int]$MinConfidence=60,
     [ValidateSet('Auto','Rapid','Tesseract')][string]$Engine='Auto',
+    [switch]$Offline,
     [switch]$Online
 )
 $ErrorActionPreference='Stop'
@@ -45,11 +46,16 @@ $weird=([regex]::Matches($line,'[^A-Za-z0-9\s.,''"!?:\;\-()「」…—éÉ]')).
 "OCR result stats: length=$($line.Length) letters=$letters weirdSymbols=$weird confidence=$confidence"
 if($confidence -lt $MinConfidence){throw "Low real-window OCR confidence: $confidence"}
 if($letters -lt 2){throw 'No English dialogue letters detected in real window'}
+if($Offline){
+    $local=$asm.GetType('Offline').GetMethod('Run').Invoke($null,@(3,[string]$line,[Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+    if($local -notmatch '[一-龥]'){throw 'Invalid offline translation'}
+    "PASS offline chars=$($local.Length)"
+}
 if($Online){
     $app.GetMethod('Load',$f).Invoke($null,$null)
     $p=$app.GetField('p',$f).GetValue($null)
     if([string]::IsNullOrWhiteSpace($p.Url) -or [string]::IsNullOrWhiteSpace($p.Model)){throw 'API profile not configured'}
-    $translated=$app.GetMethod('Request',$f).Invoke($null,@($p,$line,$false)).GetAwaiter().GetResult()
+    $translated=($app.GetMethods($f)|Where-Object {$_.Name -eq 'Request' -and $_.GetParameters().Length -eq 3}).Invoke($null,@($p,$line,$false)).GetAwaiter().GetResult()
     if([string]::IsNullOrWhiteSpace($translated)){throw 'Empty online translation'}
     "Online translation ok: targetLength=$($translated.Length) endpoint=$($p.Url)"
 }

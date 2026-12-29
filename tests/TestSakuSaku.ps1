@@ -35,6 +35,6 @@ if($Online){
  $app.GetMethod('Load',$f).Invoke($null,$null)
  $p=$app.GetField('p',$f).GetValue($null)
  if($p.Url -ne 'https://api.deepseek.com'){throw 'Unexpected endpoint'}
- $result=$app.GetMethod('Request',$f).Invoke($null,@($p,$sentence,$false)).GetAwaiter().GetResult()
+ $result=($app.GetMethods($f)|Where-Object {$_.Name -eq 'Request' -and $_.GetParameters().Length -eq 3}).Invoke($null,@($p,$sentence,$false)).GetAwaiter().GetResult()
  "Sample translation: $result"
 }

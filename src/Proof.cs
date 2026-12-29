@@ -78,6 +78,9 @@ partial class App {
   return updates.Count;
  }
  static void SetupProof(){
+  Btn("CompareLine").Click+=delegate{CompareLine();};
+  Btn("SetSub").Click+=delegate{Flush();SubtitleAction(false);};
+  Btn("UnsetSub").Click+=delegate{SubtitleAction(true);};
   proof=Get<DataGrid>("ProofGrid");Btn("ResetList").Click+=delegate{Box("Query").Clear();Get<CheckBox>("OnlyOpen").IsChecked=false;FilterProof();};
   proof.SelectionChanged+=delegate{Flush();ShowProof();};
   Box("ProofText").LostFocus+=delegate{Flush();if(focus!=null){Checkpoint();proof.Items.Refresh();}};

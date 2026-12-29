@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -167,7 +167,7 @@ partial class App {
   Btn("LiveTerms").Click+=delegate{EditLiveTerms();};
   Btn("TranslateOnce").Click+=async delegate{
    if(fetching||watcher.IsEnabled||!IsBound||String.IsNullOrWhiteSpace(Box("LiveSource").Text)){LiveStatus("请先停止监听并预览游戏对白。");return;}
-   if(MessageBox.Show("仅发送预览框中的文字到 "+p.Url+"（"+p.Model+"），结果存入本地游戏记录。","翻译这一句",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+   if(MessageBox.Show(p.Protocol>=3?"使用本机离线模型并保存至本地记录。":"仅发送预览框中的文字到 "+p.Url+"（"+p.Model+"），结果存入本地游戏记录。","翻译这一句",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
    try{
     fetching=true;PrepareLive();last="";
     await Receive(Box("LiveSource").Text.Trim(),epoch,Request);
@@ -178,9 +178,12 @@ partial class App {
  }
  static void PrepareLive(){
   liveProfile=new Profile{Url=p.Url,Protocol=p.Protocol,BackupModel=p.BackupModel,Model=p.Model,Secret=p.Secret,Prompt=p.Prompt};
+  subtitles.Clear();
   ClearSession();liveMemory.Clear();canonicalKeys.Clear();speakerMemory.Clear();fastMemory.Clear();
   if(IsBound||IsHookMode){
    LoadJournal(boundGame);
+   string patch=SubtitleFile(boundGame);
+   if(File.Exists(patch))subtitles=Json().Deserialize<System.Collections.Generic.Dictionary<string,string>>(File.ReadAllText(patch))??new System.Collections.Generic.Dictionary<string,string>();
    liveProfile.MemoryScope=LibraryKey(boundGame);
   }else if(current!=null)foreach(var row in current.Rows.Where(r=>!String.IsNullOrWhiteSpace(r.Target)).OrderBy(r=>r.Locked)){liveMemory[row.Text]=row.Target;canonicalKeys.Add(row.Text);}
  }

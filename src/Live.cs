@@ -250,6 +250,9 @@ partial class App {
   if((IsBound||IsHookMode||streamPath=="OCR")&&!String.IsNullOrEmpty(last)&&IsFuzzyMatch(last,text))return;
   last=text;Box("LiveSource").Text=text;Box("LiveTarget").Clear();Display();
   string value;bool fuzzyHit=false;
+  if(subtitles.TryGetValue(text,out value)){
+   Box("LiveTarget").Text=value;Display();LiveStatus("已命中锁定字幕");return;
+  }
   if(!liveMemory.TryGetValue(text,out value)){
    if(IsBound||streamPath=="OCR"){value=FindFuzzyMemory(text);fuzzyHit=value!=null;}
    if(value==null)value=Memory.Access(Database,liveProfile,text,null);
@@ -278,7 +281,7 @@ partial class App {
   if(recentLines.Count==0||OutlinedText.Similarity(recentLines[recentLines.Count-1],text)<0.90){
    recentLines.Add(text);if(recentLines.Count>2)recentLines.RemoveAt(0);
   }
-  Box("LiveTarget").Text=value;Display();LiveStatus("正在监听 · "+liveProfile.Model+(fuzzyHit?" · 相似复用":""));
+  Box("LiveTarget").Text=value;Display();LiveStatus("正在监听 · "+(liveProfile.Protocol>=3?"离线 Argos":liveProfile.Model)+(fuzzyHit?" · 相似复用":""));
  }
  static async void DispatchFastTranslate(string text,int id,CancellationToken ct){
   if(p.Protocol>=3||liveProfile.Protocol>=3)return;
@@ -310,7 +313,7 @@ partial class App {
   }else ClassifyAndApplySpeaker(text,"");
   var local=new CancellationTokenSource();
   liveCts=local;inflightText=text;
-  DispatchFastTranslate(text,id,local.Token);
+  if(!subtitles.ContainsKey(text))DispatchFastTranslate(text,id,local.Token);
   DateTime lastUi=DateTime.MinValue;
   Action<string> onDelta=partial=>{
    if(local.IsCancellationRequested||id!=epoch)return;
@@ -357,7 +360,7 @@ partial class App {
    try{HookEngine.Attach(boundGame);}catch(Exception e){LiveStatus(e.Message);return;}
   }
   if(streamPath==null){LiveStatus("请先选择来源。");return;}
-  if(!p.SkipLiveConfirm&&MessageBox.Show("启动后，新识别且未缓存的对白会自动发送给 "+p.Url+" / "+p.Model+"，可能持续计费。只选择可信的游戏对白来源。\n"+(IsBound?boundGame+" "+Box("Crop").Text:streamPath),"实时翻译",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+  if(!p.SkipLiveConfirm&&MessageBox.Show(p.Protocol>=3?"仅用本机离线模型，已禁用在线快译。":"启动后，新识别且未缓存的对白会自动发送给 "+p.Url+" / "+p.Model+"，可能持续计费。只选择可信的游戏对白来源。\n"+(IsBound?boundGame+" "+Box("Crop").Text:streamPath),"实时翻译",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
   sessionGame=launch?Selected:null;
   if(launch&&!running.ContainsKey(Selected)){Launch();if(!running.ContainsKey(Selected))return;}
   try{PrepareLive();}catch(Exception e){LiveStatus(e.Message);return;}

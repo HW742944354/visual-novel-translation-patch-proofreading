@@ -51,6 +51,15 @@ partial class App {
   if(!StoreLine("Today's the day.","就在今天。",true)||StoreLine("Today's the day.","错误",true))return 30;
   PrepareLive();last="";Receive("Today's the day.",epoch,null).Wait();
   if(Box("LiveTarget").Text!="就在今天。"||session.Rows.Count!=1)return 31;
+  var subtitlePath=SubtitleFile(game);
+  var locked=new Extraction();
+  locked.Rows.Add(new Segment{Locked=true,Text="Today's the day.",Target="今天到了。"});
+  Atomic(subtitlePath,Json().Serialize(SubtitleMap(locked)));
+  PrepareLive();last="";Receive("Today's the day.",epoch,null).Wait();
+  if(Box("LiveTarget").Text!="今天到了。"||session.Rows[0].Target!="就在今天。")return 91;
+  File.Delete(subtitlePath);
+  PrepareLive();last="";Receive("Today's the day.",epoch,null).Wait();
+  if(Box("LiveTarget").Text!="就在今天。")return 92;
   ReviewGame();
   if(!current.Rows[0].Locked||!Box("ProofText").IsReadOnly)return 32;
   // Verify unsaved proofread edit is flushed and preserved across ReviewGame / LoadJournal
