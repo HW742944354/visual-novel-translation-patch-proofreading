@@ -96,47 +96,56 @@ public static class GameCapture {
 partial class App {
  static string boundGame,candidate;
  static int[] crop;
- static bool enhance;
+ static bool enhance,useOutlined;
  static bool IsBound {get{return streamPath=="WINDOW";}}
  static bool IsSaku(string path){return String.Equals(Path.GetFileName(path),"sakusaku.exe",StringComparison.OrdinalIgnoreCase);}
+ static void HidePreviews(){
+  Get<System.Windows.Controls.Image>("PreviewImage").Visibility=System.Windows.Visibility.Collapsed;
+  Get<System.Windows.Controls.Image>("OcrPreviewImage").Visibility=System.Windows.Visibility.Collapsed;
+ }
  static void BindGame(){
   if(fetching)return;
   if(Selected==null){LiveStatus("请先在游戏库选择游戏。");return;}
-  StopLive();session=null;liveProfile=null;JournalStatus();Box("LiveSource").Clear();Box("LiveTarget").Clear();Get<System.Windows.Controls.Image>("PreviewImage").Visibility=System.Windows.Visibility.Collapsed;boundGame=Selected;streamPath="WINDOW";
+  StopLive();ClearSession();liveProfile=null;Box("LiveSource").Clear();Box("LiveTarget").Clear();HidePreviews();boundGame=Selected;streamPath="WINDOW";
   var record=Stats(boundGame);
+  bool isDefaultSaku=IsSaku(boundGame)&&(String.IsNullOrEmpty(record.Region)||record.Region=="20,82,86,98");
   Box("Crop").Text=String.IsNullOrEmpty(record.Region)?(IsSaku(boundGame)?"20,82,86,98":"8,73,92,93"):record.Region;
   Get<CheckBox>("LightText").IsChecked=record.White;
+  Get<CheckBox>("Outlined").IsChecked=record.Outlined||isDefaultSaku;
   var langs=Get<ComboBox>("Languages");
   if(record.Ocr!=null&&langs.Items.Contains(record.Ocr))langs.SelectedItem=record.Ocr;
   else if(IsSaku(boundGame)&&Japanese.HasEnglish)langs.SelectedItem=Japanese.English;
   Get<TextBlock>("StreamName").Text="目标窗口 · "+GameTitle(record)+"  /  不截取桌面";
-  LiveStatus("先点「本地预览」确认范围，调整后再次预览。");
+  LiveStatus("先点「本地预览」确认范围与黑白识别图，调整后再次预览。");
  }
  static void ApplyCrop(){
   var parts=Box("Crop").Text.Split(',', '，');
   if(parts.Length!=4)throw new IOException("请输入左、上、右、下四个百分比。");
   crop=Array.ConvertAll(parts,int.Parse);GameCapture.Crop(100,100,crop[0],crop[1],crop[2],crop[3]);
+  Box("Crop").Text=String.Join(",",crop);
   enhance=Get<CheckBox>("LightText").IsChecked==true;
+  useOutlined=Get<CheckBox>("Outlined").IsChecked==true;
   var r=Stats(boundGame);
-  r.Region=Box("Crop").Text;r.White=enhance;r.Ocr=Get<ComboBox>("Languages").SelectedItem as string;
+  r.Region=Box("Crop").Text;r.White=enhance;r.Outlined=useOutlined;r.Ocr=Get<ComboBox>("Languages").SelectedItem as string;
   if(r.Ocr==null)throw new IOException("缺少 OCR 语言。");
   Save();
  }
+ static void ShowBitmap(string controlName,Bitmap bmp){
+  var img=Get<System.Windows.Controls.Image>(controlName);
+  var handle=bmp.GetHbitmap();
+  try{img.Source=System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(handle,IntPtr.Zero,System.Windows.Int32Rect.Empty,System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());}
+  finally{DeleteObject(handle);}
+  img.Visibility=System.Windows.Visibility.Visible;
+ }
  static async Task<string> GameText(bool preview){
   var lang=Stats(boundGame).Ocr;
-  string path=boundGame;var box=crop;bool light=enhance;
+  string path=boundGame;var box=crop;bool light=enhance,outlined=useOutlined;
   using(var raw=await Task.Run(()=>GameCapture.Grab(path,box))){
-   if(preview){
-    var img=Get<System.Windows.Controls.Image>("PreviewImage");
-    var handle=raw.GetHbitmap();
-    try{img.Source=System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(handle,IntPtr.Zero,System.Windows.Int32Rect.Empty,System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());}
-    finally{DeleteObject(handle);}
-    img.Visibility=System.Windows.Visibility.Visible;
-   }
-   bool outlined=light&&IsSaku(path)&&lang==Japanese.English;
+   if(preview)ShowBitmap("PreviewImage",raw);
    using(var input=outlined?OutlinedText.Prepare(raw):light?GameCapture.LightText(raw):new Bitmap(raw)){
+    if(preview)ShowBitmap("OcrPreviewImage",input);
     string value=GameCapture.Clean(await Recognize(input,lang));
-    if(outlined)value=OutlinedText.Normalize(value);
+    if(outlined||lang==Japanese.English)value=OutlinedText.Normalize(value);
     if(!preview&&lang==Japanese.English&&(Japanese.Confidence<60||!Regex.IsMatch(value,@"[a-zA-Z]{2}")))return "";
     return value;
    }
@@ -153,7 +162,7 @@ partial class App {
    try{
     ApplyCrop();Box("LiveTarget").Clear();Box("LiveSource").Clear();
     var value=await GameText(true);Box("LiveSource").Text=value;
-    LiveStatus(value==""?"没有识别到文字，请调整范围或白字增强。":"本地预览 · 未发送网络请求"+(Stats(boundGame).Ocr==Japanese.English?" · OCR 置信度 "+Japanese.Confidence:""));
+    LiveStatus(value==""?"没有识别到文字，请调整范围或切换「描边增强 / 白字增强」。":"本地预览（左原图 · 右识别图）· 未发送网络请求"+(Stats(boundGame).Ocr==Japanese.English?" · OCR 置信度 "+Japanese.Confidence:"")+" · "+value.Length+" 字");
    }catch(Exception e){LiveStatus(e.Message);}
    finally{fetching=false;}
   };

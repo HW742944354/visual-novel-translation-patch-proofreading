@@ -18,7 +18,9 @@ partial class App {
    if(dialog.ShowDialog(w)!=true)return;
    files=dialog.FileNames;
   }
-  if(busy||!Checkpoint())return;Page(4);projectFile=null;
+  if(watcher.IsEnabled||fetching){Say("请先停止实时翻译。");return;}
+  Flush();
+  if(busy||!Checkpoint())return;Page(4);focus=null;proof.ItemsSource=null;projectFile=null;
   Btn("OpenProject").IsEnabled=Btn("Scan").IsEnabled=Btn("Import").IsEnabled=Btn("Export").IsEnabled=false;
   grid.ItemsSource=null;current=null;
   var summary=Get<TextBlock>("Summary");

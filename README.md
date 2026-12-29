@@ -1,11 +1,25 @@
 # 视觉小说翻译,补丁及校对整合软件开发
 
-VNTranslate 1.1.0 · Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite 和系统 OCR。
+VNTranslate 1.4.1（开发中，目标里程碑 v2.0.0）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite 与本地/系统 OCR。
+
+## 版本规则
+- **大版本（`vX.0.0`）**：实际工程完整里程碑。`v2.0.0` 需同时跑通「实时翻译一部完整游戏」与「制作并验证一款真实游戏的完整汉化补丁」。
+- **小版本（`vX.Y.0`）**：阶段功能改进（一个完整子阶段能力，当前为 `v1.4.0`）。
+- **次版本（`vX.Y.Z`）**：阶段功能的逐步实现、校准与 Bug 修复（如 `v1.4.1`、`v1.4.2`）。
+详见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 启动
 直接运行 dist/VNTranslate.exe，或解压 VNTranslate-Portable.zip。安装版运行 VNTranslate-Setup.exe，选择“是”安装至当前用户的 Programs 目录并创建开始菜单快捷方式。再次运行同版本安装包选择“否”可卸载，保留用户数据。发布文件未签名，SHA256SUMS.txt 可用于核对下载完整性。关闭旧版本后再更新。
 
-## 1.1 游戏库与新功能
+## 1.2 – 1.4 新增功能
+- **吉里吉里 / KAG XP3 封包识别（v1.2）**：检测游戏目录下受保护的 `.xp3` 封包并提示推荐使用窗口 OCR 实时翻译，绝不破解或修改原封包。
+- **本地英文 OCR（v1.2）**：`scripts/install-ja.ps1` 同步下载并校验 `eng.traineddata`（保存于 `%LOCALAPPDATA%\VNTranslate\ocr-jpn\tessdata`），在实时翻译页可选“English · 本地”。
+- **进程绑定渲染窗口抓图与 DPI 物理像素校准（v1.3 / v1.4）**：按游戏 EXE 路径匹配真实最大有效渲染客户区（解决空主窗口问题）；抓图时线程级切换至 Per-Monitor v2 物理像素再恢复，避免 Windows 缩放导致 1280×720 被截成 853×480。
+- **描边白字/彩字预处理与双预览（v1.3 / v1.4.1）**：支持按游戏记忆归一化百分比裁剪范围（`Saku Saku` 默认 `20,82,86,98`）、本地双预览（左原图 · 右实际送入 OCR 的黑白图）与稳定帧防抖；独立「描边增强（彩字/抗背景）」开关不再写死单一游戏，混合路径兼顾纯灰白字防光晕与局部背景色差分离的彩色描边字（粉/蓝/金）及深色无描边底框，并修复 `「」` 误读与句首 `|`→`I` 混淆。
+- **独立游戏对白记录与校对锁定（v1.4）**：为每款绑定游戏单独维护 `dialogues/<hash>.vnproj` 与独立 SQLite 记忆作用域；支持“翻译预览文字”单句确认翻译（避免后台持续计费），一键“校对游戏记录”转入校对工作台；已锁定译文优先于缓存与新请求。
+- **一致性与错误恢复加固（v1.4）**：切换工程 / 打开记录 / 重启监听前自动 `Flush` 未失焦编辑，杜绝丢失已有修改；`StoreLine` 与 `liveMemory` 严格尊重锁定行；网络请求失败时重置 `last` 允许重试；拦截请求进行中的换源并清空旧会话状态；窗口抓图瞬态失败自动重试最多 3 次；修复「清除已保存的密钥」优先级高于新输入 Key 的交互问题并补充 HTTP `402` 余额不足提示。
+
+## 1.1 游戏库与功能
 游戏库支持拖放 EXE、搜索、收藏、按名称/时长/最近启动排序、网格与列表切换。封面使用本地图片路径，重命名只改显示名称。示例图片见仓库 docs/library.png。
 
 ### 日语 OCR
@@ -60,6 +74,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/TestApi.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/TestExtraction.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/TestLauncher.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/TestOcrSuite.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/TestSakuSaku.ps1 -GameExe "F:\SteamLibrary\steamapps\common\Saku Saku\sakusaku.exe"
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/TestSakuSakuWindow.ps1 -GameExe "F:\SteamLibrary\steamapps\common\Saku Saku\sakusaku.exe"
 ```
 
-测试使用临时目录、模拟 API、样例资源与独立测试进程，OCR 测试需要 zh-Hans-CN。未在商业游戏及所有 Windows 版本上做兼容性认证。
+注意：`TestSakuSaku.ps1` 验证引擎识别、物理像素裁剪与游戏字体样例；`TestSakuSakuWindow.ps1` 校验真实游戏窗口对白区抓图及 `OutlinedText` 英文 OCR 指标（不打印、不提交任何游戏对白文本或画面）。若通过 Microsoft Store / MSIX 包装应用（如 Codex）运行，Windows 会将 `%LOCALAPPDATA%\VNTranslate` 重定向至应用 `LocalCache`；直接双击本程序时会读取真实 `%LOCALAPPDATA%\VNTranslate`。
+
+测试使用临时目录、模拟 API、样例资源与独立测试进程，OCR 测试需要 zh-Hans-CN（安装 `ocr-jpn` 后自动附加英文与日语 OCR 验证）。未在商业游戏及所有 Windows 版本上做兼容性认证。

@@ -91,7 +91,7 @@ partial class App {
      var backup=new Profile{Secret=config.Secret,Model=config.BackupModel,Protocol=config.Protocol,Prompt=config.Prompt,Url=config.Url};
      return await Request(backup,input,false);
     }
-    if(!response.IsSuccessStatusCode)throw new Exception("HTTP "+code+" · "+(code==401||code==403?"请检查密钥与权限":code==429?"请求过多或额度不足":"请检查地址、模型和服务状态"));
+    if(!response.IsSuccessStatusCode)throw new Exception("HTTP "+code+" · "+(code==401||code==403?"请检查密钥与权限":code==402?"账户余额不足":code==429?"请求过多或额度不足":"请检查地址、模型和服务状态"));
     string data=await response.Content.ReadAsStringAsync();
     try{
      var reply=json.Deserialize<Reply>(data);
@@ -119,7 +119,8 @@ partial class App {
   string url=Box("Url").Text.Trim().TrimEnd('/');
   var key=Get<PasswordBox>("Key");
   try{
-   string secret=Get<CheckBox>("ClearKey").IsChecked==true?"":key.Password.Length>0?Protect(key.Password.Trim(),url):url==p.Url?p.Secret:"";
+   string entered=key.Password.Trim();
+   string secret=entered.Length>0?Protect(entered,url):Get<CheckBox>("ClearKey").IsChecked==true?"":url==p.Url?p.Secret:"";
    if(url!=p.Url||p.Model!=Box("Model").Text.Trim()||p.Prompt!=Box("Prompt").Text)Box("Output").Clear();
    p.Protocol=Get<ComboBox>("Protocol").SelectedIndex;p.BackupModel=Box("Backup").Text.Trim();
    Get<TextBlock>("ModelLabel").Text=Box("Model").Text.Trim();p.Url=url;p.Secret=secret;p.Model=Box("Model").Text.Trim();p.Prompt=Box("Prompt").Text;

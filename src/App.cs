@@ -96,6 +96,7 @@ partial class App {
   };
   Get<ComboBox>("Protocol").SelectedIndex=p.Protocol;Box("Backup").Text=p.BackupModel;Box("Limit").Text=p.RequestLimit.ToString();Box("Url").Text=p.Url;Box("Model").Text=p.Model;Box("Prompt").Text=p.Prompt;
   Btn("Save").Click+=delegate{Configure();};
+  Get<PasswordBox>("Key").PasswordChanged+=delegate{if(Get<PasswordBox>("Key").Password.Length>0)Get<CheckBox>("ClearKey").IsChecked=false;};
   Btn("Test").Click+=async delegate{await Translate(true,false);};
   Btn("Go").Click+=async delegate{await Translate(false,false);};
   Btn("Manual").Click+=async delegate{await Translate(false,true);};

@@ -7,7 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 
 public class PlayRecord {
- public string Region,Ocr;public bool White=true;public string Path,Title,Cover;public bool Favorite;
+ public string Region,Ocr;public bool White=true,Outlined;public string Path,Title,Cover;public bool Favorite;
  public long Milliseconds;
  public int Starts;
  public DateTime LastUtc;

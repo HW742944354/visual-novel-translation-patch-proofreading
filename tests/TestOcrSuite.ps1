@@ -1,0 +1,75 @@
+﻿param([string]$RealCropPng)
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.Drawing
+$asm=[Reflection.Assembly]::LoadFrom((Resolve-Path "$PSScriptRoot\..\dist\VNTranslate.exe").Path)
+$jp=$asm.GetType('Japanese')
+if(-not [bool]$jp.GetProperty('HasEnglish').GetValue($null)){
+    throw 'English OCR model not installed in %LOCALAPPDATA%\VNTranslate\ocr-jpn'
+}
+
+# Pure synthetic visual novel OCR regression suite (NO copyrighted game text or screenshots!)
+$cases=@(
+    @{ Name='White outlined light-blue'; Bg=[Drawing.Color]::FromArgb(140,175,205); Fill=[Drawing.Brushes]::White; Outline=[Drawing.Color]::FromArgb(30,45,65); Text='The train leaves in five minutes.'; Icon=$false; Expect='The train leaves in five minutes.'; MinConf=80 },
+    @{ Name='White outlined + icon + border'; Bg=[Drawing.Color]::FromArgb(140,175,205); Fill=[Drawing.Brushes]::White; Outline=[Drawing.Color]::FromArgb(30,45,65); Text='The train leaves in five minutes.'; Icon=$true; Expect='The train leaves in five minutes.'; MinConf=80 },
+    @{ Name='Gradient bg outlined + icon'; Bg=[Drawing.Color]::Empty; Fill=[Drawing.Brushes]::White; Outline=[Drawing.Color]::FromArgb(26,28,31); Text='The train leaves in five minutes.'; Icon=$true; Expect='The train leaves in five minutes.'; MinConf=80 },
+    @{ Name='Quoted corner brackets'; Bg=[Drawing.Color]::FromArgb(140,175,205); Fill=[Drawing.Brushes]::White; Outline=[Drawing.Color]::FromArgb(30,45,65); Text='「Good morning, everyone!」'; Icon=$false; Expect='「Good morning, everyone!」'; MinConf=60 },
+    @{ Name='Multi-line 2-row leading I'; Bg=[Drawing.Color]::FromArgb(140,175,205); Fill=[Drawing.Brushes]::White; Outline=[Drawing.Color]::FromArgb(30,45,65); Text="I was waiting by the station.`nDid you catch the early bus?"; Icon=$false; Expect='I was waiting by the station. Did you catch the early bus?'; MinConf=80 },
+    @{ Name='Warm pink tinted outlined'; Bg=[Drawing.Color]::FromArgb(140,175,205); Fill=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(255,220,228)); Outline=[Drawing.Color]::FromArgb(70,35,45); Text='Wait for me at the corner.'; Icon=$false; Expect='Wait for me at the corner.'; MinConf=80 },
+    @{ Name='Blue speaker outlined'; Bg=[Drawing.Color]::FromArgb(140,175,205); Fill=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(185,225,255)); Outline=[Drawing.Color]::FromArgb(20,40,70); Text='Sakura: Are you ready yet?'; Icon=$false; Expect='Sakura: Are you ready yet?'; MinConf=80 },
+    @{ Name='Pale gold choice outlined'; Bg=[Drawing.Color]::FromArgb(140,175,205); Fill=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(255,240,160)); Outline=[Drawing.Color]::FromArgb(70,50,20); Text='Follow her to the roof.'; Icon=$false; Expect='Follow her to the roof.'; MinConf=80 },
+    @{ Name='White NO outline dark bg'; Bg=[Drawing.Color]::FromArgb(25,35,55); Fill=[Drawing.Brushes]::White; Outline=[Drawing.Color]::Empty; Text='No outline on dark box.'; Icon=$false; Expect='No outline on dark box.'; MinConf=80 }
+)
+
+$fail=0
+try {
+    foreach($c in $cases){
+        $bmp=[Drawing.Bitmap]::new(844,115)
+        $g=[Drawing.Graphics]::FromImage($bmp)
+        $g.TextRenderingHint=[Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+        if($c.Bg -eq [Drawing.Color]::Empty){
+            $lg=[Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Point]::new(0,0),[Drawing.Point]::new(844,0),[Drawing.Color]::FromArgb(200,222,242),[Drawing.Color]::FromArgb(110,138,169))
+            $g.FillRectangle($lg,0,0,844,115);$lg.Dispose()
+        } else { $g.Clear($c.Bg) }
+        if($c.Icon){
+            $g.FillEllipse([Drawing.Brushes]::White,795,78,22,22)
+            $g.DrawLine([Drawing.Pens]::White,0,2,844,2)
+        }
+        $font=[Drawing.Font]::new('Arial',[single]22,[Drawing.FontStyle]::Regular,[Drawing.GraphicsUnit]::Pixel)
+        if($c.Outline -ne [Drawing.Color]::Empty){
+            $ob=[Drawing.SolidBrush]::new($c.Outline)
+            foreach($dx in -1,0,1){foreach($dy in -1,0,1){if($dx -ne 0 -or $dy -ne 0){$g.DrawString($c.Text,$font,$ob,20+$dx,14+$dy)}}}
+            $ob.Dispose()
+        }
+        $g.DrawString($c.Text,$font,$c.Fill,20,14)
+        $font.Dispose();$g.Dispose()
+        $prep=[OutlinedText]::Prepare($bmp)
+        $got=[OutlinedText]::Normalize([GameCapture]::Clean($jp.GetMethod('ReadEnglish').Invoke($null,@($prep.psobject.BaseObject))))
+        $conf=[int]$jp.GetProperty('Confidence').GetValue($null)
+        $prep.Dispose();$bmp.Dispose()
+        $ok=($got -eq $c.Expect -and $conf -ge $c.MinConf)
+        "CASE [$($c.Name)] ok=$ok conf=$conf got=[$got]"
+        if(-not $ok){$fail++}
+    }
+
+    # Unit checks for Normalize guardrails (must NOT corrupt [player_name] or real single quotes)
+    if([OutlinedText]::Normalize('[player_name]') -ne '[player_name]'){throw 'Normalize corrupted [player_name]'}
+    if([OutlinedText]::Normalize('''hello''') -ne '''hello'''){throw 'Normalize corrupted single quotes'}
+    if([OutlinedText]::Normalize('[Hello world.|') -ne '「Hello world.」'){throw 'Normalize failed bracket repair'}
+    if([OutlinedText]::Normalize('| am here.') -ne 'I am here.'){throw 'Normalize failed leading I repair'}
+
+    # Optional real crop.png metrics check (no dialogue emitted!)
+    if($RealCropPng -and (Test-Path -LiteralPath $RealCropPng)){
+        $raw=[Drawing.Bitmap]::new($RealCropPng)
+        $prep=[OutlinedText]::Prepare($raw)
+        $line=[OutlinedText]::Normalize([GameCapture]::Clean($jp.GetMethod('ReadEnglish').Invoke($null,@($prep.psobject.BaseObject))))
+        $conf=[int]$jp.GetProperty('Confidence').GetValue($null)
+        $letters=([regex]::Matches($line,'[A-Za-z]')).Count
+        $prep.Dispose();$raw.Dispose()
+        "REAL_CROP metrics: len=$($line.Length) letters=$letters confidence=$conf"
+        if($conf -lt 85 -or $letters -lt 20){$fail++}
+    }
+} finally {
+    $jp.GetMethod('Close').Invoke($null,$null)
+}
+if($fail -gt 0){throw "OCR suite failed: $fail case(s)"}
+'PASS: all 9 synthetic OCR edge cases and Normalize guardrails passed'

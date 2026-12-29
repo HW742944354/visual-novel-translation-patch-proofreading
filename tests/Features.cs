@@ -53,6 +53,29 @@ partial class App {
   if(Box("LiveTarget").Text!="就在今天。"||session.Rows.Count!=1)return 31;
   ReviewGame();
   if(!current.Rows[0].Locked||!Box("ProofText").IsReadOnly)return 32;
+  // Verify unsaved proofread edit is flushed and preserved across ReviewGame / LoadJournal
+  Btn("ProofLock").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+  Box("ProofText").Text="已修订且未失焦";
+  ReviewGame();
+  if(current.Rows[0].Target!="已修订且未失焦")return 33;
+  Box("ProofText").Text="切换监听前编辑";
+  PrepareLive();
+  if(session==null||session.Rows[0].Target!="切换监听前编辑"||liveMemory["Today's the day."]!="切换监听前编辑")return 34;
+  // Verify locked row is not overwritten in liveMemory on API miss & Receive resets last on error
+  StoreLine("Today's the day.","锁定译文",true);
+  liveMemory.Remove("Today's the day.");
+  last="";
+  Receive("Today's the day.",epoch,(c,s,t)=>Task.FromResult("不应覆盖")).Wait();
+  if(session.Rows[0].Target!="锁定译文"||Box("LiveTarget").Text!="锁定译文"||liveMemory["Today's the day."]!="锁定译文")return 35;
+  last="";bool failed=false;
+  try{Receive("Retry line.",epoch,(c,s,t)=>{throw new IOException("temp net error");}).GetAwaiter().GetResult();}catch{failed=true;}
+  if(!failed||last!="")return 36;
+  Receive("Retry line.",epoch,(c,s,t)=>Task.FromResult("重试成功")).Wait();
+  if(Box("LiveTarget").Text!="重试成功")return 37;
+  // Verify ResetSourceView clears stale journal session
+  ResetSourceView(null,"未选择文件");
+  if(session!=null||sessionFile!=null||sessionKey!=null||liveProfile!=null)return 38;
+  // Restore clean state before stream latency check
   Page(5);streamPath=null;session=null;liveMemory.Clear();
   var stream=Path.Combine(root,"stream.txt");File.WriteAllText(stream,"test\n雨");
   liveProfile=p;Floating();

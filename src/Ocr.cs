@@ -51,6 +51,7 @@ partial class App {
   }catch{Btn("Region").IsEnabled=false;}
   Btn("Region").Click+=delegate{
    if(langs.SelectedItem==null){LiveStatus("请安装 Windows OCR 语言包。");return;}
+   if(fetching){LiveStatus("请等待当前请求结束后再切换来源。");return;}
    StopLive();
    var canvas=new Canvas{Background=System.Windows.Media.Brushes.Black};
    var selector=new Window{WindowStyle=WindowStyle.None,AllowsTransparency=true,Opacity=.38,Topmost=true,ShowInTaskbar=false,
@@ -70,6 +71,8 @@ partial class App {
     selector.Close();
     if(area.Width<10||area.Height<10||area.Width>OcrEngine.MaxImageDimension||area.Height>OcrEngine.MaxImageDimension){LiveStatus("区域大小无效。");return;}
     region=new Drawing.Rectangle((int)area.X,(int)area.Y,(int)area.Width,(int)area.Height);
+    ClearSession();liveProfile=null;candidate=null;Box("LiveSource").Clear();Box("LiveTarget").Clear();
+    HidePreviews();
     streamPath="OCR";Get<TextBlock>("StreamName").Text="OCR "+region+"  ·  避免遮挡，按需打开悬浮窗。";
    };
    selector.ShowDialog();

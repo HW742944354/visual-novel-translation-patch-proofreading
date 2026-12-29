@@ -24,6 +24,7 @@ partial class App {
  }
  static bool Ready(){
   if(current==null||current.Rows.Count==0){Say("请先提取文本或打开工程。");return false;}
+  Flush();
   if(projectFile==null){
    var d=new Microsoft.Win32.SaveFileDialog{FileName="翻译工程.vnproj",Filter="翻译工程|*.vnproj"};
    if(d.ShowDialog(w)!=true)return false;
@@ -79,12 +80,15 @@ partial class App {
   Btn("SaveProject").Click+=delegate{if(!busy&&Ready())ProgressInfo("已保存");};
   Btn("OpenProject").Click+=delegate{
    if(watcher.IsEnabled||fetching){Say("请先停止实时翻译。");return;}
+   Flush();
    if(busy||!Checkpoint())return;
    var d=new Microsoft.Win32.OpenFileDialog{Filter="翻译工程|*.vnproj"};
    if(d.ShowDialog(w)!=true)return;
    try{
     var model=Json().Deserialize<Extraction>(File.ReadAllText(d.FileName));
-    if(model.Rows==null||model.Rows.Any(x=>x==null||x.Text==null||x.Location==null||x.History==null))throw new Exception("工程格式无效");
+    if(model==null||model.Rows==null||model.Rows.Any(x=>x==null||x.Text==null||x.Location==null||x.History==null))throw new Exception("工程格式无效");
+    if(sessionFile!=null&&String.Equals(d.FileName,sessionFile,StringComparison.OrdinalIgnoreCase))ClearSession();
+    focus=null;proof.ItemsSource=null;
     current=model;projectFile=d.FileName;grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=true;ProgressInfo("已打开");
    }catch(Exception e){Say(e.Message);}
   };
@@ -94,7 +98,7 @@ partial class App {
    if(terms!=null){current.Terms=terms;Checkpoint();}
   };
   Btn("Batch").Click+=async delegate{
-   if(watcher.IsEnabled){Say("请先停止实时监听，再启动批量翻译。");return;}
+   if(watcher.IsEnabled||fetching){Say("请先停止实时监听，再启动批量翻译。");return;}
    if(busy){stop=true;Btn("Batch").Content="正在暂停";return;}
    if(!Ready())return;
    int count=current.Rows.Count(x=>!x.Locked&&String.IsNullOrWhiteSpace(x.Target));

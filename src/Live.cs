@@ -14,13 +14,13 @@ partial class App {
  static string streamPath,last="",sessionGame;
  static Window overlay;
  static TextBlock caption;
- static int epoch;
+ static int epoch,transientErrors;
  static bool fetching;
  static Profile liveProfile;
  static Dictionary<string,string> liveMemory=new Dictionary<string,string>();
  static void LiveStatus(string message){Get<TextBlock>("LiveState").Text=message;}
  static void StopLive(){
-  sessionGame=null;candidate=null;watcher.Stop();epoch++;last="";Btn("Watch").Content="开始监听";LiveStatus("已停止");
+  sessionGame=null;candidate=null;transientErrors=0;watcher.Stop();epoch++;last="";Btn("Watch").Content="开始监听";LiveStatus("已停止");
  }
  static string Latest(string path){
   using(var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
@@ -46,11 +46,15 @@ partial class App {
   string value;
   if(!liveMemory.TryGetValue(text,out value))value=Memory.Access(Database,liveProfile,text,null);
   if(value==null){
-   LiveStatus("正在翻译…");value=await request(liveProfile,text,false);
+   LiveStatus("正在翻译…");
+   try{value=await request(liveProfile,text,false);}
+   catch{if(id==epoch)last="";throw;}
    if(id!=epoch)return;
    Memory.Access(Database,liveProfile,text,value);
   }
-  StoreLine(text,value,false);liveMemory[text]=value;Box("LiveTarget").Text=value;Display();LiveStatus("正在监听 · "+liveProfile.Model);
+  string lockedTarget;
+  if(!StoreLine(text,value,false,out lockedTarget)&&lockedTarget!=null)value=lockedTarget;
+  liveMemory[text]=value;Box("LiveTarget").Text=value;Display();LiveStatus("正在监听 · "+liveProfile.Model);
  }
  static async Task<string> SourceText(){if(IsBound)return await GameText(false);if(streamPath=="OCR")return await ReadScreen();await Task.Yield();return Latest(streamPath);}
  static void StartLive(bool launch){
@@ -63,30 +67,39 @@ partial class App {
   sessionGame=launch?Selected:null;
   if(launch&&!running.ContainsKey(Selected)){Launch();if(!running.ContainsKey(Selected))return;}
   try{PrepareLive();}catch(Exception e){LiveStatus(e.Message);return;}
-  epoch++;last="";candidate=null;watcher.Start();Btn("Watch").Content="停止监听";LiveStatus("等待对白…");if(overlay==null&&streamPath!="OCR")Floating();
+  epoch++;last="";candidate=null;transientErrors=0;watcher.Start();Btn("Watch").Content="停止监听";LiveStatus("等待对白…");if(overlay==null&&streamPath!="OCR")Floating();
+ }
+ static void ResetSourceView(string path,string label){
+  StopLive();ClearSession();liveProfile=null;Box("LiveSource").Clear();Box("LiveTarget").Clear();
+  HidePreviews();
+  streamPath=path;Get<TextBlock>("StreamName").Text=label;
  }
  static void SetupLive(){
   SetupTranscript();SetupCapture();SetupOcr();Btn("LivePage").Click+=delegate{Page(5);};
   Btn("SelectStream").Click+=delegate{
+   if(fetching){LiveStatus("请等待当前请求结束后再切换来源。");return;}
    var d=new Microsoft.Win32.OpenFileDialog{Filter="对白文件|*.txt;*.log"};
-   if(d.ShowDialog(w)==true){StopLive();streamPath=d.FileName;Get<TextBlock>("StreamName").Text=streamPath;}
+   if(d.ShowDialog(w)==true)ResetSourceView(d.FileName,d.FileName);
   };
   Btn("Bridge").Click+=delegate{
+   if(fetching){LiveStatus("请等待当前请求结束后再切换来源。");return;}
    var d=new Microsoft.Win32.SaveFileDialog{Filter="Ren’Py 开发工程接口|*.rpy",FileName="vntranslate_bridge.rpy"};
    if(d.ShowDialog(w)!=true)return;
    try{
     string path=Path.Combine(Path.GetDirectoryName(d.FileName),"vntranslate_dialogue.txt");
     if(File.Exists(path))throw new IOException("同名对白文件已存在。");
     using(var output=new StreamWriter(new FileStream(d.FileName,FileMode.CreateNew)))output.Write(Bridge);
-    using(new FileStream(path,FileMode.CreateNew)){}StopLive();streamPath=path;Get<TextBlock>("StreamName").Text=path;
+    using(new FileStream(path,FileMode.CreateNew)){}ResetSourceView(path,path);
    }catch(Exception e){LiveStatus(e.Message);}
   };
   Btn("Watch").Click+=delegate{StartLive(false);};
-  Btn("PlayLive").Click+=delegate{if(watcher.IsEnabled)StopLive();StartLive(true);};
+  Btn("PlayLive").Click+=delegate{if(fetching){LiveStatus("请等待当前请求结束。");return;}if(watcher.IsEnabled)StopLive();StartLive(true);};
   Btn("Float").Click+=delegate{Floating();};
   Get<CheckBox>("Dual").Click+=delegate{Display();};
   Btn("Correct").Click+=delegate{
-   if((IsBound&&session==null)||liveProfile==null||Box("LiveSource").Text==""||fetching||String.IsNullOrWhiteSpace(Box("LiveTarget").Text))return;
+   if(fetching){LiveStatus("请等待当前请求结束后再保存纠错。");return;}
+   if(liveProfile==null||(IsBound&&session==null)){LiveStatus("请先开始监听或翻译一句，再保存纠错。");return;}
+   if(String.IsNullOrWhiteSpace(Box("LiveSource").Text)||String.IsNullOrWhiteSpace(Box("LiveTarget").Text)){LiveStatus("原文和译文均不能为空。");return;}
    try{
     string source=Box("LiveSource").Text,target=Box("LiveTarget").Text;
     if(!StoreLine(source,target,true))return;Memory.Access(Database,liveProfile,source,target);liveMemory[source]=target;Display();LiveStatus(IsBound?"已保存并锁定当前行。":"已保存至本地翻译记忆");
@@ -99,13 +112,22 @@ partial class App {
    try{
     var input=await SourceText();
     if(id!=epoch)return;
+    transientErrors=0;
     if(IsBound||streamPath=="OCR"){
      if(input!=candidate){candidate=input;LiveStatus("等待画面稳定…");return;}
      if(String.IsNullOrWhiteSpace(input)){if(caption!=null)caption.Text="";last="";LiveStatus("等待对白…");return;}
     }
     await Receive(input,id,Request);
    }
-   catch(IOException e){if(id==epoch){if(!IsBound||!(e.Message.StartsWith("游戏窗口未就绪")||e.Message.StartsWith("等待选定游戏启动")))StopLive();LiveStatus(e.Message);}}
+   catch(IOException e){
+    if(id==epoch){
+     bool waiting=IsBound&&(e.Message.StartsWith("游戏窗口未就绪")||e.Message.StartsWith("等待选定游戏启动"));
+     bool transient=IsBound&&(e.Message.StartsWith("无法获取游戏画面")||e.Message.StartsWith("无法获取游戏客户区"));
+     if(waiting){transientErrors=0;LiveStatus(e.Message);}
+     else if(transient&&++transientErrors<3){LiveStatus(e.Message+"（重试 "+transientErrors+"/3）");}
+     else{StopLive();LiveStatus(e.Message);}
+    }
+   }
    catch(Exception e){if(id==epoch){StopLive();LiveStatus("已停止 · "+e.Message);}}
    finally{fetching=false;}
   };
