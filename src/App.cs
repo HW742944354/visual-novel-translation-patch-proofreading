@@ -56,7 +56,7 @@ partial class App {
  static void Capture(){
   if(row>=0&&!p.Locked[row])p.Draft[row]=Box("Draft").Text;
  }
- static string[] nav={"Library","Review","Settings","TranslatePage","ExtractPage","LivePage"}, panels={"Games","ProofPanel","ConfigScroll","Translator","ExtractionPanel","LivePanel"};
+ static string[] nav={"Library","Review","Settings","TranslatePage","ExtractPage","LivePage"}, panels={"Games","ProofPanel","ConfigScroll","Translator","ExtractionPanel","LiveScroll"};
  static void Page(int n){
   for(int i=0;i<nav.Length;i++){
    Get<FrameworkElement>(panels[i]).Visibility=i==n?Visibility.Visible:Visibility.Collapsed;

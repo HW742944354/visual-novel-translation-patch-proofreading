@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text;
 using System.Linq;
@@ -52,7 +52,7 @@ partial class App {
   }
   liveMemory[text]=value;Box("LiveTarget").Text=value;Display();LiveStatus("正在监听 · "+liveProfile.Model);
  }
- static async Task<string> SourceText(){await Task.Yield();return Latest(streamPath);}
+ static async Task<string> SourceText(){if(streamPath=="OCR")return await ReadScreen();await Task.Yield();return Latest(streamPath);}
  static void StartLive(bool launch){
   if(watcher.IsEnabled){StopLive();return;}
   if(launch&&(Selected==null||running.ContainsKey(Selected))){Say("请先在游戏库选择未运行的游戏。");return;}
@@ -62,10 +62,10 @@ partial class App {
   liveProfile=new Profile{Url=p.Url,Model=p.Model,Secret=p.Secret,Prompt=p.Prompt};
   liveMemory.Clear();
   if(current!=null)foreach(var row in current.Rows.Where(r=>!String.IsNullOrWhiteSpace(r.Target)).OrderBy(r=>r.Locked))liveMemory[row.Text]=row.Target;
-  epoch++;last="";watcher.Start();Btn("Watch").Content="停止监听";LiveStatus("等待对白…");if(overlay==null)Floating();
+  epoch++;last="";watcher.Start();Btn("Watch").Content="停止监听";LiveStatus("等待对白…");if(overlay==null&&streamPath!="OCR")Floating();
  }
  static void SetupLive(){
-  Btn("LivePage").Click+=delegate{Page(5);};
+  SetupOcr();Btn("LivePage").Click+=delegate{Page(5);};
   Btn("SelectStream").Click+=delegate{
    var d=new Microsoft.Win32.OpenFileDialog{Filter="对白文件|*.txt;*.log"};
    if(d.ShowDialog(w)==true){StopLive();streamPath=d.FileName;Get<TextBlock>("StreamName").Text=streamPath;}

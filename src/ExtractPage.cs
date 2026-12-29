@@ -14,7 +14,7 @@ partial class App {
   if(scan){
    if(path==null){Say("请先在游戏库选择游戏。");return;}
   }else{
-   var dialog=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter="文本资源|*.rpy;*.json;*.csv;*.txt"};
+   var dialog=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter="文本资源|*.rpy;*.ks;*.json;*.csv;*.txt"};
    if(dialog.ShowDialog(w)!=true)return;
    files=dialog.FileNames;
   }

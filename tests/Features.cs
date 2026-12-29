@@ -45,6 +45,15 @@ partial class App {
   for(int i=0;i<100;i++){last="";Receive("雨",epoch,null).Wait();}
   watch.Stop();File.WriteAllText(Path.Combine(root,"latency.txt"),(watch.Elapsed.TotalMilliseconds/100).ToString());
   Floating();
+  using(var image=new System.Drawing.Bitmap(600,110)){
+   using(var g=System.Drawing.Graphics.FromImage(image)){
+    g.Clear(System.Drawing.Color.White);
+    using(var font=new System.Drawing.Font("Microsoft YaHei",36))g.DrawString("测试游戏文字",font,System.Drawing.Brushes.Black,12,12);
+   }
+   var task=Task.Run(()=>Recognize(image,"zh-Hans-CN"));
+   if(!task.Wait(12000)||!task.Result.Contains("游"))return 18;
+   File.WriteAllText(Path.Combine(root,"ocr.txt"),task.Result);
+  }
   return 0;
  }
 }

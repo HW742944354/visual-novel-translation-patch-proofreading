@@ -69,6 +69,16 @@ public class Extraction {
       for(int c=0;c<cells.Length;c++)Add(name+" R"+row+"C"+(c+1),"单元格",cells[c]);
      }
     }
+   }else if(ext==".ks"){
+    string speaker="旁白";int n=0;bool script=false;
+    foreach(var raw in File.ReadLines(path,Utf)){
+     n++;var line=raw.Trim();
+     if(Regex.IsMatch(line,@"^(\[|@)(iscript|html|macro)\b"))script=true;
+     if(Regex.IsMatch(line,@"^(\[|@)(endscript|endhtml|endmacro)\b")){script=false;continue;}
+     if(script||line==""||";*@".IndexOf(line[0])>=0)continue;
+     if(line.StartsWith("#")){speaker=line.Substring(1).Split(':')[0];continue;}
+     Add(name+":"+n,speaker,Regex.Replace(line,@"\[[^\]]+\]","").Trim());
+    }
    }else if(ext==".txt"||ext==".rpy"){
     int n=0;
     foreach(string line in File.ReadLines(path,Utf)){
@@ -99,6 +109,21 @@ public class Extraction {
      result.Read(path,path.Substring(root.Length+1),true);
    }
    return result;
+  }
+  if(File.Exists(Path.Combine(root,"UnityPlayer.dll")))result.Engine="Unity · 请手动导入本地化资源";
+  foreach(var candidate in new[]{@"data\scenario",@"data\scn",@"scenario",@"data\script"}){
+   string folder=Path.Combine(root,candidate);
+   if(!Directory.Exists(folder))continue;
+   var dirs=new Stack<string>();dirs.Push(folder);
+   while(dirs.Count>0){
+    var directory=dirs.Pop();
+    if((File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0)continue;
+    foreach(var child in Directory.GetDirectories(directory))dirs.Push(child);
+    foreach(var ks in Directory.GetFiles(directory,"*.ks")){
+     result.Engine="TyranoScript / KAG";result.Read(ks,ks.Substring(root.Length+1),false);
+    }
+   }
+   if(result.Rows.Count>0)return result;
   }
   if(Directory.Exists(game)){
    var pending=new Stack<string>();pending.Push(game);
