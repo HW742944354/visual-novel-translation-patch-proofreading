@@ -48,16 +48,27 @@ partial class App {
    Text=text,FontFamily=family,FontWeight=weight,TextWrapping=TextWrapping.Wrap
   };
   double lo=minFs,hi=maxFs,best=minFs;
-  for(int i=0;i<8;i++){
+  for(int i=0;i<14;i++){
    double mid=(lo+hi)*0.5;
    probe.FontSize=mid;
    probe.LineHeight=mid*1.25;
    probe.Measure(new Size(availW,Double.PositiveInfinity));
    if(probe.DesiredSize.Height<=availH){best=mid;lo=mid;}else hi=mid;
   }
-  return Math.Round(best,1);
+  double fs=Math.Max(minFs,Math.Floor(best*10.0)/10.0);
+  while(fs>minFs){
+   probe.FontSize=fs;
+   probe.LineHeight=fs*1.25;
+   probe.Measure(new Size(availW,Double.PositiveInfinity));
+   if(probe.DesiredSize.Height<=availH)break;
+   fs=Math.Max(minFs,Math.Round(fs-0.2,1));
+  }
+  return fs;
  }
  static void ApplyFittedFont(Window win,TextBlock target,TextBlock spk,bool autoFit,double manualFs){
+  ApplyFittedFont(win,target,spk,null,autoFit,manualFs);
+ }
+ static void ApplyFittedFont(Window win,TextBlock target,TextBlock spk,TextBlock hint,bool autoFit,double manualFs){
   if(win==null||target==null)return;
   if(!autoFit){
    target.FontSize=manualFs;target.LineHeight=manualFs*1.32;
@@ -66,12 +77,18 @@ partial class App {
   }
   double wVal=win.ActualWidth>40?win.ActualWidth:win.Width;
   double hVal=win.ActualHeight>40?win.ActualHeight:win.Height;
-  double availW=Math.Max(80,wVal-36);
-  double spkH=(spk!=null&&spk.Visibility==Visibility.Visible)?(Math.Max(13,Math.Min(22,hVal*0.18))*1.4+4):0;
-  double availH=Math.Max(26,hVal-24-spkH);
-  double fs=FitFontSize(target.Text,target.FontFamily,target.FontWeight,availW,availH,9.0,Math.Min(40.0,Math.Max(16.0,availH*0.75)));
+  bool hasSpk=spk!=null&&spk.Visibility==Visibility.Visible;
+  bool hasHint=hint!=null&&hint.Visibility==Visibility.Visible;
+  double padH=p.OverlayClickThrough?32.0:36.0;
+  double padV=p.OverlayClickThrough?22.0:26.0;
+  double spkMaxFs=Math.Max(12.0,Math.Min(21.0,hVal*0.16));
+  double headerH=hasSpk?Math.Max(18.0,spkMaxFs*1.38+4.0):(hasHint?18.0:0.0);
+  double availW=Math.Max(80.0,wVal-padH);
+  double availH=Math.Max(26.0,hVal-padV-headerH);
+  double maxFs=Math.Min(72.0,Math.Max(18.0,availH*0.78));
+  double fs=FitFontSize(target.Text,target.FontFamily,target.FontWeight,availW,availH,9.0,maxFs);
   target.FontSize=fs;target.LineHeight=fs*1.25;
-  if(spk!=null)spk.FontSize=Math.Max(12,Math.Min(21,fs*0.82));
+  if(spk!=null)spk.FontSize=Math.Max(12.0,Math.Min(spkMaxFs,fs*0.82));
  }
  static void SetWinExClickThrough(Window win,bool through){
   if(win==null)return;
@@ -101,7 +118,7 @@ partial class App {
    if(resizeGlyph!=null)resizeGlyph.Visibility=tv;
    if(overlayCloseBtn!=null)overlayCloseBtn.Visibility=tv;
    foreach(var th in resizeThumbs)th.Visibility=tv;
-   ApplyFittedFont(overlay,caption,speakerLabel,p.OverlayAutoFont,p.OverlayFontSize);
+   ApplyFittedFont(overlay,caption,speakerLabel,dragHint,p.OverlayAutoFont,p.OverlayFontSize);
    SetWinExClickThrough(overlay,p.OverlayClickThrough);
   }
   if(fastOverlay!=null){
@@ -114,7 +131,7 @@ partial class App {
    if(fastResizeGlyph!=null)fastResizeGlyph.Visibility=tv;
    if(fastCloseBtn!=null)fastCloseBtn.Visibility=tv;
    foreach(var th in fastThumbs)th.Visibility=tv;
-   ApplyFittedFont(fastOverlay,fastCaption,fastSpeakerLabel,p.OverlayAutoFont,Math.Max(14,p.OverlayFontSize-2));
+   ApplyFittedFont(fastOverlay,fastCaption,fastSpeakerLabel,fastDragHint,p.OverlayAutoFont,Math.Max(14,p.OverlayFontSize-2));
    SetWinExClickThrough(fastOverlay,p.OverlayClickThrough);
   }
  }
@@ -160,7 +177,7 @@ partial class App {
   }
   if(caption!=null){
    caption.Text=(Get<CheckBox>("Dual").IsChecked==true?Box("LiveSource").Text+"\n":"")+Box("LiveTarget").Text;
-   ApplyFittedFont(overlay,caption,speakerLabel,p.OverlayAutoFont,p.OverlayFontSize);
+   ApplyFittedFont(overlay,caption,speakerLabel,dragHint,p.OverlayAutoFont,p.OverlayFontSize);
   }
   DisplayFast(lastFastText);
  }
@@ -174,7 +191,7 @@ partial class App {
   }
   if(fastCaption!=null){
    fastCaption.Text=lastFastText;
-   ApplyFittedFont(fastOverlay,fastCaption,fastSpeakerLabel,p.OverlayAutoFont,Math.Max(14,p.OverlayFontSize-2));
+   ApplyFittedFont(fastOverlay,fastCaption,fastSpeakerLabel,fastDragHint,p.OverlayAutoFont,Math.Max(14,p.OverlayFontSize-2));
   }
  }
  static Thumb MakeGripFor(Func<Window> getWin,List<Thumb> list,Cursor cursor,HorizontalAlignment ha,VerticalAlignment va,double w,double h,bool left,bool right,bool top,bool bottom){
@@ -272,7 +289,7 @@ partial class App {
    if(e.ClickCount==2){ToggleDual();e.Handled=true;return;}
    try{overlay.DragMove();SaveOverlayBounds();}catch{}
   };
-  overlay.SizeChanged+=delegate{ApplyFittedFont(overlay,caption,speakerLabel,p.OverlayAutoFont,p.OverlayFontSize);};
+  overlay.SizeChanged+=delegate{ApplyFittedFont(overlay,caption,speakerLabel,dragHint,p.OverlayAutoFont,p.OverlayFontSize);};
   var menu=new ContextMenu();
   var miDual=new MenuItem{Header="切换双语（F8）"};miDual.Click+=delegate{ToggleDual();};
   var miSpk=new MenuItem{Header="修改当前说话人译名…"};miSpk.Click+=delegate{EditCurrentSpeaker();};
@@ -328,7 +345,7 @@ partial class App {
    if(p.OverlayClickThrough)return;
    try{fastOverlay.DragMove();SaveOverlayBounds();}catch{}
   };
-  fastOverlay.SizeChanged+=delegate{ApplyFittedFont(fastOverlay,fastCaption,fastSpeakerLabel,p.OverlayAutoFont,Math.Max(14,p.OverlayFontSize-2));};
+  fastOverlay.SizeChanged+=delegate{ApplyFittedFont(fastOverlay,fastCaption,fastSpeakerLabel,fastDragHint,p.OverlayAutoFont,Math.Max(14,p.OverlayFontSize-2));};
   var menu=new ContextMenu();
   var miClose=new MenuItem{Header="隐藏快译窗（Alt+K）"};miClose.Click+=delegate{SaveOverlayBounds();fastOverlay.Close();};
   var miThrough=new MenuItem{Header="切换鼠标穿透（Alt+L）"};miThrough.Click+=delegate{ToggleClickThrough();};
