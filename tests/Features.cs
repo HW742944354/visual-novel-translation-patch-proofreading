@@ -114,6 +114,13 @@ partial class App {
   }
   var rc=GameCapture.RectToCrop(256,590,844,115,1280,720);
   if(rc==null||rc[0]!=20||rc[1]!=82||rc[2]!=86||rc[3]!=98)return 46;
+  // Verify speaker carryover when current screenshot has no speaker name
+  ResetSpeaker();UpdateSpeaker("Sakura");
+  if(CurrentSpeakerDisplay()!="Sakura")return 47;
+  UpdateSpeaker("");
+  if(CurrentSpeakerDisplay()!="Sakura")return 48;
+  ResetSpeaker();
+  if(CurrentSpeakerDisplay()!="")return 49;
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){
     g.Clear(System.Drawing.Color.White);

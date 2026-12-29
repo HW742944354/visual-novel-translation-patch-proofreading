@@ -55,7 +55,8 @@ partial class App {
   var row=session.Rows.LastOrDefault(x=>x.Text==source);
   if(row!=null&&row.Locked){lockedTarget=row.Target;LiveStatus("该译文已锁定，请到校对工作台解锁。");return false;}
   if(row==null){
-   row=new Segment{Location="OCR/"+(session.Rows.Count+1).ToString("D6"),Role="对白",Text=source,Target=target};
+   string role=String.IsNullOrEmpty(CurrentSpeakerDisplay())?"对白":CurrentSpeakerDisplay();
+   row=new Segment{Location="OCR/"+(session.Rows.Count+1).ToString("D6"),Role=role,Text=source,Target=target};
    session.Rows.Add(row);
   }else if(manual||String.IsNullOrWhiteSpace(row.Target))Change(row,target);
   else return true;
@@ -119,7 +120,7 @@ partial class App {
  }
  static void PrepareLive(){
   liveProfile=new Profile{Url=p.Url,Protocol=p.Protocol,BackupModel=p.BackupModel,Model=p.Model,Secret=p.Secret,Prompt=p.Prompt};
-  ClearSession();liveMemory.Clear();canonicalKeys.Clear();
+  ClearSession();liveMemory.Clear();canonicalKeys.Clear();speakerMemory.Clear();
   if(IsBound){
    LoadJournal(boundGame);
    liveProfile.MemoryScope=LibraryKey(boundGame);

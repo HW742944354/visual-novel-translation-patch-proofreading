@@ -1,6 +1,6 @@
 # 视觉小说翻译,补丁及校对整合软件开发
 
-VNTranslate 1.5.4（开发中，目标里程碑 v2.0.0）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、可选 RapidOCR（ONNX 离线深度学习）与本地/系统 OCR。
+VNTranslate 1.5.5（开发中，目标里程碑 v2.0.0）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、可选 RapidOCR（ONNX 离线深度学习）与本地/系统 OCR。
 
 ## 版本规则
 - **大版本（`vX.0.0`）**：实际工程完整里程碑。`v2.0.0` 需同时跑通「实时翻译一部完整游戏」与「制作并验证一款真实游戏的完整汉化补丁」。
@@ -12,7 +12,7 @@ VNTranslate 1.5.4（开发中，目标里程碑 v2.0.0）· Windows 10/11 x64，
 直接运行 dist/VNTranslate.exe，或解压 VNTranslate-Portable.zip。安装版运行 VNTranslate-Setup.exe，选择“是”安装至当前用户的 Programs 目录并创建开始菜单快捷方式。再次运行同版本安装包选择“否”可卸载，保留用户数据。发布文件未签名，SHA256SUMS.txt 可用于核对下载完整性。关闭旧版本后再更新。
 
 ## 1.2 – 1.5 新增功能
-- **实时游玩体验增强（v1.5.2 – v1.5.4）**：`64×16` 帧像素差分跳检（静止画面 CPU 近 0%，`RapidOCR` 轮询提速至 `300 ms`）、游戏 `PID/HWND` 句柄缓存、规范词条隔离与长句（`>=36` 字 / `sim>=0.92`）模糊去重、「暂停监听 / 继续监听」按钮与右上角全局状态徽标、无边框半透明圆角悬浮窗（拖动记忆、字号/透明度、`Alt+L` 鼠标穿透）、系统级全局热键（`F8` 双语、`F9` 暂停/继续、`F10` 显隐字幕、`Alt+L` 穿透）、可视化「框选对白区」、「本游戏术语」快捷编辑、最新句抢占取消旧请求（`CancellationToken`）、可选跳过监听确认弹窗与大记录延迟落盘。
+- **实时游玩体验增强（v1.5.2 – v1.5.5）**：`64×16` 帧像素差分跳检（`RapidOCR` 轮询提速至 `200 ms`，`conf>=95` 高置信度单帧快启）、**OpenAI 兼容 SSE 流式译文输出**（关闭 Nagle 与 `Expect: 100-continue`）、游戏 `PID/HWND` 句柄缓存、规范词条隔离与长句模糊去重、「暂停/继续监听」按钮与全局状态徽标、无边框半透明圆角悬浮窗（**任意处拖动 + 8 向边缘/角落缩放** + 位置/字号/透明度记忆 + `Alt+L` 鼠标穿透）、**可选「框选姓名框」说话人识别与延续显示**（`【姓名】`，自动术语映射/单次缓存翻译并传入语境）、系统级全局热键（`F8`/`F9`/`F10`/`Alt+L`）、可视化「框选对白区」、「本游戏术语」编辑、最新句抢占取消旧请求与大记录延迟落盘。
 - **离线深度学习 OCR · RapidOCR（v1.5.0）**：可选独立 Python 3.12 虚拟环境 + `rapidocr_onnxruntime`（`PP-OCRv4` 检出/中英识别 + `PP-OCRv5` 日文识别），直接读取彩色原图，显著消除 Tesseract `eng` 因字符集缺失导致的「英文↔符号」乱跳与描边阈值脆弱问题，CPU 单帧约 45–130 ms；`ocr_worker.py` 内置嵌入程序，通过常驻 stdin/stdout JSON 通道保持模型热驻留，崩溃自动重启、退出自动清理。运行 `scripts/install-rapidocr.ps1`（或便携包同目录 `install-rapidocr.ps1`）即可安装至 `%LOCALAPPDATA%\VNTranslate\ocr-rapid\`，卸载仅需删除该目录。
 - **吉里吉里 / KAG XP3 封包识别（v1.2）**：检测游戏目录下受保护的 `.xp3` 封包并提示推荐使用窗口 OCR 实时翻译，绝不破解或修改原封包。
 - **本地英文 OCR（v1.2）**：`scripts/install-ja.ps1` 同步下载并校验 `eng.traineddata`（保存于 `%LOCALAPPDATA%\VNTranslate\ocr-jpn\tessdata`），在实时翻译页可选“English · 本地”。

@@ -19,11 +19,50 @@ partial class App {
  static bool fetching,paused;
  static byte[] lastSig;
  static CancellationTokenSource liveCts;
- static string inflightText;
+ static string inflightText,currentSpeakerSrc="",currentSpeakerTarget="";
  static Profile liveProfile;
  static Dictionary<string,string> liveMemory=new Dictionary<string,string>();
+ static Dictionary<string,string> speakerMemory=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
  static HashSet<string> canonicalKeys=new HashSet<string>();
  static List<string> recentLines=new List<string>();
+ static void ResetSpeaker(){currentSpeakerSrc="";currentSpeakerTarget="";if(w!=null)Display();}
+ static string CurrentSpeakerDisplay(){return !String.IsNullOrEmpty(currentSpeakerTarget)?currentSpeakerTarget:currentSpeakerSrc;}
+ static string LookupSpeakerTerm(string name){
+  string all=(session!=null?session.Terms??"":"")+"\n"+(p.GlobalTerms??"");
+  foreach(var ln in all.Split('\n')){
+   int eq=ln.IndexOf('=');
+   if(eq<=0)continue;
+   string k=ln.Substring(0,eq).Trim();
+   if(String.Equals(k,name,StringComparison.OrdinalIgnoreCase))return ln.Substring(eq+1).Trim();
+  }
+  return null;
+ }
+ static void UpdateSpeaker(string rawName){
+  if(String.IsNullOrWhiteSpace(rawName))return;
+  string clean=rawName.Trim();
+  if(String.Equals(clean,currentSpeakerSrc,StringComparison.OrdinalIgnoreCase)&&!String.IsNullOrEmpty(currentSpeakerTarget))return;
+  currentSpeakerSrc=clean;
+  string mapped=LookupSpeakerTerm(clean);
+  if(String.IsNullOrEmpty(mapped))speakerMemory.TryGetValue(clean,out mapped);
+  if(String.IsNullOrEmpty(mapped)&&liveProfile!=null)mapped=Memory.Access(Database,liveProfile,"NAME::"+clean,null);
+  if(!String.IsNullOrEmpty(mapped)){
+   currentSpeakerTarget=mapped;speakerMemory[clean]=mapped;Display();return;
+  }
+  currentSpeakerTarget=clean;Display();
+  if(liveProfile!=null&&watcher.IsEnabled)TranslateSpeakerAsync(clean,epoch);
+ }
+ static async void TranslateSpeakerAsync(string name,int id){
+  try{
+   var prof=new Profile{Url=liveProfile.Url,Protocol=liveProfile.Protocol,BackupModel=liveProfile.BackupModel,Model=liveProfile.Model,Secret=liveProfile.Secret,MemoryScope=liveProfile.MemoryScope,Prompt="将以下视觉小说角色姓名译为最常见的简体中文译名（只输出中文姓名本身，不要任何标点、解释或括号）。"};
+   string zh=await Request(prof,name,false,CancellationToken.None);
+   if(id!=epoch||String.IsNullOrWhiteSpace(zh))return;
+   zh=zh.Trim().Trim('「','」','【','】','[',']','"', '\'','。','.');
+   if(zh.Length==0||zh.Length>20)return;
+   Memory.Access(Database,liveProfile,"NAME::"+name,zh);
+   speakerMemory[name]=zh;
+   if(String.Equals(currentSpeakerSrc,name,StringComparison.OrdinalIgnoreCase)){currentSpeakerTarget=zh;Display();}
+  }catch{}
+ }
  static void CancelLiveRequest(){
   var old=liveCts;liveCts=null;inflightText=null;
   if(old!=null){try{old.Cancel();}catch{}try{old.Dispose();}catch{}}
@@ -45,7 +84,7 @@ partial class App {
  static void StopLive(){
   CancelLiveRequest();FlushSession();
   sessionGame=null;candidate=null;candidateConf=0;transientErrors=0;paused=false;lastSig=null;
-  watcher.Stop();epoch++;last="";recentLines.Clear();
+  watcher.Stop();epoch++;last="";recentLines.Clear();ResetSpeaker();
   Btn("Watch").Content="开始监听";
   Btn("PauseWatch").IsEnabled=false;Btn("PauseWatch").Content="暂停监听";
   UpdateModelBadge();
@@ -77,8 +116,9 @@ partial class App {
   var terms=String.Join("\n",((p.GlobalTerms??"")+"\n"+(session!=null?session.Terms??"":"")).Split('\n').Where(x=>x.Contains("=")&&text.Contains(x.Split('=')[0].Trim())));
   var hint="输入来自视觉小说 OCR，可能因阴影或花哨字体存在少量误识（如破损引号、| 误作 I、背景噪点符号或个别字母错漏）。请结合语境与前文静默推测正确原文后再译为自然简体中文，仅输出中文译文。";
   var ctx=recentLines.Count>0?"\n前文（仅供参考，不要翻译）：\n"+String.Join("\n",recentLines):"";
+  var spk=!String.IsNullOrEmpty(currentSpeakerSrc)?"\n说话人："+currentSpeakerSrc+(!String.IsNullOrEmpty(currentSpeakerTarget)&&currentSpeakerTarget!=currentSpeakerSrc?"（译名："+currentSpeakerTarget+"）":""):"";
   var t=terms.Length>0?"\n术语：\n"+terms:"";
-  return new Profile{Url=liveProfile.Url,Protocol=liveProfile.Protocol,BackupModel=liveProfile.BackupModel,Model=liveProfile.Model,Secret=liveProfile.Secret,MemoryScope=liveProfile.MemoryScope,Prompt=liveProfile.Prompt+"\n"+hint+t+ctx};
+  return new Profile{Url=liveProfile.Url,Protocol=liveProfile.Protocol,BackupModel=liveProfile.BackupModel,Model=liveProfile.Model,Secret=liveProfile.Secret,MemoryScope=liveProfile.MemoryScope,Prompt=liveProfile.Prompt+"\n"+hint+spk+t+ctx};
  }
  static string Latest(string path){
   using(var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
@@ -91,7 +131,10 @@ partial class App {
  static Task Receive(string text,int id,Func<Profile,string,bool,Task<string>> request){
   return Receive(text,id,request==null?(Func<Profile,string,bool,CancellationToken,Task<string>>)null:((cfg,s,t,c)=>request(cfg,s,t)),CancellationToken.None);
  }
- static async Task Receive(string text,int id,Func<Profile,string,bool,CancellationToken,Task<string>> request,CancellationToken ct){
+ static Task Receive(string text,int id,Func<Profile,string,bool,CancellationToken,Task<string>> request,CancellationToken ct){
+  return Receive(text,id,request,null,ct);
+ }
+ static async Task Receive(string text,int id,Func<Profile,string,bool,CancellationToken,Task<string>> request,Action<string> onDelta,CancellationToken ct){
   if(String.IsNullOrWhiteSpace(text)||text==last||id!=epoch||ct.IsCancellationRequested)return;
   if((IsBound||streamPath=="OCR")&&!String.IsNullOrEmpty(last)&&IsFuzzyMatch(last,text))return;
   last=text;Box("LiveSource").Text=text;Box("LiveTarget").Clear();Display();
@@ -103,7 +146,10 @@ partial class App {
   if(value==null){
    LiveStatus("正在翻译…");
    var reqProfile=LiveRequestProfile(text);
-   try{value=await request(reqProfile,text,false,ct);}
+   try{
+    if(onDelta!=null)value=await RequestStream(reqProfile,text,onDelta,ct);
+    else value=await request(reqProfile,text,false,ct);
+   }
    catch(OperationCanceledException){if(ct.IsCancellationRequested||id!=epoch)return;last="";throw;}
    catch{if(id==epoch&&!ct.IsCancellationRequested)last="";throw;}
    if(id!=epoch||ct.IsCancellationRequested)return;
@@ -124,10 +170,28 @@ partial class App {
   if((IsBound||streamPath=="OCR")&&!String.IsNullOrEmpty(last)&&IsFuzzyMatch(last,text))return;
   if(inflightText!=null&&(text==inflightText||IsFuzzyMatch(inflightText,text)))return;
   CancelLiveRequest();
+  if(IsBound&&speakerCrop!=null){
+   try{
+    string spk=await CaptureSpeakerName();
+    if(id!=epoch)return;
+    UpdateSpeaker(spk);
+   }catch{}
+  }
   var local=new CancellationTokenSource();
   liveCts=local;inflightText=text;
+  DateTime lastUi=DateTime.MinValue;
+  Action<string> onDelta=partial=>{
+   if(local.IsCancellationRequested||id!=epoch)return;
+   var now=DateTime.UtcNow;
+   if((now-lastUi).TotalMilliseconds<35)return;
+   lastUi=now;
+   w.Dispatcher.BeginInvoke(new Action(delegate{
+    if(local.IsCancellationRequested||id!=epoch)return;
+    Box("LiveTarget").Text=partial;Display();
+   }));
+  };
   try{
-   await Receive(text,id,Request,local.Token);
+   await Receive(text,id,Request,onDelta,local.Token);
   }catch(OperationCanceledException){
   }catch(Exception e){
    if(id==epoch&&!local.IsCancellationRequested){StopLive();LiveStatus("已停止 · "+(e.InnerException!=null?e.Message+"（"+e.InnerException.Message+"）":e.Message));}
@@ -153,7 +217,7 @@ partial class App {
   if(launch&&!running.ContainsKey(Selected)){Launch();if(!running.ContainsKey(Selected))return;}
   try{PrepareLive();}catch(Exception e){LiveStatus(e.Message);return;}
   epoch++;last="";candidate=null;candidateConf=0;transientErrors=0;paused=false;lastSig=null;
-  watcher.Interval=TimeSpan.FromMilliseconds((IsBound&&IsRapid(Stats(boundGame).Ocr))?300:650);
+  watcher.Interval=TimeSpan.FromMilliseconds((IsBound&&IsRapid(Stats(boundGame).Ocr))?200:650);
   watcher.Start();
   Btn("Watch").Content="停止监听";
   Btn("PauseWatch").IsEnabled=true;Btn("PauseWatch").Content="暂停监听";
@@ -217,10 +281,11 @@ partial class App {
       if(!String.IsNullOrWhiteSpace(candidate)){candidate=null;candidateConf=0;LiveStatus("等待画面稳定…");return;}
       if(caption!=null)caption.Text="";last="";LiveStatus("等待对白…");return;
      }
+     bool rapidFast=IsBound&&IsRapid(Stats(boundGame).Ocr)&&conf>=95&&input.Length>=8;
      bool nearMatch=candidate!=null&&OutlinedText.EditDistance(input,candidate)<=2&&OutlinedText.Similarity(input,candidate)>=0.88;
-     if(input!=candidate&&!nearMatch){lastSig=null;candidate=input;candidateConf=conf;LiveStatus("等待画面稳定…");return;}
-     lastSig=res.Sig;
-     if(nearMatch){
+     if(!rapidFast&&input!=candidate&&!nearMatch){lastSig=null;candidate=input;candidateConf=conf;LiveStatus("等待画面稳定…");return;}
+     lastSig=res.Sig;candidate=input;candidateConf=conf;
+     if(!rapidFast&&nearMatch){
       int curScore=conf-OutlinedText.OddPenalty(input);
       int prevScore=candidateConf-OutlinedText.OddPenalty(candidate);
       if(prevScore>curScore)input=candidate;else{candidate=input;candidateConf=conf;}

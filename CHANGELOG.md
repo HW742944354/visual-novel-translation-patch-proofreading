@@ -31,6 +31,14 @@
 
 ## 历史记录
 
+### `v1.5.5`（悬浮窗拖动与 8 向缩放修复、说话人姓名识别延续与 SSE 流式低延迟优化）
+- **修复悬浮窗拖动与缩放（`src/Overlay.cs`）**：移除吞掉点击事件的 `ScrollViewer`（文本层设为 `IsHitTestVisible=False`，点击卡片任意位置即可 `DragMove()` 拖动，双击切双语）；新增 **8 个 WPF `Thumb` 边缘/角落缩放手柄**与右下角 `◢` 视觉角标（鼠标穿透时自动隐藏），拖完立即记忆尺寸与位置。
+- **说话人姓名识别、翻译与延续（`src/Launcher.cs` / `src/GameCapture.cs` / `src/Live.cs` / `src/Overlay.cs` / `src/Transcript.cs`）**：`PlayRecord` 新增可选 `SpeakerRegion`（《Saku Saku》默认 `14,72,38,82`），新增「框选姓名框 / 清除姓名框 / 清空延续」按钮；新句子出现时顺带识别姓名框（实机约 `14–17 ms`），**截图无姓名时自动延续上一位说话人**；优先命中术语表与 `NAME::` 缓存，未命中时异步并行翻译（不拖慢对白），悬浮窗顶部以青色 `【姓名】` 高亮显示并传入 `LiveRequestProfile` 与 `.vnproj` `Role` 列。
+- **低延迟优化（借鉴 LunaTranslator / SakuraLLM 实践）**：
+  - `Translation.cs` 新增 OpenAI 兼容 **SSE 流式输出 `RequestStream`**（`stream: true` + `ResponseHeadersRead` + `stream_options.include_usage`），逐块刷新字幕并兼容非流式代理回退；同时关闭 `UseNagleAlgorithm` 与 `Expect100Continue` 并设置 `DefaultConnectionLimit=8`。
+  - `Live.cs` 将 `RapidOCR` 轮询进一步缩短至 `200 ms`，并对 `conf>=95 && len>=8` 的高置信度帧启用单帧快启（省去冗余二次等待约 `300–400 ms`）。
+- **测试扩展**：`Features.cs` 新增 47–49 号断言（说话人延续与清空）。
+
 ### `v1.5.4`（可视化框选对白区、本游戏术语编辑、旧请求抢占取消与大记录防抖落盘）
 - **可视化框选对白区（`src/GameCapture.cs`）**：点击「框选对白区」直接抓取游戏窗口全图并弹窗拖拽矩形，自动换算归一化百分比、保存记忆并触发预览；新增 `RectToCrop` 工具函数。
 - **本游戏术语快捷编辑（`src/Transcript.cs`）**：实时页新增「本游戏术语」按钮，直接编辑并原子保存当前游戏 `.vnproj` 术语表，实时翻译即刻生效。

@@ -49,6 +49,9 @@ partial class App {
  internal static void EnsureTls(){
   System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
   try{System.Net.ServicePointManager.SecurityProtocol|=(System.Net.SecurityProtocolType)12288;}catch{}
+  System.Net.ServicePointManager.DefaultConnectionLimit=8;
+  System.Net.ServicePointManager.UseNagleAlgorithm=false;
+  System.Net.ServicePointManager.Expect100Continue=false;
  }
  static string Database {get{return Path.Combine(Path.GetDirectoryName(file),"translations.db");}}
  static string Protect(string key,string url){
@@ -62,6 +65,98 @@ partial class App {
  }
  static Task<string> Request(Profile config,string input,bool test){
   return Request(config,input,test,CancellationToken.None);
+ }
+ static string ParseJsonReply(JavaScriptSerializer json,string data,int protocol){
+  var reply=json.Deserialize<Reply>(data);
+  if(reply.usage!=null){int used=reply.usage.total_tokens>0?reply.usage.total_tokens:reply.usage.input_tokens+reply.usage.output_tokens;tokens+=used;UpdateUsage();}
+  if(reply.usageMetadata!=null){tokens+=reply.usageMetadata.totalTokenCount;UpdateUsage();}
+  var value=protocol==1?String.Concat(reply.content.Where(x=>x.type=="text").Select(x=>x.text)):
+   protocol==2?String.Concat(reply.candidates[0].content.parts.Where(x=>!x.thought).Select(x=>x.text)):reply.choices[0].message.content;
+  return value==null?"":value.Trim();
+ }
+ static async Task<string> RequestStream(Profile config,string input,Action<string> onDelta,CancellationToken ct){
+  if(config.Protocol!=0)return await Request(config,input,false,ct);
+  EnsureTls();
+  Uri address;
+  if(!Uri.TryCreate(config.Url,UriKind.Absolute,out address)||address.UserInfo!=""||address.Query!=""||address.Fragment!=""||
+    (address.Scheme!="https"&&!(address.Scheme=="http"&&address.IsLoopback)))
+    throw new Exception("请填写 HTTPS 服务根地址，HTTP 仅限本机。");
+  if(config.Model=="")throw new Exception("请填写模型名称。");
+  var json=new JavaScriptSerializer();
+  string system="Translate the user text. Return only the translation. "+config.Prompt;
+  string body=json.Serialize(new {
+   model=config.Model,stream=true,temperature=0.2,
+   stream_options=new {include_usage=true},
+   messages=new[]{new {role="system",content=system},new {role="user",content=input}}
+  });
+  using(var req=new HttpRequestMessage(HttpMethod.Post,config.Url.TrimEnd('/')+"/chat/completions")){
+   if(config.Secret!=""){
+    var key=Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(config.Secret),Encoding.UTF8.GetBytes(config.Url),DataProtectionScope.CurrentUser));
+    req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",key);
+   }
+   req.Content=new StringContent(body,Encoding.UTF8,"application/json");
+   if(p.RequestLimit>0&&requests>=p.RequestLimit)throw new IOException("已达到本次运行请求上限，可在翻译设置中调整。");
+   requests++;UpdateUsage();
+   using(var response=await client.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,ct)){
+    int code=(int)response.StatusCode;
+    if((code==429||code>=500)&&!String.IsNullOrEmpty(config.BackupModel)&&config.BackupModel!=config.Model){
+     var backup=new Profile{Secret=config.Secret,Model=config.BackupModel,Protocol=config.Protocol,Prompt=config.Prompt,Url=config.Url};
+     return await RequestStream(backup,input,onDelta,ct);
+    }
+    if(!response.IsSuccessStatusCode)throw new Exception("HTTP "+code+" · "+(code==401||code==403?"请检查密钥与权限":code==402?"账户余额不足":code==429?"请求过多或额度不足":"请检查地址、模型和服务状态"));
+    string media=response.Content.Headers.ContentType!=null?response.Content.Headers.ContentType.MediaType:"";
+    if(!String.Equals(media,"text/event-stream",StringComparison.OrdinalIgnoreCase)){
+     string raw=await response.Content.ReadAsStringAsync();
+     string val=ParseJsonReply(json,raw,0);
+     if(!String.IsNullOrWhiteSpace(val)){if(onDelta!=null)onDelta(val);return val;}
+     throw new Exception("没有收到有效文本，请检查所选协议及模型响应。");
+    }
+    var sb=new StringBuilder();
+    using(var stream=await response.Content.ReadAsStreamAsync())
+    using(var reader=new StreamReader(stream,Encoding.UTF8)){
+     string line;
+     while((line=await reader.ReadLineAsync())!=null){
+      ct.ThrowIfCancellationRequested();
+      if(!line.StartsWith("data:"))continue;
+      string payload=line.Substring(5).Trim();
+      if(payload=="[DONE]")break;
+      if(payload.Length==0)continue;
+      try{
+       var d=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(payload);
+       if(d==null)continue;
+       object uObj;
+       if(d.TryGetValue("usage",out uObj)&&uObj is System.Collections.Generic.Dictionary<string,object>){
+        var ud=(System.Collections.Generic.Dictionary<string,object>)uObj;
+        int tt=0,it=0,ot=0;object v;
+        if(ud.TryGetValue("total_tokens",out v)&&v!=null)tt=Convert.ToInt32(v);
+        if(ud.TryGetValue("input_tokens",out v)&&v!=null)it=Convert.ToInt32(v);
+        if(ud.TryGetValue("output_tokens",out v)&&v!=null)ot=Convert.ToInt32(v);
+        int used=tt>0?tt:it+ot;
+        if(used>0){tokens+=used;UpdateUsage();}
+       }
+       object chObj;
+       if(!d.TryGetValue("choices",out chObj))continue;
+       var ch=chObj as System.Collections.ArrayList;
+       if(ch==null||ch.Count==0)continue;
+       var c0=ch[0] as System.Collections.Generic.Dictionary<string,object>;
+       if(c0==null)continue;
+       object dlObj;
+       if(!c0.TryGetValue("delta",out dlObj))continue;
+       var dl=dlObj as System.Collections.Generic.Dictionary<string,object>;
+       if(dl==null)continue;
+       object txtObj;
+       if(dl.TryGetValue("content",out txtObj)&&txtObj!=null){
+        string piece=txtObj.ToString();
+        if(piece.Length>0){sb.Append(piece);if(onDelta!=null)onDelta(sb.ToString());}
+       }
+      }catch(Exception){}
+     }
+    }
+    string result=sb.ToString().Trim();
+    if(!String.IsNullOrWhiteSpace(result))return result;
+    throw new Exception("没有收到有效流式文本，请检查模型响应。");
+   }
+  }
  }
  static async Task<string> Request(Profile config,string input,bool test,CancellationToken ct){
   EnsureTls();
@@ -103,12 +198,8 @@ partial class App {
     if(!response.IsSuccessStatusCode)throw new Exception("HTTP "+code+" · "+(code==401||code==403?"请检查密钥与权限":code==402?"账户余额不足":code==429?"请求过多或额度不足":"请检查地址、模型和服务状态"));
     string data=await response.Content.ReadAsStringAsync();
     try{
-     var reply=json.Deserialize<Reply>(data);
-     if(reply.usage!=null){int used=reply.usage.total_tokens>0?reply.usage.total_tokens:reply.usage.input_tokens+reply.usage.output_tokens;tokens+=used;UpdateUsage();}
-     if(reply.usageMetadata!=null){tokens+=reply.usageMetadata.totalTokenCount;UpdateUsage();}
-     var value=config.Protocol==1?String.Concat(reply.content.Where(x=>x.type=="text").Select(x=>x.text)):
-      config.Protocol==2?String.Concat(reply.candidates[0].content.parts.Where(x=>!x.thought).Select(x=>x.text)):reply.choices[0].message.content;
-     if(!String.IsNullOrWhiteSpace(value))return value.Trim();
+     string value=ParseJsonReply(json,data,config.Protocol);
+     if(!String.IsNullOrWhiteSpace(value))return value;
     }catch(Exception){}
     throw new Exception("没有收到有效文本，请检查所选协议及模型响应。");
    }

@@ -156,7 +156,7 @@ public static class GameCapture {
 
 partial class App {
  static string boundGame,candidate;
- static int[] crop;
+ static int[] crop,speakerCrop;
  static bool enhance,useOutlined;
  static bool IsBound {get{return streamPath=="WINDOW";}}
  static bool IsSaku(string path){return String.Equals(Path.GetFileName(path),"sakusaku.exe",StringComparison.OrdinalIgnoreCase);}
@@ -177,6 +177,9 @@ partial class App {
   var record=Stats(boundGame);
   bool isDefaultSaku=IsSaku(boundGame)&&(String.IsNullOrEmpty(record.Region)||record.Region=="20,82,86,98");
   Box("Crop").Text=String.IsNullOrEmpty(record.Region)?(IsSaku(boundGame)?"20,82,86,98":"8,73,92,93"):record.Region;
+  Box("SpeakerCrop").Text=record.SpeakerRegion!=null?record.SpeakerRegion:(IsSaku(boundGame)?"14,72,38,82":"");
+  speakerCrop=ParseOptionalCrop(Box("SpeakerCrop").Text);
+  ResetSpeaker();
   Get<CheckBox>("LightText").IsChecked=record.White;
   Get<CheckBox>("Outlined").IsChecked=record.Outlined||isDefaultSaku;
   var langs=Get<ComboBox>("Languages");
@@ -186,17 +189,42 @@ partial class App {
   Get<TextBlock>("StreamName").Text="目标窗口 · "+GameTitle(record)+"  /  不截取桌面";
   LiveStatus("先点「本地预览」确认范围"+(IsRapid(langs.SelectedItem as string)?"（RapidOCR 直读彩色原图）":"与黑白识别图")+"，调整后再次预览。");
  }
+ static int[] ParseOptionalCrop(string text){
+  if(String.IsNullOrWhiteSpace(text))return null;
+  var parts=text.Trim().Split(',', '，');
+  if(parts.Length!=4)throw new IOException("姓名框请输入左、上、右、下四个百分比，或留空关闭。");
+  var box=Array.ConvertAll(parts,int.Parse);
+  GameCapture.Crop(100,100,box[0],box[1],box[2],box[3]);
+  return box;
+ }
  static void ApplyCrop(){
   var parts=Box("Crop").Text.Split(',', '，');
   if(parts.Length!=4)throw new IOException("请输入左、上、右、下四个百分比。");
   crop=Array.ConvertAll(parts,int.Parse);GameCapture.Crop(100,100,crop[0],crop[1],crop[2],crop[3]);
   Box("Crop").Text=String.Join(",",crop);
+  speakerCrop=ParseOptionalCrop(Box("SpeakerCrop").Text);
+  Box("SpeakerCrop").Text=speakerCrop==null?"":String.Join(",",speakerCrop);
   enhance=Get<CheckBox>("LightText").IsChecked==true;
   useOutlined=Get<CheckBox>("Outlined").IsChecked==true;
   var r=Stats(boundGame);
-  r.Region=Box("Crop").Text;r.White=enhance;r.Outlined=useOutlined;r.Ocr=Get<ComboBox>("Languages").SelectedItem as string;
+  r.Region=Box("Crop").Text;r.SpeakerRegion=Box("SpeakerCrop").Text;r.White=enhance;r.Outlined=useOutlined;r.Ocr=Get<ComboBox>("Languages").SelectedItem as string;
   if(r.Ocr==null)throw new IOException("缺少 OCR 语言。");
   Save();
+ }
+ static async Task<string> CaptureSpeakerName(){
+  if(!IsBound||speakerCrop==null)return "";
+  string path=boundGame;var box=speakerCrop;var lang=Stats(boundGame).Ocr;
+  using(var raw=await Task.Run(()=>GameCapture.Grab(path,box))){
+   string value=IsRapid(lang)?GameCapture.Clean(await Recognize(raw,lang)):
+    GameCapture.Clean(await Recognize(useOutlined?OutlinedText.Prepare(raw):raw,lang));
+   int conf=CurrentOcrConfidence(lang);
+   value=Regex.Replace(value??"",@"[「」『』\[\]\|•●◦○·€£¥¢®©™§°¤]","").Trim();
+   if(conf<65||value.Length<2||value.Length>28)return "";
+   if(lang==RapidOcr.English||lang==Japanese.English){
+    if(Regex.Matches(value,@"[A-Za-z]").Count<2)return "";
+   }
+   return value;
+  }
  }
  static void ShowBitmap(string controlName,Bitmap bmp){
   var img=Get<System.Windows.Controls.Image>(controlName);
@@ -293,6 +321,29 @@ partial class App {
  }
  static void SetupCapture(){
   Btn("Bind").Click+=delegate{BindGame();};
+  Btn("DragSpeaker").Click+=async delegate{
+   if(fetching)return;
+   if(!IsBound)BindGame();
+   if(!IsBound)return;
+   StopLive();
+   try{
+    int[] picked;
+    using(var full=await Task.Run(()=>GameCapture.Grab(boundGame,new int[]{0,0,100,100}))){picked=DragSelectCrop(full);}
+    if(picked==null){LiveStatus("已取消姓名框选。");return;}
+    Box("SpeakerCrop").Text=String.Join(",",picked);
+    ApplyCrop();
+    var spk=await CaptureSpeakerName();
+    if(!String.IsNullOrEmpty(spk))UpdateSpeaker(spk);
+    LiveStatus(String.IsNullOrEmpty(spk)?"已保存姓名框（当前截图无说话人）":"已保存姓名框 · 识别到："+spk);
+   }catch(Exception e){LiveStatus(e.Message);}
+  };
+  Btn("ClearSpeaker").Click+=delegate{
+   if(!IsBound)return;
+   Box("SpeakerCrop").Clear();speakerCrop=null;
+   var r=Stats(boundGame);r.SpeakerRegion="";Save();ResetSpeaker();
+   LiveStatus("已清除姓名框设置。");
+  };
+  Btn("ClearSpeakerName").Click+=delegate{ResetSpeaker();LiveStatus("已清空当前延续的说话人姓名。");};
   Btn("DragCrop").Click+=async delegate{
    if(fetching)return;
    if(!IsBound)BindGame();
