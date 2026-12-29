@@ -1,9 +1,9 @@
 # 视觉小说翻译,补丁及校对整合软件开发
 
-VNTranslate v0.3.0 · Windows 10/11 x64，使用系统 SQLite 和 .NET Framework 4.8.1。路线图见 [PLAN.md](PLAN.md)。
+VNTranslate v0.3.0 · Windows 10/11 x64，使用系统 SQLite 和 .NET Framework 4.8.1。路线图见 [PLAN.md](docs/PLAN.md)。
 
 ## 翻译一段文字
-1. 双击 VNTranslate.exe，打开「翻译设置」。填写服务商提供的 OpenAI 兼容 API 根地址（含版本路径，例如 https://api.openai.com/v1）、模型名称、密钥和翻译偏好。程序自动追加 /chat/completions。支持返回非流式 choices[0].message.content 的接口。本机 HTTP 服务可以不填密钥，远程服务须使用 HTTPS。
+1. 双击 dist\VNTranslate.exe，打开「翻译设置」。填写服务商提供的 OpenAI 兼容 API 根地址（含版本路径，例如 https://api.openai.com/v1）、模型名称、密钥和翻译偏好。程序自动追加 /chat/completions。支持返回非流式 choices[0].message.content 的接口。本机 HTTP 服务可以不填密钥，远程服务须使用 HTTPS。
 2. 点击「保存并测试连接」。程序发送短消息 ping，收到非空文本即通过。测试及翻译可能计费。请确认服务地址可信，避免在地址或提示词中填写密钥。
 3. 在「文本翻译」输入日语或英语，点击「翻译」。缓存未命中时向指定服务发送原文和翻译偏好。可编辑译文后点击「保存校对结果」。相同地址、模型、偏好及原文直接复用本地结果。修改原文或保存不同模型设置前，请先保存校对结果。
 4. 游戏库支持批量添加本地 EXE，双击游戏或点击启动按钮。校对工作台提供三行独立示例，支持锁定和自动保存。游戏内取词和补丁生成尚未接入。
@@ -22,9 +22,9 @@ DeepSeek 兼容接口可填写 https://api.deepseek.com 和 deepseek-flash。
 关闭程序后在工程目录运行 PowerShell。使用系统 Framework64 编译器，无第三方包。测试在临时目录使用独立配置和数据库，模拟本机服务，不访问外部模型。
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\TestApi.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\TestLauncher.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\TestApi.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\TestLauncher.ps1
 ```
 
 测试覆盖设置持久化、示例锁定、人工修订、SQLite 缓存、请求路径与鉴权、中文响应及 HTTP 401。

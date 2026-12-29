@@ -1,5 +1,5 @@
 ﻿$ErrorActionPreference='Stop'
-Set-Location -LiteralPath $PSScriptRoot
+Set-Location -LiteralPath (Split-Path $PSScriptRoot)
 $dir=Join-Path ([IO.Path]::GetTempPath()) ("VN test "+[Guid]::NewGuid())
 New-Item -ItemType Directory -Path $dir | Out-Null
 $fx="$env:windir\Microsoft.NET\Framework64\v4.0.30319"
@@ -44,7 +44,7 @@ class Verify {
 "@ | Set-Content "$dir\Verify.cs" -Encoding UTF8
 & "$fx\csc.exe" /nologo /target:winexe "/out:$dir\测试 game.exe" "$dir\Fixture.cs"
 if($LASTEXITCODE){throw 'Fixture build failed'}
-& "$fx\csc.exe" /nologo /codepage:65001 /main:Verify "/out:$dir\Verify.exe" /resource:Shell.xaml,Shell.xaml "/lib:$fx\WPF" /r:PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Xaml.dll,System.Net.Http.dll,System.Security.dll,System.Web.Extensions.dll App.cs Translation.cs Launcher.cs "$dir\Verify.cs"
+& "$fx\csc.exe" /nologo /codepage:65001 /main:Verify "/out:$dir\Verify.exe" /resource:src\Shell.xaml,Shell.xaml "/lib:$fx\WPF" /r:PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Xaml.dll,System.Net.Http.dll,System.Security.dll,System.Web.Extensions.dll src\*.cs "$dir\Verify.cs"
 if($LASTEXITCODE){throw 'Test build failed'}
 $check=Start-Process "$dir\Verify.exe" -WindowStyle Hidden -PassThru -Wait
 if($check.ExitCode){throw "Launcher test failed $($check.ExitCode)"}

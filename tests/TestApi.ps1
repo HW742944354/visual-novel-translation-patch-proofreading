@@ -1,10 +1,10 @@
 ﻿$ErrorActionPreference='Stop'
-Set-Location -LiteralPath $PSScriptRoot
+Set-Location -LiteralPath (Split-Path $PSScriptRoot)
 $listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
 $listener.Start()
 try {
  $port=$listener.LocalEndpoint.Port
- $proc=Start-Process .\VNTranslate.exe -ArgumentList "--test http://127.0.0.1:$port/v1" -WindowStyle Hidden -PassThru
+ $proc=Start-Process .\dist\VNTranslate.exe -ArgumentList "--test http://127.0.0.1:$port/v1" -WindowStyle Hidden -PassThru
  foreach($step in 1..3){
   $pending=$listener.AcceptTcpClientAsync()
   if(!$pending.Wait(10000)){throw "No request at step $step"}
