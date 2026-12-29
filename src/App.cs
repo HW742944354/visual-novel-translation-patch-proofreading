@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,6 +10,7 @@ using System.Reflection;
 public class Profile { public bool LibraryList;public int Order;
  public List<PlayRecord> Stats=new List<PlayRecord>();
  public List<string> Games=new List<string>();
+ [XmlIgnore] public string MemoryScope="";
  public string BackupModel="";public int Protocol;
  public string GlobalTerms="";
  public int RequestLimit=0;
@@ -110,7 +111,7 @@ partial class App {
    if(e.Key==System.Windows.Input.Key.F8){var dual=Get<CheckBox>("Dual");dual.IsChecked=dual.IsChecked!=true;Display();e.Handled=true;}
    if(e.Key==System.Windows.Input.Key.F9){Page(5);Box("LiveTarget").Focus();e.Handled=true;}
   };
-  w.Closed+=delegate{StopLive();Japanese.Close();};lines.SelectedIndex=0;ListGames();Page(0);
+  w.Closed+=delegate{StopLive();if(overlay!=null)overlay.Close();Japanese.Close();};lines.SelectedIndex=0;ListGames();Page(0);
  }
  [STAThread] static int Main(string[] args){
   bool test=args.Length>0&&args[0]=="--test";

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -78,6 +78,7 @@ partial class App {
   };
   Btn("SaveProject").Click+=delegate{if(!busy&&Ready())ProgressInfo("已保存");};
   Btn("OpenProject").Click+=delegate{
+   if(watcher.IsEnabled||fetching){Say("请先停止实时翻译。");return;}
    if(busy||!Checkpoint())return;
    var d=new Microsoft.Win32.OpenFileDialog{Filter="翻译工程|*.vnproj"};
    if(d.ShowDialog(w)!=true)return;

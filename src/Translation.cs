@@ -37,8 +37,8 @@ static class Memory {
   try{
    Check(result);
    Run(db,"CREATE TABLE IF NOT EXISTS translations(endpoint TEXT,model TEXT,prompt TEXT,source TEXT,target TEXT,PRIMARY KEY(endpoint,model,prompt,source))");
-   if(output==null)return Run(db,"SELECT target FROM translations WHERE endpoint=? AND model=? AND prompt=? AND source=?",p.Url,(p.Protocol==0?"":p.Protocol+"|")+p.Model,p.Prompt,input);
-   return Run(db,"INSERT OR REPLACE INTO translations VALUES(?,?,?,?,?)",p.Url,(p.Protocol==0?"":p.Protocol+"|")+p.Model,p.Prompt,input,output);
+   if(output==null)return Run(db,"SELECT target FROM translations WHERE endpoint=? AND model=? AND prompt=? AND source=?",p.Url,p.MemoryScope+(p.Protocol==0?"":p.Protocol+"|")+p.Model,p.Prompt,input);
+   return Run(db,"INSERT OR REPLACE INTO translations VALUES(?,?,?,?,?)",p.Url,p.MemoryScope+(p.Protocol==0?"":p.Protocol+"|")+p.Model,p.Prompt,input,output);
   }finally{if(db!=IntPtr.Zero)sqlite3_close(db);}
  }
 }

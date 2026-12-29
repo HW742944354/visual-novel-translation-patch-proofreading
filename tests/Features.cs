@@ -43,6 +43,17 @@ partial class App {
   patch=Build(root,model);Install(root,patch,false);
   if(Extraction.Scan(root).Rows[0].Text!="好")return 16;
   Install(root,patch,true);
+  string game=Selected;
+  if(String.IsNullOrEmpty(game))return 28;
+  Page(5);BindGame();PrepareLive();
+  Receive("Today's the day.",epoch,(c,s,t)=>Task.FromResult("就是今天。")).Wait();
+  if(!File.Exists(JournalFile(game))||session.Rows.Count!=1)return 29;
+  if(!StoreLine("Today's the day.","就在今天。",true)||StoreLine("Today's the day.","错误",true))return 30;
+  PrepareLive();last="";Receive("Today's the day.",epoch,null).Wait();
+  if(Box("LiveTarget").Text!="就在今天。"||session.Rows.Count!=1)return 31;
+  ReviewGame();
+  if(!current.Rows[0].Locked||!Box("ProofText").IsReadOnly)return 32;
+  Page(5);streamPath=null;session=null;liveMemory.Clear();
   var stream=Path.Combine(root,"stream.txt");File.WriteAllText(stream,"test\n雨");
   liveProfile=p;Floating();
   Receive(Latest(stream),epoch,(c,s,t)=>Task.FromResult("rain")).Wait();

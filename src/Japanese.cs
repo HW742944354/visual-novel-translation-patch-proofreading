@@ -16,7 +16,8 @@ static class Japanese {
  static string english=Path.Combine(root,"tessdata","eng.traineddata");
  public static bool HasEnglish {get{return File.Exists(english);}}
  static string active;
- static IntPtr api;
+ static IntPtr api;public static int Confidence{get;private set;}
+ [DllImport(Lib)] static extern int TessBaseAPIMeanTextConf(IntPtr h);
  [DllImport("kernel32",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr LoadLibraryEx(string file,IntPtr zero,uint flags);
  [DllImport(Lib)] static extern IntPtr TessBaseAPICreate();
  [DllImport(Lib)] static extern int TessBaseAPIInit3(IntPtr h,string data,string language);
@@ -48,7 +49,7 @@ static class Japanese {
   var data=image.LockBits(new Rectangle(0,0,image.Width,image.Height),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
   try{
    TessBaseAPISetImage(api,data.Scan0,image.Width,image.Height,4,data.Stride);
-   IntPtr value=TessBaseAPIGetUTF8Text(api);if(value==IntPtr.Zero)return "";
+   IntPtr value=TessBaseAPIGetUTF8Text(api);Confidence=TessBaseAPIMeanTextConf(api);if(value==IntPtr.Zero)return "";
    try{
     int len=0;while(Marshal.ReadByte(value,len)!=0)len++;
     var bytes=new byte[len];Marshal.Copy(value,bytes,0,len);return Encoding.UTF8.GetString(bytes).Trim();

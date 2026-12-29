@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Diagnostics;
 using System.Drawing;
@@ -41,7 +41,15 @@ public static class GameCapture {
   },IntPtr.Zero);
   return best;
  }
+ [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
  public static Bitmap Grab(string path,int[] box){
+  IntPtr previous=IntPtr.Zero;
+  try{
+   try{previous=SetThreadDpiAwarenessContext(new IntPtr(-4));}catch(EntryPointNotFoundException){}
+   return GrabPixels(path,box);
+  }finally{if(previous!=IntPtr.Zero)SetThreadDpiAwarenessContext(previous);}
+ }
+ static Bitmap GrabPixels(string path,int[] box){
   using(var game=Find(path)){
    if(game==null)throw new IOException("等待选定游戏启动。");
    var win=LargestWindow(game.Id);Bounds bounds;uint id;
@@ -63,9 +71,13 @@ public static class GameCapture {
   }
  }
  public static Bitmap LightText(Bitmap input){
-  int scale=input.Width<1700?2:1;
+  int scale=input.Width<950?3:input.Width<1700?2:1;
+  if((long)input.Width*input.Height*scale*scale>12000000)scale=1;
   var output=new Bitmap(input.Width*scale+32,input.Height*scale+32);
-  var data=input.LockBits(new Rectangle(0,0,input.Width,input.Height),ImageLockMode.ReadWrite,PixelFormat.Format32bppArgb);
+  using(var g=Graphics.FromImage(output)){
+   g.Clear(Color.Black);g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;g.DrawImage(input,16,16,input.Width*scale,input.Height*scale);
+  }
+  var data=output.LockBits(new Rectangle(0,0,output.Width,output.Height),ImageLockMode.ReadWrite,PixelFormat.Format32bppArgb);
   try{
    var bytes=new byte[data.Stride*data.Height];Marshal.Copy(data.Scan0,bytes,0,bytes.Length);
    for(int i=0;i<bytes.Length;i+=4){
@@ -73,10 +85,7 @@ public static class GameCapture {
     bytes[i]=bytes[i+1]=bytes[i+2]=(byte)Math.Max(0,Math.Min(255,(220-min)*4));bytes[i+3]=255;
    }
    Marshal.Copy(bytes,0,data.Scan0,bytes.Length);
-  }finally{input.UnlockBits(data);}
-  using(var g=Graphics.FromImage(output)){
-   g.Clear(Color.White);g.DrawImage(input,16,16,input.Width*scale,input.Height*scale);
-  }
+  }finally{output.UnlockBits(data);}
   return output;
  }
  public static string Clean(string text){
@@ -91,10 +100,11 @@ partial class App {
  static bool IsBound {get{return streamPath=="WINDOW";}}
  static bool IsSaku(string path){return String.Equals(Path.GetFileName(path),"sakusaku.exe",StringComparison.OrdinalIgnoreCase);}
  static void BindGame(){
+  if(fetching)return;
   if(Selected==null){LiveStatus("请先在游戏库选择游戏。");return;}
-  StopLive();boundGame=Selected;streamPath="WINDOW";
+  StopLive();session=null;liveProfile=null;JournalStatus();Box("LiveSource").Clear();Box("LiveTarget").Clear();Get<System.Windows.Controls.Image>("PreviewImage").Visibility=System.Windows.Visibility.Collapsed;boundGame=Selected;streamPath="WINDOW";
   var record=Stats(boundGame);
-  Box("Crop").Text=String.IsNullOrEmpty(record.Region)?"8,73,92,93":record.Region;
+  Box("Crop").Text=String.IsNullOrEmpty(record.Region)?(IsSaku(boundGame)?"20,82,86,98":"8,73,92,93"):record.Region;
   Get<CheckBox>("LightText").IsChecked=record.White;
   var langs=Get<ComboBox>("Languages");
   if(record.Ocr!=null&&langs.Items.Contains(record.Ocr))langs.SelectedItem=record.Ocr;
@@ -123,8 +133,12 @@ partial class App {
     finally{DeleteObject(handle);}
     img.Visibility=System.Windows.Visibility.Visible;
    }
-   using(var input=light?GameCapture.LightText(raw):new Bitmap(raw)){
-    return GameCapture.Clean(await Recognize(input,lang));
+   bool outlined=light&&IsSaku(path)&&lang==Japanese.English;
+   using(var input=outlined?OutlinedText.Prepare(raw):light?GameCapture.LightText(raw):new Bitmap(raw)){
+    string value=GameCapture.Clean(await Recognize(input,lang));
+    if(outlined)value=OutlinedText.Normalize(value);
+    if(!preview&&lang==Japanese.English&&(Japanese.Confidence<60||!Regex.IsMatch(value,@"[a-zA-Z]{2}")))return "";
+    return value;
    }
   }
  }
@@ -135,11 +149,11 @@ partial class App {
    if(fetching)return;
    if(!IsBound)BindGame();
    if(!IsBound)return;
-   StopLive();fetching=true;
+   StopLive();liveProfile=null;fetching=true;
    try{
     ApplyCrop();Box("LiveTarget").Clear();Box("LiveSource").Clear();
     var value=await GameText(true);Box("LiveSource").Text=value;
-    LiveStatus(value==""?"没有识别到文字，请调整范围或白字增强。":"本地预览 · 未发送网络请求");
+    LiveStatus(value==""?"没有识别到文字，请调整范围或白字增强。":"本地预览 · 未发送网络请求"+(Stats(boundGame).Ocr==Japanese.English?" · OCR 置信度 "+Japanese.Confidence:""));
    }catch(Exception e){LiveStatus(e.Message);}
    finally{fetching=false;}
   };
