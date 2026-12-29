@@ -133,7 +133,7 @@ try {
                 }
                 $g.DrawString($c.Text,$font,$c.Fill,20,14)
                 $font.Dispose();$g.Dispose()
-                $got=[OutlinedText]::Normalize([GameCapture]::Clean($rapid.GetMethod('Read').Invoke($null,@($bmp.psobject.BaseObject,'en'))))
+                $got=[OutlinedText]::Normalize([GameCapture]::Clean($rapid.GetMethod('Read',[Type[]]@([Drawing.Bitmap],[string])).Invoke($null,@($bmp.psobject.BaseObject,'en'))))
                 $conf=[int]$rapid.GetProperty('Confidence').GetValue($null)
                 $ms=[int]$rapid.GetProperty('LastMs').GetValue($null)
                 $bmp.Dispose()
@@ -153,13 +153,32 @@ try {
                 foreach($dx in -1,0,1){foreach($dy in -1,0,1){if($dx -ne 0 -or $dy -ne 0){$g.DrawString($jpExpect,$font,$ob,20+$dx,28+$dy)}}}
                 $g.DrawString($jpExpect,$font,[Drawing.Brushes]::White,20,28)
                 $ob.Dispose();$font.Dispose();$g.Dispose()
-                $got=$rapid.GetMethod('Read').Invoke($null,@($bmp.psobject.BaseObject,'ja'))
+                $got=$rapid.GetMethod('Read',[Type[]]@([Drawing.Bitmap],[string])).Invoke($null,@($bmp.psobject.BaseObject,'ja'))
                 $conf=[int]$rapid.GetProperty('Confidence').GetValue($null)
                 $ms=[int]$rapid.GetProperty('LastMs').GetValue($null)
                 $bmp.Dispose()
                 $ok=($got -eq $jpExpect -and $conf -ge 90)
                 "RAPID [Japanese outlined + icon] ok=$ok conf=$conf ${ms}ms got=[$got]"
                 if(-not $ok){$fail++}
+            }
+            # Speaker nameplate 2x upscale regression check (Yuma / Yuri must never clip leading Y!)
+            foreach($nm in @('Yuma','Yuri')){
+                $sb=[Drawing.Bitmap]::new(340,68)
+                $sg=[Drawing.Graphics]::FromImage($sb)
+                $sg.TextRenderingHint=[Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+                $sg.Clear([Drawing.Color]::FromArgb(145,175,205))
+                $sf=[Drawing.Font]::new('Arial',[single]22,[Drawing.FontStyle]::Bold,[Drawing.GraphicsUnit]::Pixel)
+                $sob=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(25,30,38))
+                foreach($dx in -1,0,1){foreach($dy in -1,0,1){if($dx -ne 0 -or $dy -ne 0){$sg.DrawString($nm,$sf,$sob,16+$dx,18+$dy)}}}
+                $sg.DrawString($nm,$sf,[Drawing.Brushes]::White,16,18)
+                $sob.Dispose();$sf.Dispose();$sg.Dispose()
+                $sgot=$rapid.GetMethod('Read',[Type[]]@([Drawing.Bitmap],[string],[bool])).Invoke($null,@($sb.psobject.BaseObject,'en',$true))
+                $sconf=[int]$rapid.GetProperty('Confidence').GetValue($null)
+                $sms=[int]$rapid.GetProperty('LastMs').GetValue($null)
+                $sb.Dispose()
+                $sok=($sgot -eq $nm -and $sconf -ge 80)
+                "RAPID [Speaker $nm] ok=$sok conf=$sconf ${sms}ms got=[$sgot]"
+                if(-not $sok){$fail++}
             }
             "RapidOCR summary: $rPass/$($cases.Count) English cases exact"
         } finally {

@@ -121,6 +121,17 @@ partial class App {
   if(CurrentSpeakerDisplay()!="Sakura")return 48;
   ResetSpeaker();
   if(CurrentSpeakerDisplay()!="")return 49;
+  // Verify persistent term save & case-insensitive/punctuation-stripped speaker lookup
+  session=new Extraction();sessionFile=null;SaveSessionTerm("Yuma","悠马");
+  if(LookupSpeakerTerm("yuma:")!="悠马")return 50;
+  session=null;
+  // Verify auto-fit font shrinks smoothly for super-long lines and fills box for short lines
+  double fsShort=FitFontSize("你好",new System.Windows.Media.FontFamily("Microsoft YaHei UI"),FontWeights.Medium,400,110,9,38);
+  double fsLong=FitFontSize(new String('测',140),new System.Windows.Media.FontFamily("Microsoft YaHei UI"),FontWeights.Medium,400,110,9,38);
+  if(fsShort<=fsLong||fsLong<9.0)return 51;
+  // Verify FastMt JSON parsers
+  if(FastMt.ParseGoogle("[[[\"你好！\",\"Hello!\",null,null,1]]]")!="你好！")return 52;
+  if(FastMt.ParseMyMemory("{\"responseData\":{\"translatedText\":\"早上好\"}}")!="早上好")return 52;
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){
     g.Clear(System.Drawing.Color.White);

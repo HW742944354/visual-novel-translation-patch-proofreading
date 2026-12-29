@@ -7,8 +7,10 @@ using System.Xml.Serialization;
 using System.Collections.Generic;
 using System.Reflection;
 
-public class Profile { public bool OverlayClickThrough,SkipLiveConfirm;
- public double OverlayFontSize=21,OverlayOpacity=0.80,OverlayLeft=double.NaN,OverlayTop=double.NaN,OverlayWidth=760,OverlayHeight=145;
+public class Profile { public bool OverlayClickThrough,SkipLiveConfirm,OverlayAutoFont=true,FastMtEnabled;
+ public int FastMtEngine;
+ public double OverlayFontSize=21,OverlayOpacity=0.80,OverlayLeft=double.NaN,OverlayTop=double.NaN,OverlayWidth=760,OverlayHeight=155;
+ public double FastLeft=double.NaN,FastTop=double.NaN,FastWidth=660,FastHeight=115;
  public bool LibraryList;public int Order;
  public List<PlayRecord> Stats=new List<PlayRecord>();
  public List<string> Games=new List<string>();
@@ -116,7 +118,7 @@ partial class App {
    if(e.Key==System.Windows.Input.Key.F9&&!registeredHotkeys.Contains(HK_PAUSE)){Page(5);Box("LiveTarget").Focus();e.Handled=true;}
    if(e.Key==System.Windows.Input.Key.F10&&!registeredHotkeys.Contains(HK_OVERLAY)){Floating();e.Handled=true;}
   };
-  w.Closed+=delegate{UnregisterGlobalHotkeys();StopLive();FlushSession();if(overlay!=null){SaveOverlayBounds();overlay.Close();}Japanese.Close();RapidOcr.Close();};lines.SelectedIndex=0;ListGames();Page(0);
+  w.Closed+=delegate{UnregisterGlobalHotkeys();StopLive();FlushSession();if(fastOverlay!=null){SaveOverlayBounds();fastOverlay.Close();}if(overlay!=null){SaveOverlayBounds();overlay.Close();}Japanese.Close();RapidOcr.Close();};lines.SelectedIndex=0;ListGames();Page(0);
  }
  [STAThread] static int Main(string[] args){
   EnsureTls();

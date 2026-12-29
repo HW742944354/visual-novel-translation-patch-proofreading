@@ -24,18 +24,19 @@ def _emit(obj):
     _PROTO_OUT.flush()
 
 
-def _get_engine(mode):
-    if mode in _ENGINES:
-        return _ENGINES[mode]
+def _get_engine(mode, speaker=False):
+    key = mode + ("_spk" if speaker else "")
+    if key in _ENGINES:
+        return _ENGINES[key]
     kwargs = dict(
         det_use_cuda=False,
         cls_use_cuda=False,
         rec_use_cuda=False,
         det_limit_side_len=736,
         det_limit_type="max",
-        det_unclip_ratio=2.2,
-        det_box_thresh=0.45,
-        text_score=0.5,
+        det_unclip_ratio=2.5 if speaker else 2.2,
+        det_box_thresh=0.28 if speaker else 0.45,
+        text_score=0.45 if speaker else 0.5,
         intra_op_num_threads=4,
     )
     if mode == "ja":
@@ -45,20 +46,23 @@ def _get_engine(mode):
     elif mode != "en":
         raise ValueError("Unsupported mode: " + str(mode))
     eng = RapidOCR(**kwargs)
-    _ENGINES[mode] = eng
+    _ENGINES[key] = eng
     return eng
 
 
-def _recognize(png_b64, mode):
+def _recognize(png_b64, mode, speaker=False):
     t0 = time.perf_counter()
     raw = base64.b64decode(png_b64)
     arr = np.frombuffer(raw, dtype=np.uint8)
     img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
     if img is None or img.size == 0:
         raise ValueError("Failed to decode PNG image")
-    # Replicate-border padding avoids clipping thin leading/trailing glyphs (e.g. I, 「, 」)
-    padded = cv2.copyMakeBorder(img, 12, 12, 12, 12, cv2.BORDER_REPLICATE)
-    eng = _get_engine(mode)
+    # Upscale small speaker nameplates so short 3-5 letter names (e.g. Yuma/Yuri) never drop leading capitals
+    if speaker and img.shape[0] < 96:
+        img = cv2.resize(img, None, fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC)
+    pad = 18 if speaker else 12
+    padded = cv2.copyMakeBorder(img, pad, pad, pad, pad, cv2.BORDER_REPLICATE)
+    eng = _get_engine(mode, speaker=speaker)
     res, _ = eng(padded, use_cls=False)
     items = []
     for entry in (res or []):
@@ -123,8 +127,9 @@ def main():
                 _emit({"id": req_id, "ok": True, "modes": modes})
                 continue
             mode = req.get("mode", "en")
+            speaker = bool(req.get("speaker", False))
             img_b64 = req.get("png", "")
-            text, conf, ms = _recognize(img_b64, mode)
+            text, conf, ms = _recognize(img_b64, mode, speaker=speaker)
             _emit({"id": req_id, "ok": True, "text": text, "confidence": conf, "ms": ms})
         except Exception as exc:
             _emit({"id": req_id, "ok": False, "error": str(exc)})

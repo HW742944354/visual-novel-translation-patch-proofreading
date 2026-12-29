@@ -113,6 +113,9 @@ static class RapidOcr {
   }
  }
  public static string Read(Bitmap image,string mode){
+  return Read(image,mode,false);
+ }
+ public static string Read(Bitmap image,string mode,bool speaker){
   if(mode=="ja"&&!HasJapanese)throw new IOException("未安装 RapidOCR 日文模型（ch_PP-OCRv5_rec_mobile.onnx）。");
   string pngB64;
   using(var ms=new MemoryStream()){
@@ -125,7 +128,7 @@ static class RapidOcr {
     try{
      EnsureStarted();
      int id=++seq;
-     var req=new Dictionary<string,object>{{"id",id},{"mode",mode},{"png",pngB64}};
+     var req=new Dictionary<string,object>{{"id",id},{"mode",mode},{"speaker",speaker},{"png",pngB64}};
      input.WriteLine(serializer.Serialize(req));
      string line=ReadLineTimed(15000);
      if(String.IsNullOrEmpty(line))throw new IOException("RapidOCR 进程已中断。");

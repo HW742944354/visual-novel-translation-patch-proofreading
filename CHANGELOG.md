@@ -31,6 +31,13 @@
 
 ## 历史记录
 
+### `v1.5.6`（固定角色译名、姓名框防切字与切换监测、自动字号铺满与传统快译窗）
+- **固定人名译名与一致性修复（`src/Live.cs` / `src/Transcript.cs`）**：自动译出的说话人译名同步写入 `.vnproj` 的 `session.Terms`（如 `Yuma=悠马`）并标准化大小写/标点查找，确保姓名栏与对白正文始终统一；新增「改译名」按钮与悬浮窗右键菜单一键锁定，并自动回填刚写入行的 `Role`。
+- **修复姓名框切字与切换漏读（`src/GameCapture.cs` / `src/ocr_worker.py` / `src/RapidOcr.cs`）**：诊断确认原 `14,72,38,82` 左边界切掉了 `Yuma` 首字母 `Y` 导致识别为 `uma`（误译「乌玛」7 次），现将《Saku Saku》默认范围扩宽为 **`4,71,42,82`**；`ocr_worker.py` 增加专用 `speaker=True` 模式（小框 `2×` 放大、`18 px` 填充、`det_box_thresh=0.28` / `unclip_ratio=2.5`）；`watcher.Tick` 在对白静止帧也监测姓名框像素差分，及时捕捉 `Yuma`→`Yuri` 变化。
+- **自动字号铺满窗口（`src/Overlay.cs`）**：新增 `OverlayAutoFont`（默认开启），通过 `TextBlock.Measure` 二分求解 `9–40 pt` 最大字号，短句放大饱满、超长句自动缩小直至最后一行完整显示；拖放缩放窗口或切双语时即时重算。
+- **传统快译对照窗（`src/FastMt.cs` / `src/Overlay.cs`）**：新增琥珀色独立「**快译窗**」（热键 `Alt+K`，支持拖动/8 向缩放/自动字号/鼠标穿透），默认选用实测质量与速度较优的 **`Google gtx`**（自动回退 **`MyMemory`**），与主 LLM 字幕并行请求、互不阻塞。
+- **测试扩展**：`Features.cs` 新增 50–52 号断言（术语持久化与归一化查找、自动字号缩放、快译 JSON 解析）。
+
 ### `v1.5.5`（悬浮窗拖动与 8 向缩放修复、说话人姓名识别延续与 SSE 流式低延迟优化）
 - **修复悬浮窗拖动与缩放（`src/Overlay.cs`）**：移除吞掉点击事件的 `ScrollViewer`（文本层设为 `IsHitTestVisible=False`，点击卡片任意位置即可 `DragMove()` 拖动，双击切双语）；新增 **8 个 WPF `Thumb` 边缘/角落缩放手柄**与右下角 `◢` 视觉角标（鼠标穿透时自动隐藏），拖完立即记忆尺寸与位置。
 - **说话人姓名识别、翻译与延续（`src/Launcher.cs` / `src/GameCapture.cs` / `src/Live.cs` / `src/Overlay.cs` / `src/Transcript.cs`）**：`PlayRecord` 新增可选 `SpeakerRegion`（《Saku Saku》默认 `14,72,38,82`），新增「框选姓名框 / 清除姓名框 / 清空延续」按钮；新句子出现时顺带识别姓名框（实机约 `14–17 ms`），**截图无姓名时自动延续上一位说话人**；优先命中术语表与 `NAME::` 缓存，未命中时异步并行翻译（不拖慢对白），悬浮窗顶部以青色 `【姓名】` 高亮显示并传入 `LiveRequestProfile` 与 `.vnproj` `Role` 列。

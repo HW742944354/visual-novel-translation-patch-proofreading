@@ -22,7 +22,7 @@ $useRapid=($Engine -eq 'Rapid') -or ($Engine -eq 'Auto' -and [bool]$rapid.GetPro
 $jp=$asm.GetType('Japanese')
 try {
     if($useRapid){
-        $line=[OutlinedText]::Normalize([GameCapture]::Clean($rapid.GetMethod('Read').Invoke($null,@($raw.psobject.BaseObject,'en'))))
+        $line=[OutlinedText]::Normalize([GameCapture]::Clean($rapid.GetMethod('Read',[Type[]]@([Drawing.Bitmap],[string])).Invoke($null,@($raw.psobject.BaseObject,'en'))))
         $confidence=[int]$rapid.GetProperty('Confidence').GetValue($null)
         $ms=[int]$rapid.GetProperty('LastMs').GetValue($null)
         "Engine: RapidOCR (en, raw color, ${ms}ms)"

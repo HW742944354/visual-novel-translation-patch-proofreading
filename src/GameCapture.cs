@@ -177,7 +177,7 @@ partial class App {
   var record=Stats(boundGame);
   bool isDefaultSaku=IsSaku(boundGame)&&(String.IsNullOrEmpty(record.Region)||record.Region=="20,82,86,98");
   Box("Crop").Text=String.IsNullOrEmpty(record.Region)?(IsSaku(boundGame)?"20,82,86,98":"8,73,92,93"):record.Region;
-  Box("SpeakerCrop").Text=record.SpeakerRegion!=null?record.SpeakerRegion:(IsSaku(boundGame)?"14,72,38,82":"");
+  Box("SpeakerCrop").Text=record.SpeakerRegion!=null?record.SpeakerRegion:(IsSaku(boundGame)?"4,71,42,82":"");
   speakerCrop=ParseOptionalCrop(Box("SpeakerCrop").Text);
   ResetSpeaker();
   Get<CheckBox>("LightText").IsChecked=record.White;
@@ -211,21 +211,25 @@ partial class App {
   if(r.Ocr==null)throw new IOException("缺少 OCR 语言。");
   Save();
  }
- static async Task<string> CaptureSpeakerName(){
+ static async Task<string> CaptureSpeakerName(bool force){
   if(!IsBound||speakerCrop==null)return "";
   string path=boundGame;var box=speakerCrop;var lang=Stats(boundGame).Ocr;
   using(var raw=await Task.Run(()=>GameCapture.Grab(path,box))){
-   string value=IsRapid(lang)?GameCapture.Clean(await Recognize(raw,lang)):
+   var sig=GameCapture.FrameSignature(raw);
+   if(!force&&lastSpeakerSig!=null&&GameCapture.SignatureDiff(lastSpeakerSig,sig)<1.2)return null;
+   lastSpeakerSig=sig;
+   string value=IsRapid(lang)?await Task.Run(()=>RapidOcr.Read(raw,lang==RapidOcr.Japanese?"ja":"en",true)):
     GameCapture.Clean(await Recognize(useOutlined?OutlinedText.Prepare(raw):raw,lang));
    int conf=CurrentOcrConfidence(lang);
-   value=Regex.Replace(value??"",@"[「」『』\[\]\|•●◦○·€£¥¢®©™§°¤]","").Trim();
-   if(conf<65||value.Length<2||value.Length>28)return "";
+   value=Regex.Replace(value??"",@"[「」『』\[\]\|•●◦○·€£¥¢®©™§°¤:：]","").Trim();
+   if(conf<55||value.Length<2||value.Length>28)return "";
    if(lang==RapidOcr.English||lang==Japanese.English){
     if(Regex.Matches(value,@"[A-Za-z]").Count<2)return "";
    }
    return value;
   }
  }
+ static Task<string> CaptureSpeakerName(){return CaptureSpeakerName(true);}
  static void ShowBitmap(string controlName,Bitmap bmp){
   var img=Get<System.Windows.Controls.Image>(controlName);
   var handle=bmp.GetHbitmap();
@@ -344,6 +348,7 @@ partial class App {
    LiveStatus("已清除姓名框设置。");
   };
   Btn("ClearSpeakerName").Click+=delegate{ResetSpeaker();LiveStatus("已清空当前延续的说话人姓名。");};
+  Btn("EditSpeakerName").Click+=delegate{EditCurrentSpeaker();};
   Btn("DragCrop").Click+=async delegate{
    if(fetching)return;
    if(!IsBound)BindGame();

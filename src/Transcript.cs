@@ -21,6 +21,38 @@ partial class App {
  static string JournalFile(string path){
   return Path.Combine(Path.GetDirectoryName(file),"dialogues",LibraryKey(path)+".vnproj");
  }
+ static void SaveSessionTerm(string key,string value){
+  if(String.IsNullOrWhiteSpace(key)||String.IsNullOrWhiteSpace(value))return;
+  key=key.Trim();value=value.Trim();
+  if(session==null)return;
+  var lines=String.IsNullOrEmpty(session.Terms)?new System.Collections.Generic.List<string>():new System.Collections.Generic.List<string>(session.Terms.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries));
+  bool replaced=false;
+  for(int i=0;i<lines.Count;i++){
+   int eq=lines[i].IndexOf('=');
+   if(eq>0&&String.Equals(lines[i].Substring(0,eq).Trim(),key,StringComparison.OrdinalIgnoreCase)){
+    lines[i]=key+"="+value;replaced=true;break;
+   }
+  }
+  if(!replaced)lines.Add(key+"="+value);
+  session.Terms=String.Join("\n",lines);
+  if(session.Rows!=null&&session.Rows.Count>0){
+   var tail=session.Rows[session.Rows.Count-1];
+   if(String.Equals(tail.Role,key,StringComparison.OrdinalIgnoreCase))tail.Role=value;
+  }
+  if(!String.IsNullOrEmpty(sessionFile))Atomic(sessionFile,Json().Serialize(session));
+ }
+ static void EditCurrentSpeaker(){
+  if(String.IsNullOrWhiteSpace(currentSpeakerSrc)){LiveStatus("当前尚无识别到的说话人。");return;}
+  string next=EditText("固定说话人译名 · 同步写入本游戏术语表\n原文："+currentSpeakerSrc,String.IsNullOrEmpty(currentSpeakerTarget)?currentSpeakerSrc:currentSpeakerTarget);
+  if(String.IsNullOrWhiteSpace(next))return;
+  next=next.Trim();
+  currentSpeakerTarget=next;
+  speakerMemory[currentSpeakerSrc]=next;
+  if(liveProfile!=null)Memory.Access(Database,liveProfile,"NAME::"+currentSpeakerSrc.ToLowerInvariant(),next);
+  SaveSessionTerm(currentSpeakerSrc,next);
+  Display();
+  LiveStatus("已固定角色译名："+currentSpeakerSrc+" = "+next);
+ }
  static void ClearSession(){
   FlushSession();
   session=null;sessionFile=null;sessionKey=null;sessionDirty=false;JournalStatus();
@@ -120,7 +152,7 @@ partial class App {
  }
  static void PrepareLive(){
   liveProfile=new Profile{Url=p.Url,Protocol=p.Protocol,BackupModel=p.BackupModel,Model=p.Model,Secret=p.Secret,Prompt=p.Prompt};
-  ClearSession();liveMemory.Clear();canonicalKeys.Clear();speakerMemory.Clear();
+  ClearSession();liveMemory.Clear();canonicalKeys.Clear();speakerMemory.Clear();fastMemory.Clear();
   if(IsBound){
    LoadJournal(boundGame);
    liveProfile.MemoryScope=LibraryKey(boundGame);

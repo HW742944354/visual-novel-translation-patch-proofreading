@@ -17,49 +17,61 @@ partial class App {
  static TextBlock caption;
  static int epoch,transientErrors,candidateConf;
  static bool fetching,paused;
- static byte[] lastSig;
+ static byte[] lastSig,lastSpeakerSig;
  static CancellationTokenSource liveCts;
  static string inflightText,currentSpeakerSrc="",currentSpeakerTarget="";
  static Profile liveProfile;
  static Dictionary<string,string> liveMemory=new Dictionary<string,string>();
+ static Dictionary<string,string> fastMemory=new Dictionary<string,string>();
  static Dictionary<string,string> speakerMemory=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
  static HashSet<string> canonicalKeys=new HashSet<string>();
  static List<string> recentLines=new List<string>();
- static void ResetSpeaker(){currentSpeakerSrc="";currentSpeakerTarget="";if(w!=null)Display();}
+ static void ResetSpeaker(){currentSpeakerSrc="";currentSpeakerTarget="";lastSpeakerSig=null;if(w!=null)Display();}
  static string CurrentSpeakerDisplay(){return !String.IsNullOrEmpty(currentSpeakerTarget)?currentSpeakerTarget:currentSpeakerSrc;}
+ static string NormalizeSpeakerKey(string name){
+  if(String.IsNullOrWhiteSpace(name))return "";
+  return System.Text.RegularExpressions.Regex.Replace(name.Trim(),@"[「」『』\[\]\|:：。.\s]+","").Trim();
+ }
  static string LookupSpeakerTerm(string name){
+  string norm=NormalizeSpeakerKey(name);
+  if(norm.Length==0)return null;
   string all=(session!=null?session.Terms??"":"")+"\n"+(p.GlobalTerms??"");
   foreach(var ln in all.Split('\n')){
    int eq=ln.IndexOf('=');
    if(eq<=0)continue;
-   string k=ln.Substring(0,eq).Trim();
-   if(String.Equals(k,name,StringComparison.OrdinalIgnoreCase))return ln.Substring(eq+1).Trim();
+   string k=NormalizeSpeakerKey(ln.Substring(0,eq));
+   if(String.Equals(k,norm,StringComparison.OrdinalIgnoreCase))return ln.Substring(eq+1).Trim();
   }
   return null;
  }
  static void UpdateSpeaker(string rawName){
   if(String.IsNullOrWhiteSpace(rawName))return;
-  string clean=rawName.Trim();
+  string clean=NormalizeSpeakerKey(rawName);
+  if(clean.Length==0)return;
   if(String.Equals(clean,currentSpeakerSrc,StringComparison.OrdinalIgnoreCase)&&!String.IsNullOrEmpty(currentSpeakerTarget))return;
   currentSpeakerSrc=clean;
   string mapped=LookupSpeakerTerm(clean);
   if(String.IsNullOrEmpty(mapped))speakerMemory.TryGetValue(clean,out mapped);
-  if(String.IsNullOrEmpty(mapped)&&liveProfile!=null)mapped=Memory.Access(Database,liveProfile,"NAME::"+clean,null);
+  if(String.IsNullOrEmpty(mapped)&&liveProfile!=null){
+   mapped=Memory.Access(Database,liveProfile,"NAME::"+clean.ToLowerInvariant(),null);
+   if(String.IsNullOrEmpty(mapped))mapped=Memory.Access(Database,liveProfile,"NAME::"+clean,null);
+  }
   if(!String.IsNullOrEmpty(mapped)){
-   currentSpeakerTarget=mapped;speakerMemory[clean]=mapped;Display();return;
+   currentSpeakerTarget=mapped;speakerMemory[clean]=mapped;SaveSessionTerm(clean,mapped);Display();return;
   }
   currentSpeakerTarget=clean;Display();
   if(liveProfile!=null&&watcher.IsEnabled)TranslateSpeakerAsync(clean,epoch);
  }
  static async void TranslateSpeakerAsync(string name,int id){
   try{
-   var prof=new Profile{Url=liveProfile.Url,Protocol=liveProfile.Protocol,BackupModel=liveProfile.BackupModel,Model=liveProfile.Model,Secret=liveProfile.Secret,MemoryScope=liveProfile.MemoryScope,Prompt="将以下视觉小说角色姓名译为最常见的简体中文译名（只输出中文姓名本身，不要任何标点、解释或括号）。"};
+   var prof=new Profile{Url=liveProfile.Url,Protocol=liveProfile.Protocol,BackupModel=liveProfile.BackupModel,Model=liveProfile.Model,Secret=liveProfile.Secret,MemoryScope=liveProfile.MemoryScope,Prompt="将以下视觉小说角色姓名译为固定、自然的简体中文译名（只输出中文姓名本身，如 Yuma=悠马、Yuri=由梨，不要标点、解释或括号）。"};
    string zh=await Request(prof,name,false,CancellationToken.None);
    if(id!=epoch||String.IsNullOrWhiteSpace(zh))return;
-   zh=zh.Trim().Trim('「','」','【','】','[',']','"', '\'','。','.');
+   zh=zh.Trim().Trim('「','」','【','】','[',']','"','\'','。','.','：',':');
    if(zh.Length==0||zh.Length>20)return;
-   Memory.Access(Database,liveProfile,"NAME::"+name,zh);
+   Memory.Access(Database,liveProfile,"NAME::"+name.ToLowerInvariant(),zh);
    speakerMemory[name]=zh;
+   SaveSessionTerm(name,zh);
    if(String.Equals(currentSpeakerSrc,name,StringComparison.OrdinalIgnoreCase)){currentSpeakerTarget=zh;Display();}
   }catch{}
  }
@@ -164,6 +176,19 @@ partial class App {
   }
   Box("LiveTarget").Text=value;Display();LiveStatus("正在监听 · "+liveProfile.Model+(fuzzyHit?" · 相似复用":""));
  }
+ static async void DispatchFastTranslate(string text,int id,CancellationToken ct){
+  if(!p.FastMtEnabled&&fastOverlay==null)return;
+  string cached;
+  if(fastMemory.TryGetValue(text,out cached)){DisplayFast(cached);return;}
+  DisplayFast("快译中…");
+  try{
+   string result=await FastMt.Translate(text,p.FastMtEngine,ct);
+   if(ct.IsCancellationRequested||id!=epoch||String.IsNullOrWhiteSpace(result))return;
+   fastMemory[text]=result;
+   DisplayFast(result);
+  }catch(OperationCanceledException){}
+  catch{if(!ct.IsCancellationRequested&&id==epoch)DisplayFast("快译暂不可用");}
+ }
  static async void DispatchLiveTranslate(string text,int id){
   if(String.IsNullOrWhiteSpace(text)||id!=epoch)return;
   if(text==last)return;
@@ -172,13 +197,14 @@ partial class App {
   CancelLiveRequest();
   if(IsBound&&speakerCrop!=null){
    try{
-    string spk=await CaptureSpeakerName();
+    string spk=await CaptureSpeakerName(true);
     if(id!=epoch)return;
-    UpdateSpeaker(spk);
+    if(!String.IsNullOrEmpty(spk))UpdateSpeaker(spk);
    }catch{}
   }
   var local=new CancellationTokenSource();
   liveCts=local;inflightText=text;
+  DispatchFastTranslate(text,id,local.Token);
   DateTime lastUi=DateTime.MinValue;
   Action<string> onDelta=partial=>{
    if(local.IsCancellationRequested||id!=epoch)return;
@@ -272,7 +298,15 @@ partial class App {
     var res=await SourceResult();
     if(id!=epoch)return;
     transientErrors=0;
-    if(res.Skipped)return;
+    if(res.Skipped){
+     if(IsBound&&speakerCrop!=null){
+      try{
+       string spk=await CaptureSpeakerName(false);
+       if(id==epoch&&!String.IsNullOrEmpty(spk))UpdateSpeaker(spk);
+      }catch{}
+     }
+     return;
+    }
     var input=res.Text;
     if(IsBound||streamPath=="OCR"){
      int conf=Stats(boundGame)!=null&&IsBound?CurrentOcrConfidence(Stats(boundGame).Ocr):80;
