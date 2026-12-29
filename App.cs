@@ -1,0 +1,119 @@
+using System;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Markup;
+using System.Xml.Serialization;
+using System.Collections.Generic;
+using System.Reflection;
+
+public class Profile {
+ public List<string> Games=new List<string>();
+ public string Url="",Model="",Prompt="译为自然的简体中文，保留变量和控制符。";
+ public string[] Draft={"雨停了。","赶得上末班车吗？","我们跑过去吧。"};
+ public bool[] Locked=new bool[3];
+}
+class App {
+ static Window w;
+ static Profile p=new Profile();
+ static string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VNTranslate","profile.xml");
+ static XmlSerializer xml=new XmlSerializer(typeof(Profile));
+ static T Get<T>(string name) where T:class {return (T)w.FindName(name);}
+ static TextBox Box(string n){return Get<TextBox>(n);}
+ static Button Btn(string n){return Get<Button>(n);}
+ static void Say(string s){Get<TextBlock>("Status").Text=s;}
+ static ListBox lines,titles;
+ static int row=-1;
+ static string[] source={"澪    雨、やんだね。","悠    終電に間に合うかな？","澪    走ろう。"};
+ static bool Save(){
+  try{
+   Directory.CreateDirectory(Path.GetDirectoryName(file));
+   using(var stream=File.Create(file+".tmp"))xml.Serialize(stream,p);
+   if(File.Exists(file)) File.Replace(file+".tmp",file,file+".bak");
+   else File.Move(file+".tmp",file);
+   Say("已保存到本机");return true;
+  }catch(Exception e){Say("保存失败，请检查目录权限。"+e.Message);return false;}
+ }
+ static void Load(){
+  if(File.Exists(file))using(var stream=File.OpenRead(file))p=(Profile)xml.Deserialize(stream);
+ }
+ static void ListGames(){
+  titles.ItemsSource=null;titles.ItemsSource=p.Games;
+  Get<TextBlock>("Empty").Visibility=p.Games.Count==0?Visibility.Visible:Visibility.Collapsed;
+  Btn("Remove").IsEnabled=p.Games.Count>0;
+ }
+ static void Refresh(){
+  int count=0;
+  for(int i=0;i<3;i++){
+   if(p.Locked[i])count++;
+   ((ListBoxItem)lines.Items[i]).Content=new TextBlock{Text=(p.Locked[i]?"已锁定    ":"草稿        ")+source[i]+"\n              "+p.Draft[i],TextWrapping=TextWrapping.Wrap,Padding=new Thickness(10)};
+  }
+  Get<TextBlock>("Count").Text="雨后的车站    /    示例工程        已锁定 "+count+" / 3";
+  Box("Draft").IsReadOnly=p.Locked[row];
+  Btn("Lock").Content=p.Locked[row]?"解锁译文":"锁定译文";
+ }
+ static void Capture(){
+  if(row>=0&&!p.Locked[row])p.Draft[row]=Box("Draft").Text;
+ }
+ static string[] nav={"Library","Review","Settings"}, panels={"Games","Editor","Config"};
+ static void Page(int n){
+  for(int i=0;i<3;i++){
+   Get<FrameworkElement>(panels[i]).Visibility=i==n?Visibility.Visible:Visibility.Collapsed;
+   Btn(nav[i]).Background=new System.Windows.Media.SolidColorBrush(i==n?System.Windows.Media.Color.FromRgb(54,90,205):System.Windows.Media.Color.FromRgb(22,35,61));
+  }
+  Get<TextBlock>("Heading").Text=Btn(nav[n]).Content.ToString();
+  Say(new[]{"本版仅登记游戏路径。示例工程与游戏文件相互独立。","切换行或关闭窗口时自动保存译文。","修改后请点击保存设置。"}[n]);
+ }
+ static void Init(){
+  using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("Shell.xaml"))w=(Window)XamlReader.Load(s);
+  lines=Get<ListBox>("Lines");titles=Get<ListBox>("Titles");
+  for(int i=0;i<3;i++){
+   int j=i;Btn(nav[i]).Click+=delegate{Page(j);};
+   lines.Items.Add(new ListBoxItem());
+  }
+  Btn("Demo").Click+=delegate{Page(1);};
+  Btn("Add").Click+=delegate{
+   var d=new Microsoft.Win32.OpenFileDialog{Filter="游戏程序|*.exe"};
+   if(d.ShowDialog(w)!=true)return;
+   if(p.Games.Exists(x=>String.Equals(x,d.FileName,StringComparison.OrdinalIgnoreCase))){Say("游戏已在列表中");return;}
+   p.Games.Add(d.FileName);ListGames();Save();
+  };
+  Btn("Remove").Click+=delegate{
+   if(titles.SelectedIndex<0){Say("请先选择游戏");return;}
+   p.Games.RemoveAt(titles.SelectedIndex);ListGames();Save();
+  };
+  lines.SelectionChanged+=delegate{
+   if(lines.SelectedIndex<0)return;
+   if(row>=0){Capture();Save();}
+   row=lines.SelectedIndex;
+   Get<TextBlock>("Original").Text=source[row];Box("Draft").Text=p.Draft[row];Refresh();
+  };
+  Btn("Next").Click+=delegate{
+   Capture();Refresh();if(Save()&&row<2)lines.SelectedIndex=row+1;
+  };
+  Btn("Lock").Click+=delegate{Capture();p.Locked[row]=!p.Locked[row];Refresh();Save();};
+  Box("Url").Text=p.Url;Box("Model").Text=p.Model;Box("Prompt").Text=p.Prompt;
+  Btn("Save").Click+=delegate{
+   p.Url=Box("Url").Text.Trim();p.Model=Box("Model").Text.Trim();p.Prompt=Box("Prompt").Text;Capture();Save();
+  };
+  w.Closing+=(s,e)=>{Capture();if(!Save())e.Cancel=MessageBox.Show("保存失败，仍要退出吗？","VNTranslate",MessageBoxButton.YesNo)!=MessageBoxResult.Yes;};
+  lines.SelectedIndex=0;ListGames();Page(0);
+ }
+ [STAThread] static int Main(string[] args){
+  bool test=args.Length>0&&args[0]=="--test";
+  try{
+   if(test)file=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString(),"test.xml");
+   var app=new Application();Load();Init();
+   if(test){
+    w.Show();p.Games.Add("sample.exe");ListGames();Page(1);Box("Draft").Text="测试";
+    Btn("Lock").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    lines.SelectedIndex=1;Page(2);Box("Model").Text="local";
+    Btn("Save").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    w.Close();p=new Profile();Load();
+    return p.Games.Count==1&&p.Locked[0]&&p.Draft[0]=="测试"&&p.Model=="local"?0:2;
+   }
+   return app.Run(w);
+  }catch(Exception ex){if(test)File.WriteAllText("test-error.log",ex.ToString());else MessageBox.Show(ex.Message+"\n配置路径："+file);return 1;}
+ }
+}
+
