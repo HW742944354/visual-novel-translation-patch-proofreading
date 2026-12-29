@@ -7,7 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 
 public class PlayRecord {
- public string Path,Title,Cover;public bool Favorite;
+ public string Region,Ocr;public bool White=true;public string Path,Title,Cover;public bool Favorite;
  public long Milliseconds;
  public int Starts;
  public DateTime LastUtc;
@@ -60,13 +60,14 @@ partial class App {
   if(!String.Equals(Path.GetExtension(path),".exe",StringComparison.OrdinalIgnoreCase)||!Path.IsPathRooted(path)){Say("请选择本地 EXE。");return;}
   try{
    var start=DateTime.UtcNow;
-   var game=Process.Start(new ProcessStartInfo(path){WorkingDirectory=Path.GetDirectoryName(path),UseShellExecute=false});
+   var game=GameCapture.Find(path);bool attached=game!=null;
+   if(!attached)game=Process.Start(new ProcessStartInfo(path){WorkingDirectory=Path.GetDirectoryName(path),UseShellExecute=false});
    if(game==null){Say("未获得游戏进程。");return;}
    var record=Stats(path);
-   record.Starts++;record.LastUtc=start;
+   if(!attached){record.Starts++;record.LastUtc=start;}
    running.Add(path,new Session{Game=game,Record=record,Start=start,Previous=record.Milliseconds});
    RenderGame();timer.Start();
-   if(Save())Say("已启动，正在记录游戏进程运行时间。");
+   if(Save())Say(attached?"已连接运行中的游戏，从现在开始计时。":"已启动，正在记录游戏进程运行时间。");
   }catch(Exception e){Say("启动失败："+e.Message);}
  }
  static void Tick(){

@@ -20,7 +20,7 @@ partial class App {
  static Dictionary<string,string> liveMemory=new Dictionary<string,string>();
  static void LiveStatus(string message){Get<TextBlock>("LiveState").Text=message;}
  static void StopLive(){
-  sessionGame=null;watcher.Stop();epoch++;last="";Btn("Watch").Content="开始监听";LiveStatus("已停止");
+  sessionGame=null;candidate=null;watcher.Stop();epoch++;last="";Btn("Watch").Content="开始监听";LiveStatus("已停止");
  }
  static string Latest(string path){
   using(var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
@@ -52,21 +52,23 @@ partial class App {
   }
   liveMemory[text]=value;Box("LiveTarget").Text=value;Display();LiveStatus("正在监听 · "+liveProfile.Model);
  }
- static async Task<string> SourceText(){if(streamPath=="OCR")return await ReadScreen();await Task.Yield();return Latest(streamPath);}
+ static async Task<string> SourceText(){if(IsBound)return await GameText(false);if(streamPath=="OCR")return await ReadScreen();await Task.Yield();return Latest(streamPath);}
  static void StartLive(bool launch){
   if(watcher.IsEnabled){StopLive();return;}
-  if(launch&&(Selected==null||running.ContainsKey(Selected))){Say("请先在游戏库选择未运行的游戏。");return;}
+  if(launch&&Selected==null){Say("请先在游戏库选择未运行的游戏。");return;}
+  if(fetching)return;
+  if(IsBound){if(Selected!=boundGame){LiveStatus("请重新绑定当前游戏。");return;}try{ApplyCrop();}catch(Exception e){LiveStatus(e.Message);return;}}
   if(streamPath==null){LiveStatus("请先选择来源。");return;}
-  if(MessageBox.Show("启动后，新识别且未缓存的对白会自动发送给 "+p.Url+" / "+p.Model+"，可能持续计费。只选择可信的游戏对白来源。\n"+streamPath,"实时翻译",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+  if(MessageBox.Show("启动后，新识别且未缓存的对白会自动发送给 "+p.Url+" / "+p.Model+"，可能持续计费。只选择可信的游戏对白来源。\n"+(IsBound?boundGame+" "+Box("Crop").Text:streamPath),"实时翻译",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
   sessionGame=launch?Selected:null;
-  if(launch){Launch();if(!running.ContainsKey(Selected))return;}
+  if(launch&&!running.ContainsKey(Selected)){Launch();if(!running.ContainsKey(Selected))return;}
   liveProfile=new Profile{Url=p.Url,Protocol=p.Protocol,BackupModel=p.BackupModel,Model=p.Model,Secret=p.Secret,Prompt=p.Prompt};
   liveMemory.Clear();
   if(current!=null)foreach(var row in current.Rows.Where(r=>!String.IsNullOrWhiteSpace(r.Target)).OrderBy(r=>r.Locked))liveMemory[row.Text]=row.Target;
-  epoch++;last="";watcher.Start();Btn("Watch").Content="停止监听";LiveStatus("等待对白…");if(overlay==null&&streamPath!="OCR")Floating();
+  epoch++;last="";candidate=null;watcher.Start();Btn("Watch").Content="停止监听";LiveStatus("等待对白…");if(overlay==null&&streamPath!="OCR")Floating();
  }
  static void SetupLive(){
-  SetupOcr();Btn("LivePage").Click+=delegate{Page(5);};
+  SetupCapture();SetupOcr();Btn("LivePage").Click+=delegate{Page(5);};
   Btn("SelectStream").Click+=delegate{
    var d=new Microsoft.Win32.OpenFileDialog{Filter="对白文件|*.txt;*.log"};
    if(d.ShowDialog(w)==true){StopLive();streamPath=d.FileName;Get<TextBlock>("StreamName").Text=streamPath;}
@@ -96,7 +98,16 @@ partial class App {
    if(sessionGame!=null&&!running.ContainsKey(sessionGame)){StopLive();return;}
    if(fetching||Box("LiveTarget").IsKeyboardFocused)return;
    fetching=true;int id=epoch;
-   try{await Receive(await SourceText(),id,Request);}
+   try{
+    var input=await SourceText();
+    if(id!=epoch)return;
+    if(IsBound||streamPath=="OCR"){
+     if(input!=candidate){candidate=input;LiveStatus("等待画面稳定…");return;}
+     if(String.IsNullOrWhiteSpace(input)){LiveStatus("等待对白…");return;}
+    }
+    await Receive(input,id,Request);
+   }
+   catch(IOException e){if(id==epoch){if(!IsBound)StopLive();LiveStatus(e.Message);}}
    catch(Exception e){if(id==epoch){StopLive();LiveStatus("已停止 · "+e.Message);}}
    finally{fetching=false;}
   };

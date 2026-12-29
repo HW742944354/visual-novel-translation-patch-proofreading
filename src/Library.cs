@@ -83,7 +83,7 @@ partial class App {
    var d=new Microsoft.Win32.OpenFileDialog{Filter="封面|*.png;*.jpg;*.jpeg;*.bmp"};
    if(d.ShowDialog(w)==true){Stats(Selected).Cover=d.FileName;Save();LibraryList();}
   };
-  Btn("LiveGo").Click+=delegate{if(!watcher.IsEnabled&&Japanese.HasEnglish&&String.Equals(Path.GetFileName(Selected),"sakusaku.exe",StringComparison.OrdinalIgnoreCase))Get<ComboBox>("Languages").SelectedItem=Japanese.English;Page(5);};
+  Btn("LiveGo").Click+=delegate{Page(5);if(!watcher.IsEnabled)BindGame();};
   Get<DockPanel>("Games").Drop+=(s,e)=>{var paths=e.Data.GetData(DataFormats.FileDrop) as string[];if(paths!=null)foreach(string path in paths)AddGame(path);};
  }
 }

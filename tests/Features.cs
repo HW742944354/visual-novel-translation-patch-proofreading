@@ -5,6 +5,9 @@ using System.Threading.Tasks;
 partial class App {
  static int FeatureTests(){
   if(Get<FrameworkElement>("Editor").IsVisible)return 19;
+  var area=GameCapture.Crop(1280,720,8,73,92,93);
+  if(area.X!=102||area.Y!=525||area.Width!=1075||area.Height!=144)return 26;
+  if(GameCapture.Clean("One\n  word.")!="One word.")return 27;
   projectFile=Path.Combine(Path.GetDirectoryName(file),"sample.vnproj");
   grid.ItemsSource=null;current.Terms="明天=明日";
   current.Rows.Add(new Segment{Text="a",Location="2",Locked=true,Target="A"});

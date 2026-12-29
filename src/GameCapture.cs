@@ -1,0 +1,147 @@
+﻿using System;
+using System.IO;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows.Controls;
+
+public static class GameCapture {
+ [StructLayout(LayoutKind.Sequential)] struct Bounds{public int X,Y,Right,Bottom;}
+ [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window,out Bounds rect);
+ [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
+ [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+ [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr window,IntPtr dc,uint flags);
+ [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window,out uint pid);
+ public static Process Find(string exe){
+  if(String.IsNullOrEmpty(exe))return null;
+  foreach(var proc in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe))){
+   try{if(String.Equals(proc.MainModule.FileName,exe,StringComparison.OrdinalIgnoreCase))return proc;}catch(Exception){}
+   proc.Dispose();
+  }
+  return null;
+ }
+ public static Rectangle Crop(int width,int height,int left,int top,int right,int bottom){
+  if(left<0||top<0||right>100||bottom>100||left>=right||top>=bottom)throw new IOException("请按左、上、右、下填写 0 至 100 的百分比。");
+  return Rectangle.FromLTRB(width*left/100,height*top/100,width*right/100,height*bottom/100);
+ }
+ delegate bool Visit(IntPtr handle,IntPtr param);
+ [DllImport("user32.dll")] static extern bool EnumWindows(Visit callback,IntPtr param);
+ static IntPtr LargestWindow(int pid){
+  long max=0;IntPtr best=IntPtr.Zero;
+  EnumWindows(delegate(IntPtr h,IntPtr unused){
+   uint owner;Bounds b;GetWindowThreadProcessId(h,out owner);
+   if(owner==pid&&IsWindowVisible(h)&&!IsIconic(h)&&GetClientRect(h,out b)&&b.Bottom>0&&b.Right>0){
+    long area=(long)b.Right*b.Bottom;
+    if(area>max){best=h;max=area;}
+   }
+   return true;
+  },IntPtr.Zero);
+  return best;
+ }
+ public static Bitmap Grab(string path,int[] box){
+  using(var game=Find(path)){
+   if(game==null)throw new IOException("等待选定游戏启动。");
+   var win=LargestWindow(game.Id);Bounds bounds;uint id;
+   if(win==IntPtr.Zero||!IsWindowVisible(win)||IsIconic(win))throw new IOException("游戏窗口未就绪或已最小化，暂停采集。");
+   if(!GetClientRect(win,out bounds)||bounds.Right<200||bounds.Bottom<100||bounds.Right>8192||bounds.Bottom>4320)throw new IOException("无法获取游戏客户区。");
+   var crop=Crop(bounds.Right,bounds.Bottom,box[0],box[1],box[2],box[3]);
+   using(var full=new Bitmap(bounds.Right,bounds.Bottom,PixelFormat.Format32bppRgb)){
+    using(var graphics=Graphics.FromImage(full)){
+     IntPtr dc=graphics.GetHdc();
+     try{
+      GetWindowThreadProcessId(win,out id);
+      if(id!=game.Id||!PrintWindow(win,dc,3))throw new IOException("无法获取游戏画面。请切换为窗口模式。");
+      GetWindowThreadProcessId(win,out id);
+      if(id!=game.Id||game.HasExited)throw new IOException("游戏已退出。");
+     }finally{graphics.ReleaseHdc(dc);}
+    }
+    return full.Clone(crop,PixelFormat.Format32bppArgb);
+   }
+  }
+ }
+ public static Bitmap LightText(Bitmap input){
+  int scale=input.Width<1700?2:1;
+  var output=new Bitmap(input.Width*scale+32,input.Height*scale+32);
+  var data=input.LockBits(new Rectangle(0,0,input.Width,input.Height),ImageLockMode.ReadWrite,PixelFormat.Format32bppArgb);
+  try{
+   var bytes=new byte[data.Stride*data.Height];Marshal.Copy(data.Scan0,bytes,0,bytes.Length);
+   for(int i=0;i<bytes.Length;i+=4){
+    int min=Math.Min(bytes[i],Math.Min(bytes[i+1],bytes[i+2]));
+    bytes[i]=bytes[i+1]=bytes[i+2]=(byte)Math.Max(0,Math.Min(255,(220-min)*4));bytes[i+3]=255;
+   }
+   Marshal.Copy(bytes,0,data.Scan0,bytes.Length);
+  }finally{input.UnlockBits(data);}
+  using(var g=Graphics.FromImage(output)){
+   g.Clear(Color.White);g.DrawImage(input,16,16,input.Width*scale,input.Height*scale);
+  }
+  return output;
+ }
+ public static string Clean(string text){
+  return Regex.Replace(text??"",@"\s+"," ").Trim();
+ }
+}
+
+partial class App {
+ static string boundGame,candidate;
+ static int[] crop;
+ static bool enhance;
+ static bool IsBound {get{return streamPath=="WINDOW";}}
+ static bool IsSaku(string path){return String.Equals(Path.GetFileName(path),"sakusaku.exe",StringComparison.OrdinalIgnoreCase);}
+ static void BindGame(){
+  if(Selected==null){LiveStatus("请先在游戏库选择游戏。");return;}
+  StopLive();boundGame=Selected;streamPath="WINDOW";
+  var record=Stats(boundGame);
+  Box("Crop").Text=String.IsNullOrEmpty(record.Region)?"8,73,92,93":record.Region;
+  Get<CheckBox>("LightText").IsChecked=record.White;
+  var langs=Get<ComboBox>("Languages");
+  if(record.Ocr!=null&&langs.Items.Contains(record.Ocr))langs.SelectedItem=record.Ocr;
+  else if(IsSaku(boundGame)&&Japanese.HasEnglish)langs.SelectedItem=Japanese.English;
+  Get<TextBlock>("StreamName").Text="目标窗口 · "+GameTitle(record)+"  /  不截取桌面";
+  LiveStatus("先点「本地预览」确认范围，调整后再次预览。");
+ }
+ static void ApplyCrop(){
+  var parts=Box("Crop").Text.Split(',', '，');
+  if(parts.Length!=4)throw new IOException("请输入左、上、右、下四个百分比。");
+  crop=Array.ConvertAll(parts,int.Parse);GameCapture.Crop(100,100,crop[0],crop[1],crop[2],crop[3]);
+  enhance=Get<CheckBox>("LightText").IsChecked==true;
+  var r=Stats(boundGame);
+  r.Region=Box("Crop").Text;r.White=enhance;r.Ocr=Get<ComboBox>("Languages").SelectedItem as string;
+  if(r.Ocr==null)throw new IOException("缺少 OCR 语言。");
+  Save();
+ }
+ static async Task<string> GameText(bool preview){
+  var lang=Stats(boundGame).Ocr;
+  string path=boundGame;var box=crop;bool light=enhance;
+  using(var raw=await Task.Run(()=>GameCapture.Grab(path,box))){
+   if(preview){
+    var img=Get<System.Windows.Controls.Image>("PreviewImage");
+    var handle=raw.GetHbitmap();
+    try{img.Source=System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(handle,IntPtr.Zero,System.Windows.Int32Rect.Empty,System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());}
+    finally{DeleteObject(handle);}
+    img.Visibility=System.Windows.Visibility.Visible;
+   }
+   using(var input=light?GameCapture.LightText(raw):new Bitmap(raw)){
+    return GameCapture.Clean(await Recognize(input,lang));
+   }
+  }
+ }
+ [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
+ static void SetupCapture(){
+  Btn("Bind").Click+=delegate{BindGame();};
+  Btn("Preview").Click+=async delegate{
+   if(fetching)return;
+   if(!IsBound)BindGame();
+   if(!IsBound)return;
+   StopLive();fetching=true;
+   try{
+    ApplyCrop();Box("LiveTarget").Clear();Box("LiveSource").Clear();
+    var value=await GameText(true);Box("LiveSource").Text=value;
+    LiveStatus(value==""?"没有识别到文字，请调整范围或白字增强。":"本地预览 · 未发送网络请求");
+   }catch(Exception e){LiveStatus(e.Message);}
+   finally{fetching=false;}
+  };
+ }
+}
