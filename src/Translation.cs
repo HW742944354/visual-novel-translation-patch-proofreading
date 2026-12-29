@@ -45,6 +45,10 @@ static class Memory {
 
 partial class App {
  static readonly HttpClient client=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(60)};
+ internal static void EnsureTls(){
+  System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
+  try{System.Net.ServicePointManager.SecurityProtocol|=(System.Net.SecurityProtocolType)12288;}catch{}
+ }
  static string Database {get{return Path.Combine(Path.GetDirectoryName(file),"translations.db");}}
  static string Protect(string key,string url){
   if(key=="")return "";
@@ -56,6 +60,7 @@ partial class App {
   if(w!=null&&w.Dispatcher.CheckAccess())Get<TextBlock>("Usage").Text="本次运行 · "+requests+" 次请求 · 服务返回 "+tokens+" tokens";
  }
  static async Task<string> Request(Profile config,string input,bool test){
+  EnsureTls();
   Uri address;
   if(!Uri.TryCreate(config.Url,UriKind.Absolute,out address)||address.UserInfo!=""||address.Query!=""||address.Fragment!=""||
     (address.Scheme!="https"&&!(address.Scheme=="http"&&address.IsLoopback)))
@@ -151,7 +156,7 @@ partial class App {
    if(test){Say("连接成功 · 模型已返回文本");return;}
    output.Text=value;Memory.Access(Database,p,input.Text,value);Say("翻译完成，已存入 SQLite。");
   }catch(TaskCanceledException){Say("请求超时，请重试。");}
-  catch(HttpRequestException){Say("无法连接服务，请检查地址、网络和证书。");}
+  catch(HttpRequestException e){Say("无法连接服务："+(e.InnerException!=null?e.InnerException.Message:e.Message));}
   catch(FormatException){Say("请求格式错误，请检查 API 密钥。");}
   catch(Exception e){Say(e.Message);}
   finally{panel.IsEnabled=true;foreach(string item in nav)Btn(item).IsEnabled=true;}

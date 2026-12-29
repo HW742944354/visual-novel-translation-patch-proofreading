@@ -115,6 +115,7 @@ partial class App {
   w.Closed+=delegate{StopLive();if(overlay!=null)overlay.Close();Japanese.Close();};lines.SelectedIndex=0;ListGames();Page(0);
  }
  [STAThread] static int Main(string[] args){
+  EnsureTls();
   bool test=args.Length>0&&args[0]=="--test";
   try{
    if(!test){

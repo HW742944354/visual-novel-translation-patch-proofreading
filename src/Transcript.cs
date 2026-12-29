@@ -80,7 +80,7 @@ partial class App {
     fetching=true;PrepareLive();last="";
     await Receive(Box("LiveSource").Text.Trim(),epoch,Request);
     LiveStatus("单句翻译完成，未开启连续请求。");
-   }catch(Exception e){LiveStatus(e.Message);}
+   }catch(Exception e){LiveStatus(e.InnerException!=null?e.Message+"（"+e.InnerException.Message+"）":e.Message);}
    finally{fetching=false;}
   };
  }

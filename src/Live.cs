@@ -128,7 +128,7 @@ partial class App {
      else{StopLive();LiveStatus(e.Message);}
     }
    }
-   catch(Exception e){if(id==epoch){StopLive();LiveStatus("已停止 · "+e.Message);}}
+   catch(Exception e){if(id==epoch){StopLive();LiveStatus("已停止 · "+(e.InnerException!=null?e.Message+"（"+e.InnerException.Message+"）":e.Message));}}
    finally{fetching=false;}
   };
  }

@@ -31,6 +31,11 @@
 
 ## 历史记录
 
+### `v1.4.2`（修复独立运行时 TLS 1.2/1.3 握手失败）
+- **严重缺陷修复**：无 `.exe.config` 的独立 `.NET Framework 4.x` 进程默认 `ServicePointManager.SecurityProtocol` 为过时的 `Ssl3, Tls`（TLS 1.0），在 PowerShell 宿主内测试被掩盖，但用户直接双击 `dist/VNTranslate.exe` 请求 DeepSeek/Claude/Gemini/OpenAI 时会报错 `发送请求时出错。 / 未能创建 SSL/TLS 安全通道。`。
+- 在 `App.Main()` 与 `Request()` 入口显式启用 `EnsureTls()`（`Tls12` + 兼容条件下启用 `Tls13`），无需外置 `.config` 文件，保持单文件便携分发；同时透出 `InnerException.Message` 以便定位网络/代理异常。
+- 已通过独立 `.exe` 宿主（非 PowerShell）实测直连 `https://api.deepseek.com` 通过。
+
 ### `v1.4.1`（OCR 准确度加固与双预览）
 - **升级 `OutlinedText.Prepare`（混合路径）**：
   - 保留纯灰白字路径（防渐变背景外沿光晕），新增基于**局部干净背景色差**的彩色描边字路径（解决粉/米白/浅蓝/金色对白在原纯灰限制下 `conf=0` 整句丢失的问题），并兼容深色底框无描边文字、过滤无黑边翻页图标。
