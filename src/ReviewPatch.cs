@@ -2,7 +2,9 @@
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
+using System.Text;
 using System.Windows;
+using System.Windows.Controls;
 
 partial class App {
  static Dictionary<string,string> subtitles=new Dictionary<string,string>();
@@ -56,5 +58,62 @@ partial class App {
    if(Tokens(row.Text)!=Tokens(value))throw new IOException("候选控制符不一致，请手动校对。");
    Change(row,value);ShowProof();Checkpoint();proof.Items.Refresh();
   }catch(Exception e){Say(e.Message);}finally{Btn("CompareLine").IsEnabled=true;}
+ }
+ static void ExportLockedMap(){
+  try{
+   if(current==null||current.Rows==null||current.Rows.Count==0){Say("请先打开工程。");return;}
+   Flush();
+   var map=AlignedPatch.ExportSubtitleMap(current);
+   string data=AlignedPatch.ExportSubtitlePatch(current);
+   var d=new Microsoft.Win32.SaveFileDialog{Filter="纯映射 JSON|*.json",FileName="locked-subtitles.json",DefaultExt=".json",AddExtension=true,OverwritePrompt=false};
+   if(d.ShowDialog(w)!=true)return;
+   string target=Path.GetFullPath(d.FileName);
+   if(File.Exists(target)){Say("请选择未占用的新文件名，导出不会覆盖已有文件。");return;}
+   try{
+    using(var stream=new FileStream(target,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+    using(var writer=new StreamWriter(stream,new UTF8Encoding(false,true)))writer.Write(data);
+   }catch(IOException){
+    Say("请选择未占用的新文件名，导出不会覆盖已有文件。");
+    return;
+   }
+   Say("已导出 "+map.Count+" 条锁定条目到新文件："+Path.GetFileName(target)+"。");
+  }catch(Exception e){Say(e.Message);}
+ }
+ static string MissingCandidate(string error){
+  return String.IsNullOrWhiteSpace(error)?"不可用，保留当前译文":"不可用："+error;
+ }
+ static void LoadAlignedCandidates(){
+  try{
+   var row=focus;
+   if(row==null||row.Locked||busy||fetching||IsListening){Say("请选择未锁定行并停止监听。");return;}
+   if(current==null||current.Rows==null||String.IsNullOrWhiteSpace(projectFile)){Say("请先打开并保存当前工程。");return;}
+   Flush();
+   int index=current.Rows.IndexOf(row);
+   if(index<0){Say("当前行不属于当前工程。");return;}
+   var review=AlignedPatch.LoadReview(projectFile);
+   AlignedPatch.VerifyAlignment(current,review);
+   AlignedEntry entry=null;
+   foreach(var item in review.Rows){
+    if(item!=null&&item.Order==index+1){entry=item;break;}
+   }
+   if(entry==null){Say("候选文件中没有当前行的双候选。");return;}
+   string offline=String.IsNullOrWhiteSpace(entry.OfflineCandidate)?null:entry.OfflineCandidate;
+   string online=String.IsNullOrWhiteSpace(entry.OnlineCandidate)?null:entry.OnlineCandidate;
+   if(offline==null&&online==null){
+    string detail=String.Join("；",new[]{entry.OfflineError,entry.OnlineError}.Where(x=>!String.IsNullOrWhiteSpace(x)));
+    Say("当前行没有可用的双候选。"+(String.IsNullOrWhiteSpace(detail)?"":" "+detail));
+    return;
+   }
+   string offlineText=offline??MissingCandidate(entry.OfflineError);
+   string onlineText=online??MissingCandidate(entry.OnlineError);
+   var before=row.Target;
+   var choice=MessageBox.Show("双候选 · "+(row.Location??"")+"\n原文："+row.Text+"\n\n是 · 离线："+offlineText+"\n\n否 · 在线："+onlineText+"\n\n取消 · 保留当前译文","选择双候选",MessageBoxButton.YesNoCancel);
+   if(choice!=MessageBoxResult.Yes&&choice!=MessageBoxResult.No)return;
+   if(row!=focus||row.Locked||before!=row.Target||Box("ProofText").Text!=(before??""))return;
+   string value=choice==MessageBoxResult.Yes?offline:online;
+   if(value==null)return;
+   if(Tokens(row.Text)!=Tokens(value))throw new IOException("候选控制符不一致，请手动校对。");
+   Change(row,value);ShowProof();Checkpoint();proof.Items.Refresh();
+  }catch(Exception e){Say(e.Message);}
  }
 }

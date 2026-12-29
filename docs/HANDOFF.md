@@ -111,3 +111,6 @@ DeepSeek Flash 本机连接通过，TestSakuPair.ps1 -OnlineSamples 2 返回两�
 - **隐私与版权**：严禁将 API Key、UUID、Bangumi Token、游戏原文、截图、存档或商业引擎二进制提交至 Git。历史对话中曾出现旧 DeepSeek API Key / UUID，提醒用户后台轮换。
 - **Playnite 与工作区**：不要卸载用户的 Playnite 插件或删除其 11 个本地游戏条目；不要改动 `Saku Saku` `.xp3` 或覆盖既有存档备份。
 - **额度纪律**：开工与切换阶段先查 `cat-quota-panel_quota:get_quota_status`，`<10%` 立即停扩并更新本文件交接。
+
+## 预览版 4 交接状态
+鱼鱼候选载入、锁定映射导出已接入校对页。龙龙补充定位校验，改用局部按钮事件。隔离目录打包及安装卸载、Launcher、PatchRoundtrip、Api 通过。D 盘直接构建的安装测试失败，采用本地隔离目录同源构建并验证哈希。未通过连续 HOOK 和原生文本替换验收。龙龙在 11% 提前向 Antigravity 猫猫下达接续任务，CLI 回执以会话为准。

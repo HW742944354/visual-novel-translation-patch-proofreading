@@ -78,6 +78,8 @@ partial class App {
   return updates.Count;
  }
  static void SetupProof(){
+  Btn("ExportLockedMap").Click+=delegate{ExportLockedMap();};
+  Btn("LoadAlignedCandidates").Click+=delegate{LoadAlignedCandidates();};
   Btn("CompareLine").Click+=delegate{CompareLine();};
   Btn("SetSub").Click+=delegate{Flush();SubtitleAction(false);};
   Btn("UnsetSub").Click+=delegate{SubtitleAction(true);};

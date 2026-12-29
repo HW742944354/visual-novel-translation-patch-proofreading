@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -104,7 +104,7 @@ public static class AlignedPatch {
    if(entry.Order<=last)throw new IOException("候选采集顺序无效："+entry.Order);
    var row=project.Rows[entry.Order-1];
    if(row==null)throw new IOException("工程记录行无效："+entry.Order);
-   if(!String.Equals(row.Text??"",entry.Text??"",StringComparison.Ordinal)||
+   if(!String.Equals(row.Location??"",entry.Location??"",StringComparison.Ordinal)||!String.Equals(row.Text??"",entry.Text??"",StringComparison.Ordinal)||
       !String.Equals(row.Role??"",entry.Role??"",StringComparison.Ordinal))
     throw new IOException("候选与工程原文或角色不一致："+entry.Order);
    if(!seen.Add(AlignmentKey(entry.Order,entry.Text,entry.Role)))
