@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
@@ -8,11 +8,11 @@ using System.Web.Script.Serialization;
 partial class App {
  static Extraction current;
  static DataGrid grid;
- static async void Extract(bool scan){
+ static async void Extract(bool scan,string folder=null){
   string path=Selected;
   string[] files=null;
   if(scan){
-   if(path==null){Say("请先在游戏库选择游戏。");return;}
+   if(path==null&&folder==null){Say("请先在游戏库选择游戏。");return;}
   }else{
    var dialog=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter="文本资源|*.rpy;*.ks;*.json;*.csv;*.txt"};
    if(dialog.ShowDialog(w)!=true)return;
@@ -22,18 +22,19 @@ partial class App {
   Flush();
   if(busy||!Checkpoint())return;Page(4);focus=null;proof.ItemsSource=null;projectFile=null;
   Btn("OpenProject").IsEnabled=Btn("Scan").IsEnabled=Btn("Import").IsEnabled=Btn("Export").IsEnabled=false;
+  xpFolder=folder;
   grid.ItemsSource=null;current=null;
   var summary=Get<TextBlock>("Summary");
   summary.Text="正在读取本地资源…";summary.ToolTip=null;
   try{
    current=await Task.Run(delegate{
-    if(scan)return Extraction.Scan(Path.GetDirectoryName(path));
+    if(scan)return Extraction.Scan(folder??Path.GetDirectoryName(path));
     var result=new Extraction();
     foreach(string f in files)result.Read(f,f,false);
     return result;
    });
    grid.ItemsSource=current.Rows;
-   summary.Text=(scan?Path.GetFileName(path)+"   /   ":"")+current.Engine+"    ·    "+current.Rows.Count+" 条"+
+   summary.Text=(folder!=null?folder+" / ":scan?Path.GetFileName(path)+"   /   ":"")+current.Engine+"    ·    "+current.Rows.Count+" 条"+
     (current.Errors.Count>0?"    ·    "+current.Errors.Count+" 项异常，悬停查看":current.Engine.Contains("XP3")?"    ·    未发现明文脚本，请从游戏库进入实时翻译。":current.Rows.Count==0?"    ·    未发现可读对白，可手动导入源码":"");
    if(current.Errors.Count>0)summary.ToolTip=String.Join("\n",current.Errors);
    Btn("Export").IsEnabled=current.Rows.Count>0;

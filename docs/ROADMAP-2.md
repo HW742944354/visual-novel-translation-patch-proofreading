@@ -8,3 +8,9 @@
 - 2.0 折叠高级设置、缩减发行包。完整游戏和完整实机补丁两项验收通过才发布正式版。
 
 参考 [LunaTranslator](https://github.com/HIllya51/LunaTranslator) 的输入与翻译引擎分离设计。模型来自 [Argos Translate](https://github.com/argosopentech/argos-translate)，使用 SentencePiece 和 CTranslate2 CPU 推理，不打包权重。
+
+## 1.8 补丁工作副本
+
+明文目录可直接扫描。RPG Maker 新增 Actors、Classes、Skills、Items、Weapons、Armors、Enemies、States 的名称等字段。KAG 按标签分段，支持 UTF-8 的简单对白。旧 KS 工程需重新扫描，嵌套指令与复杂脚本须人工复核。
+
+XP3 需要 Python 3.12。选择提取 XP3 → 在工作副本翻译、校对 → 生成并安装 .vnpatch 到该副本 → 导出为新 XP3 → 退出工作副本。只封装有 .vn-original 备份的已修改脚本。副本保留在本地 VNTranslate/xp-*。不覆盖原包，不自动部署。独立游戏副本还需验证补丁命名、加载优先级、字体与存档。仅支持单索引、标准 Adler32、无保护 UTF-8 KS；特殊索引、加密、签名档案不处理。Saku 实测遇到不支持的索引。tests/TestPatchRoundtrip.ps1 仅验合成文件。

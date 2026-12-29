@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -14,7 +14,7 @@ public class PatchFile {
 partial class App {
  static string Hash(byte[] bytes){using(var h=SHA256.Create())return Convert.ToBase64String(h.ComputeHash(bytes));}
  static string SafePath(string root,string name){
-  if(!Regex.IsMatch(name,@"\A(?:(?:www\\)?data\\(?:Map\d+|CommonEvents|Troops)\.json|game\\(?:[^<>:|?*""/\\]+\\)*[^<>:|?*""/\\]+\.rpy)\z",RegexOptions.IgnoreCase))throw new IOException("不支持的资源位置："+name);
+  if(!Regex.IsMatch(name,@"\A(?:(?:www\\)?data\\(?:Map\d+|CommonEvents|Troops|Actors|Classes|Skills|Items|Weapons|Armors|Enemies|States)\.json|(?:data\\(?:scenario|scn|script)|scenario)\\(?:[^<>:|?*""/\\]+\\)*[^<>:|?*""/\\]+\.ks|game\\(?:[^<>:|?*""/\\]+\\)*[^<>:|?*""/\\]+\.rpy)\z",RegexOptions.IgnoreCase))throw new IOException("不支持的资源位置："+name);
   foreach(var part in name.Split('\\')){
    if(part.TrimEnd(' ','.')!=part||part=="")throw new IOException("路径无效");
    root=Path.Combine(root,part);
@@ -31,7 +31,7 @@ partial class App {
    if(!index.TryGetValue(row.Location,out original)||original.Text!=row.Text)throw new Exception("版本或位置不符："+row.Location);
    if(String.IsNullOrWhiteSpace(row.Target)||Tokens(row.Target)!=Tokens(row.Text))throw new Exception("空译文或控制符不符："+row.Location);
    if(row.Text==row.Target)continue;
-   string name=row.Location.Substring(0,row.Location.LastIndexOf(fresh.Engine=="Ren'Py"?':':'#'));
+   string name=row.Location.Substring(0,row.Location.LastIndexOf(!fresh.Engine.StartsWith("RPG Maker")?':':'#'));
    if(!result.ContainsKey(name))result[name]=new PatchFile{Name=name,Hash=Hash(File.ReadAllBytes(SafePath(root,name)))};
    result[name].Lines.Add(row.Location,row.Target);
   }
@@ -44,7 +44,8 @@ partial class App {
   var bytes=File.ReadAllBytes(path);
   if(Hash(bytes)!=item.Hash)throw new IOException("文件版本不符："+item.Name);
   var json=Json();
-  bool script=path.EndsWith(".rpy",StringComparison.OrdinalIgnoreCase);
+  bool ks=path.EndsWith(".ks",StringComparison.OrdinalIgnoreCase);
+  bool script=ks||path.EndsWith(".rpy",StringComparison.OrdinalIgnoreCase);
   var valid=new Extraction();valid.Read(path,item.Name,!script);
   var map=valid.Rows.ToDictionary(x=>x.Location);
   bool bom=bytes.Length>=3&&bytes[0]==239&&bytes[1]==187&&bytes[2]==191;
@@ -55,7 +56,16 @@ partial class App {
    var row=map[pair.Key];var value=pair.Value;
    if(String.IsNullOrWhiteSpace(value)||Tokens(row.Text)!=Tokens(value)||value.Contains("\0"))throw new IOException("格式不匹配："+pair.Key);
    var pos=pair.Key.Substring(item.Name.Length+1);
-   if(script){
+   if(ks){
+    var coords=pos.Split('.');
+    int index=(int.Parse(coords[0])-1)*2, part=int.Parse(coords[1]);
+    var parts=Regex.Split(lines[index],@"(\[[^\[\]]*\])");
+    if(value.IndexOfAny(new[]{'\n','\r','[',']'})>=0||";*@#".Contains(value.TrimStart()[0]))throw new IOException("KAG 特殊字符："+pair.Key);
+    string original=parts[part];
+    if(original.Trim()!=row.Text)throw new IOException("KAG 定位失败");
+    parts[part]=original.Replace(row.Text,value);
+    lines[index]=String.Concat(parts);
+   }else if(script){
     int i=(Int32.Parse(pos)-1)*2;
     var m=Extraction.Speech.Match(lines[i]);var group=m.Groups["line"];
     if(!m.Success||value.IndexOfAny(new[]{'\n','\r'})>=0||value.Contains(m.Groups["q"].Value)||value.EndsWith("\\")||
@@ -66,7 +76,8 @@ partial class App {
     var keys=pos.TrimStart('/').Split('/');
     object node=data;
     foreach(var key in keys.Take(keys.Length-1))node=node is object[]?((object[])node)[int.Parse(key)]:((Dictionary<string,object>)node)[key.Replace("~1","/").Replace("~0","~")];
-    ((object[])node)[int.Parse(keys.Last())]=value;
+    if(node is object[])((object[])node)[int.Parse(keys.Last())]=value;
+    else ((Dictionary<string,object>)node)[keys.Last()]=value;
    }
   }
   return Encoding.UTF8.GetBytes((bom?"\uFEFF":"")+(script?String.Concat(lines):json.Serialize(data)));
@@ -101,8 +112,8 @@ partial class App {
  }
  static void PatchAction(int action){
   try{
-   if(busy||Selected==null||running.ContainsKey(Selected)){Say("请先在游戏库选择已关闭的游戏。");return;}
-   string root=Path.GetDirectoryName(Selected);
+   if(busy||!Btn("Scan").IsEnabled||(xpFolder==null&&(Selected==null||running.ContainsKey(Selected)))){Say("请先在游戏库选择已关闭的游戏。");return;}
+   string root=xpFolder??Path.GetDirectoryName(Selected);
    if(action==0){
     if(!Ready())return;
     var items=Build(root,current);
@@ -118,7 +129,40 @@ partial class App {
    Install(root,patch,action==2);Say(action==1?"补丁已安装，请保留补丁文件以便恢复。":"已恢复原版。");
   }catch(Exception e){Say(e.Message);}
  }
+ static string xpFolder;
+ static void Archive(bool pack){
+  try{
+   if(busy||watcher.IsEnabled||fetching||!Btn("Scan").IsEnabled)return;
+   string source,target;
+   if(pack){
+    if(xpFolder==null)throw new IOException("请先提取 XP3 并在工作副本安装差异补丁。");
+    var save=new Microsoft.Win32.SaveFileDialog{Filter="XP3|*.xp3",FileName="patch.xp3"};
+    if(save.ShowDialog(w)!=true)return;
+    target=save.FileName;source=xpFolder;
+   }else{
+    var open=new Microsoft.Win32.OpenFileDialog{Filter="XP3|*.xp3"};
+    if(open.ShowDialog(w)!=true)return;
+    source=open.FileName;target=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VNTranslate","xp-"+Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(Path.GetDirectoryName(target));
+   }
+   string script=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".py");
+   try{
+    using(var s=typeof(App).Assembly.GetManifestResourceStream("xp3.py"))
+    using(var f=new FileStream(script,FileMode.CreateNew))s.CopyTo(f);
+    var info=new System.Diagnostics.ProcessStartInfo("py.exe","-3.12 -I \""+script+"\" "+(pack?"pack":"extract")+" \""+source+"\" \""+target+"\""){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true};
+    using(var proc=System.Diagnostics.Process.Start(info)){
+     string err=proc.StandardError.ReadToEnd();proc.WaitForExit();
+     if(proc.ExitCode!=0)throw new IOException("仅支持标准未保护 UTF-8 KS，输出须为新文件。"+err.Trim().Split('\n').Last());
+    }
+   }finally{File.Delete(script);}
+   if(pack)Say("已导出覆盖包，请在测试副本验证加载顺序。");
+   else Extract(true,target);
+  }catch(Exception e){Say(e.Message);}
+ }
  static void SetupPatch(){
+  Btn("XpRead").Click+=delegate{Archive(false);};
+  Btn("XpWrite").Click+=delegate{Archive(true);};
+  Btn("XpLeave").Click+=delegate{if(!busy&&Btn("Scan").IsEnabled){xpFolder=null;Say("已退出工作副本，补丁目标恢复为游戏库所选游戏。");}};
   Btn("BuildPatch").Click+=delegate{PatchAction(0);};
   Btn("ApplyPatch").Click+=delegate{PatchAction(1);};
   Btn("Restore").Click+=delegate{PatchAction(2);};

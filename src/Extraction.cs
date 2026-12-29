@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
@@ -35,7 +35,7 @@ public class Extraction {
    return;
   }
   var list=item as object[];
-  if(list==null){if(!rpg)Add(id,"文本",item as string);return;}
+  if(list==null){if(!rpg||Regex.IsMatch(id,@"(?:Actors|Classes|Skills|Items|Weapons|Armors|Enemies|States)\.json#/\d+/(name|nickname|description|profile|message[1-4])$",RegexOptions.IgnoreCase))Add(id,"文本",item as string);return;}
   string speaker="对白";
   for(int i=0;i<list.Length;i++){
    string pos=id+"/"+i;
@@ -77,7 +77,12 @@ public class Extraction {
      if(Regex.IsMatch(line,@"^(\[|@)(endscript|endhtml|endmacro)\b")){script=false;continue;}
      if(script||line==""||";*@".IndexOf(line[0])>=0)continue;
      if(line.StartsWith("#")){speaker=line.Substring(1).Split(':')[0];continue;}
-     Add(name+":"+n,speaker,Regex.Replace(line,@"\[[^\]]+\]","").Trim());
+     if(Regex.IsMatch(raw,@"\[(?:iscript|macro|html)\b",RegexOptions.IgnoreCase))continue;
+     var parts=Regex.Split(raw,@"(\[[^\[\]]*\])");
+     for(int i=0;i<parts.Length;i+=2){
+      if(parts[i].IndexOfAny(new[]{'[',']'})>=0)continue;
+      Add(name+":"+n+"."+i,speaker,parts[i].Trim());
+     }
     }
    }else if(ext==".txt"||ext==".rpy"){
     int n=0;
@@ -116,7 +121,7 @@ public class Extraction {
    if(!Directory.Exists(data)){result.Errors.Add("缺少 data 目录");return result;}
    foreach(string path in Directory.GetFiles(data,"*.json")){
     string name=Path.GetFileName(path);
-    if(Regex.IsMatch(name,@"^(Map\d+|CommonEvents|Troops)\.json$",RegexOptions.IgnoreCase))
+    if(Regex.IsMatch(name,@"^(Map\d+|CommonEvents|Troops|Actors|Classes|Skills|Items|Weapons|Armors|Enemies|States)\.json$",RegexOptions.IgnoreCase))
      result.Read(path,path.Substring(root.Length+1),true);
    }
    return result;
@@ -134,8 +139,8 @@ public class Extraction {
      result.Engine="TyranoScript / KAG";result.Read(ks,ks.Substring(root.Length+1),false);
     }
    }
-   if(result.Rows.Count>0)return result;
-  }
+   }
+  if(result.Rows.Count>0)return result;
   if(Directory.Exists(game)){
    var pending=new Stack<string>();pending.Push(game);
    while(pending.Count>0){
