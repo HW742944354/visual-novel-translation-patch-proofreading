@@ -19,18 +19,106 @@ partial class App {
  static bool fetching,paused;
  static byte[] lastSig,lastSpeakerSig;
  static CancellationTokenSource liveCts;
- static string inflightText,currentSpeakerSrc="",currentSpeakerTarget="";
+ static string inflightText,currentSpeakerSrc="",currentSpeakerTarget="",currentLineKind="spoken",lastSpokenSrc="",lastSpokenTarget="";
+ static bool askRoleTag;
  static Profile liveProfile;
  static Dictionary<string,string> liveMemory=new Dictionary<string,string>();
  static Dictionary<string,string> fastMemory=new Dictionary<string,string>();
  static Dictionary<string,string> speakerMemory=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
  static HashSet<string> canonicalKeys=new HashSet<string>();
  static List<string> recentLines=new List<string>();
- static void ResetSpeaker(){currentSpeakerSrc="";currentSpeakerTarget="";lastSpeakerSig=null;if(w!=null)Display();}
- static string CurrentSpeakerDisplay(){return !String.IsNullOrEmpty(currentSpeakerTarget)?currentSpeakerTarget:currentSpeakerSrc;}
+ static void ResetSpeaker(){
+  currentSpeakerSrc="";currentSpeakerTarget="";lastSpokenSrc="";lastSpokenTarget="";
+  currentLineKind="spoken";askRoleTag=false;lastSpeakerSig=null;
+  if(w!=null)Display();
+ }
+ static string CurrentRoleBadge(){
+  string name=!String.IsNullOrEmpty(currentSpeakerTarget)?currentSpeakerTarget:currentSpeakerSrc;
+  if(currentLineKind=="thought")return String.IsNullOrEmpty(name)?"心声":(name+" · 心声");
+  if(currentLineKind=="narration")return "旁白";
+  return String.IsNullOrEmpty(name)?"":name;
+ }
+ static string CurrentSpeakerDisplay(){return CurrentRoleBadge();}
  static string NormalizeSpeakerKey(string name){
   if(String.IsNullOrWhiteSpace(name))return "";
-  return System.Text.RegularExpressions.Regex.Replace(name.Trim(),@"[「」『』\[\]\|:：。.\s]+","").Trim();
+  return System.Text.RegularExpressions.Regex.Replace(name.Trim(),@"[「」『』\[\]\|:：。.\s+*~^•●◦○·€£¥¢®©™§°¤!?—–-]+","").Trim();
+ }
+ static bool IsThoughtBracket(string text){
+  string t=(text??"").Trim();
+  return t.Length>=3&&((t.StartsWith("(")&&t.EndsWith(")"))||(t.StartsWith("（")&&t.EndsWith("）")));
+ }
+ static bool IsSpokenQuote(string text){
+  string t=(text??"").Trim();
+  if(t.Length==0)return false;
+  if(t.StartsWith("「")||t.StartsWith("『")||t.StartsWith("“")||t.StartsWith("\""))return true;
+  if(t.EndsWith("」")||t.EndsWith("』")||t.EndsWith("”"))return true;
+  if((t.StartsWith("...")||t.StartsWith("…"))&&(t.Contains("」")||t.Contains("』")))return true;
+  return false;
+ }
+ static string StripRoleTag(string raw,bool streaming,out string detectedKind){
+  detectedKind=null;
+  if(String.IsNullOrEmpty(raw))return "";
+  string s=raw.TrimStart();
+  if(s.StartsWith("[旁白]")||s.StartsWith("【旁白】")){detectedKind="narration";return s.Substring(4).TrimStart();}
+  if(s.StartsWith("[心声]")||s.StartsWith("【心声】")){detectedKind="thought";return s.Substring(4).TrimStart();}
+  if(s.StartsWith("[对白]")||s.StartsWith("【对白】")){detectedKind="spoken";return s.Substring(4).TrimStart();}
+  // Hide incomplete leading tag prefix while SSE is streaming first 1-3 characters
+  if(streaming&&s.Length<=4&&(s.StartsWith("[")||s.StartsWith("【")))return "";
+  return raw;
+ }
+ static string ResolveSpeakerName(string clean,out bool needsTranslate){
+  needsTranslate=false;
+  string mapped=LookupSpeakerTerm(clean);
+  if(String.IsNullOrEmpty(mapped))speakerMemory.TryGetValue(clean,out mapped);
+  if(String.IsNullOrEmpty(mapped)&&liveProfile!=null){
+   mapped=Memory.Access(Database,liveProfile,"NAME::"+clean.ToLowerInvariant(),null);
+   if(String.IsNullOrEmpty(mapped))mapped=Memory.Access(Database,liveProfile,"NAME::"+clean,null);
+  }
+  if(!String.IsNullOrEmpty(mapped)){
+   mapped=NormalizeSpeakerKey(mapped);
+   speakerMemory[clean]=mapped;SaveSessionTerm(clean,mapped);
+   return mapped;
+  }
+  needsTranslate=true;
+  return clean;
+ }
+ static void UpdateSpeaker(string rawName){
+  if(String.IsNullOrWhiteSpace(rawName))return;
+  string clean=NormalizeSpeakerKey(rawName);
+  if(clean.Length==0)return;
+  if(String.Equals(clean,currentSpeakerSrc,StringComparison.OrdinalIgnoreCase)&&!String.IsNullOrEmpty(currentSpeakerTarget)){
+   lastSpokenSrc=currentSpeakerSrc;lastSpokenTarget=currentSpeakerTarget;
+   return;
+  }
+  bool needTr;
+  currentSpeakerSrc=clean;
+  currentSpeakerTarget=ResolveSpeakerName(clean,out needTr);
+  lastSpokenSrc=currentSpeakerSrc;lastSpokenTarget=currentSpeakerTarget;
+  if(w!=null)Display();
+  if(needTr&&liveProfile!=null&&watcher.IsEnabled)TranslateSpeakerAsync(clean,epoch);
+ }
+ static void ClassifyAndApplySpeaker(string text,string capturedSpeaker){
+  askRoleTag=false;
+  bool hasSpk=!String.IsNullOrWhiteSpace(capturedSpeaker);
+  bool thought=IsThoughtBracket(text);
+  bool quote=IsSpokenQuote(text);
+  if(hasSpk){
+   UpdateSpeaker(capturedSpeaker);
+   currentLineKind=thought?"thought":"spoken";
+  }else if(thought){
+   currentSpeakerSrc="";currentSpeakerTarget="";
+   currentLineKind="thought";
+  }else if(quote){
+   // Only carry over the last spoken character for actual quoted dialogue continuations
+   currentSpeakerSrc=lastSpokenSrc;currentSpeakerTarget=lastSpokenTarget;
+   currentLineKind="spoken";
+  }else{
+   // Plain unquoted text with empty nameplate -> narration/inner monologue (never carry over previous speaker!)
+   currentSpeakerSrc="";currentSpeakerTarget="";
+   currentLineKind="narration";
+   askRoleTag=p.SmartRole;
+  }
+  if(w!=null)Display();
  }
  static string LookupSpeakerTerm(string name){
   string norm=NormalizeSpeakerKey(name);
@@ -44,34 +132,17 @@ partial class App {
   }
   return null;
  }
- static void UpdateSpeaker(string rawName){
-  if(String.IsNullOrWhiteSpace(rawName))return;
-  string clean=NormalizeSpeakerKey(rawName);
-  if(clean.Length==0)return;
-  if(String.Equals(clean,currentSpeakerSrc,StringComparison.OrdinalIgnoreCase)&&!String.IsNullOrEmpty(currentSpeakerTarget))return;
-  currentSpeakerSrc=clean;
-  string mapped=LookupSpeakerTerm(clean);
-  if(String.IsNullOrEmpty(mapped))speakerMemory.TryGetValue(clean,out mapped);
-  if(String.IsNullOrEmpty(mapped)&&liveProfile!=null){
-   mapped=Memory.Access(Database,liveProfile,"NAME::"+clean.ToLowerInvariant(),null);
-   if(String.IsNullOrEmpty(mapped))mapped=Memory.Access(Database,liveProfile,"NAME::"+clean,null);
-  }
-  if(!String.IsNullOrEmpty(mapped)){
-   currentSpeakerTarget=mapped;speakerMemory[clean]=mapped;SaveSessionTerm(clean,mapped);Display();return;
-  }
-  currentSpeakerTarget=clean;Display();
-  if(liveProfile!=null&&watcher.IsEnabled)TranslateSpeakerAsync(clean,epoch);
- }
  static async void TranslateSpeakerAsync(string name,int id){
   try{
-   var prof=new Profile{Url=liveProfile.Url,Protocol=liveProfile.Protocol,BackupModel=liveProfile.BackupModel,Model=liveProfile.Model,Secret=liveProfile.Secret,MemoryScope=liveProfile.MemoryScope,Prompt="将以下视觉小说角色姓名译为固定、自然的简体中文译名（只输出中文姓名本身，如 Yuma=悠马、Yuri=由梨，不要标点、解释或括号）。"};
+   var prof=new Profile{Url=liveProfile.Url,Protocol=liveProfile.Protocol,BackupModel=liveProfile.BackupModel,Model=liveProfile.Model,Secret=liveProfile.Secret,MemoryScope=liveProfile.MemoryScope,Prompt="将以下视觉小说角色姓名译为固定、自然的简体中文译名（只输出中文姓名本身，如 Yuma=悠马、Yuri=由梨，不要标点、符号、解释或括号）。"};
    string zh=await Request(prof,name,false,CancellationToken.None);
    if(id!=epoch||String.IsNullOrWhiteSpace(zh))return;
-   zh=zh.Trim().Trim('「','」','【','】','[',']','"','\'','。','.','：',':');
+   zh=NormalizeSpeakerKey(zh);
    if(zh.Length==0||zh.Length>20)return;
    Memory.Access(Database,liveProfile,"NAME::"+name.ToLowerInvariant(),zh);
    speakerMemory[name]=zh;
    SaveSessionTerm(name,zh);
+   if(String.Equals(lastSpokenSrc,name,StringComparison.OrdinalIgnoreCase))lastSpokenTarget=zh;
    if(String.Equals(currentSpeakerSrc,name,StringComparison.OrdinalIgnoreCase)){currentSpeakerTarget=zh;Display();}
   }catch{}
  }
@@ -129,8 +200,9 @@ partial class App {
   var hint="输入来自视觉小说 OCR，可能因阴影或花哨字体存在少量误识（如破损引号、| 误作 I、背景噪点符号或个别字母错漏）。请结合语境与前文静默推测正确原文后再译为自然简体中文，仅输出中文译文。";
   var ctx=recentLines.Count>0?"\n前文（仅供参考，不要翻译）：\n"+String.Join("\n",recentLines):"";
   var spk=!String.IsNullOrEmpty(currentSpeakerSrc)?"\n说话人："+currentSpeakerSrc+(!String.IsNullOrEmpty(currentSpeakerTarget)&&currentSpeakerTarget!=currentSpeakerSrc?"（译名："+currentSpeakerTarget+"）":""):"";
+  var roleTag=askRoleTag?"\n此句无姓名框且无引号。请在译文最开头先输出一个标签：[旁白]（客观环境/动作/时间叙述）或 [心声]（第一人称内心独白/心理活动/自言自语/情绪疑问），紧接着输出自然简体中文译文，不要额外解释。":"";
   var t=terms.Length>0?"\n术语：\n"+terms:"";
-  return new Profile{Url=liveProfile.Url,Protocol=liveProfile.Protocol,BackupModel=liveProfile.BackupModel,Model=liveProfile.Model,Secret=liveProfile.Secret,MemoryScope=liveProfile.MemoryScope,Prompt=liveProfile.Prompt+"\n"+hint+spk+t+ctx};
+  return new Profile{Url=liveProfile.Url,Protocol=liveProfile.Protocol,BackupModel=liveProfile.BackupModel,Model=liveProfile.Model,Secret=liveProfile.Secret,MemoryScope=liveProfile.MemoryScope,Prompt=liveProfile.Prompt+"\n"+hint+spk+roleTag+t+ctx};
  }
  static string Latest(string path){
   using(var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
@@ -165,6 +237,11 @@ partial class App {
    catch(OperationCanceledException){if(ct.IsCancellationRequested||id!=epoch)return;last="";throw;}
    catch{if(id==epoch&&!ct.IsCancellationRequested)last="";throw;}
    if(id!=epoch||ct.IsCancellationRequested)return;
+   if(askRoleTag){
+    string kind;
+    value=StripRoleTag(value,false,out kind);
+    if(kind!=null)currentLineKind=kind;
+   }
    Memory.Access(Database,liveProfile,text,value);
   }
   string lockedTarget;
@@ -196,24 +273,29 @@ partial class App {
   if(inflightText!=null&&(text==inflightText||IsFuzzyMatch(inflightText,text)))return;
   CancelLiveRequest();
   if(IsBound&&speakerCrop!=null){
+   string spk="";
    try{
-    string spk=await CaptureSpeakerName(true);
+    spk=await CaptureSpeakerName(true);
     if(id!=epoch)return;
-    if(!String.IsNullOrEmpty(spk))UpdateSpeaker(spk);
    }catch{}
-  }
+   ClassifyAndApplySpeaker(text,spk);
+  }else ClassifyAndApplySpeaker(text,"");
   var local=new CancellationTokenSource();
   liveCts=local;inflightText=text;
   DispatchFastTranslate(text,id,local.Token);
   DateTime lastUi=DateTime.MinValue;
   Action<string> onDelta=partial=>{
    if(local.IsCancellationRequested||id!=epoch)return;
+   string kind=null;
+   string clean=askRoleTag?StripRoleTag(partial,true,out kind):partial;
+   if(kind==null&&clean.Length==0)return;
    var now=DateTime.UtcNow;
-   if((now-lastUi).TotalMilliseconds<35)return;
+   if(kind==null&&(now-lastUi).TotalMilliseconds<35)return;
    lastUi=now;
    w.Dispatcher.BeginInvoke(new Action(delegate{
     if(local.IsCancellationRequested||id!=epoch)return;
-    Box("LiveTarget").Text=partial;Display();
+    if(kind!=null)currentLineKind=kind;
+    Box("LiveTarget").Text=clean;Display();
    }));
   };
   try{
@@ -302,7 +384,7 @@ partial class App {
      if(IsBound&&speakerCrop!=null){
       try{
        string spk=await CaptureSpeakerName(false);
-       if(id==epoch&&!String.IsNullOrEmpty(spk))UpdateSpeaker(spk);
+       if(id==epoch&&spk!=null)ClassifyAndApplySpeaker(last,spk);
       }catch{}
      }
      return;

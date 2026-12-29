@@ -221,7 +221,7 @@ partial class App {
    string value=IsRapid(lang)?await Task.Run(()=>RapidOcr.Read(raw,lang==RapidOcr.Japanese?"ja":"en",true)):
     GameCapture.Clean(await Recognize(useOutlined?OutlinedText.Prepare(raw):raw,lang));
    int conf=CurrentOcrConfidence(lang);
-   value=Regex.Replace(value??"",@"[「」『』\[\]\|•●◦○·€£¥¢®©™§°¤:：]","").Trim();
+   value=Regex.Replace(value??"",@"[「」『』\[\]\|•●◦○·€£¥¢®©™§°¤:：+*~^!?—–-]+","").Trim();
    if(conf<55||value.Length<2||value.Length>28)return "";
    if(lang==RapidOcr.English||lang==Japanese.English){
     if(Regex.Matches(value,@"[A-Za-z]").Count<2)return "";

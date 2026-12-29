@@ -7,7 +7,7 @@ using System.Xml.Serialization;
 using System.Collections.Generic;
 using System.Reflection;
 
-public class Profile { public bool OverlayClickThrough,SkipLiveConfirm,OverlayAutoFont=true,FastMtEnabled;
+public class Profile { public bool OverlayClickThrough,SkipLiveConfirm,OverlayAutoFont=true,FastMtEnabled,SmartRole=true;
  public int FastMtEngine;
  public double OverlayFontSize=21,OverlayOpacity=0.80,OverlayLeft=double.NaN,OverlayTop=double.NaN,OverlayWidth=760,OverlayHeight=155;
  public double FastLeft=double.NaN,FastTop=double.NaN,FastWidth=660,FastHeight=115;

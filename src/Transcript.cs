@@ -47,6 +47,7 @@ partial class App {
   if(String.IsNullOrWhiteSpace(next))return;
   next=next.Trim();
   currentSpeakerTarget=next;
+  if(String.Equals(lastSpokenSrc,currentSpeakerSrc,StringComparison.OrdinalIgnoreCase))lastSpokenTarget=next;
   speakerMemory[currentSpeakerSrc]=next;
   if(liveProfile!=null)Memory.Access(Database,liveProfile,"NAME::"+currentSpeakerSrc.ToLowerInvariant(),next);
   SaveSessionTerm(currentSpeakerSrc,next);

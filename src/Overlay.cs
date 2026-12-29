@@ -138,12 +138,21 @@ partial class App {
   dual.IsChecked=dual.IsChecked!=true;
   Display();
  }
+ static Brush RoleBadgeBrush(){
+  if(currentLineKind=="thought")return new SolidColorBrush(Color.FromRgb(210,168,255));
+  if(currentLineKind=="narration")return new SolidColorBrush(Color.FromRgb(184,199,217));
+  return new SolidColorBrush(Color.FromRgb(124,218,245));
+ }
  static void Display(){
-  string spk=CurrentSpeakerDisplay();
-  if(Get<TextBlock>("LiveSpeaker")!=null)Get<TextBlock>("LiveSpeaker").Text=String.IsNullOrEmpty(spk)?"说话人：—":"说话人："+spk;
+  string spk=CurrentRoleBadge();
+  var brush=RoleBadgeBrush();
+  if(Get<TextBlock>("LiveSpeaker")!=null){
+   Get<TextBlock>("LiveSpeaker").Text=String.IsNullOrEmpty(spk)?"说话人：—":spk;
+   Get<TextBlock>("LiveSpeaker").Foreground=brush;
+  }
   if(speakerLabel!=null){
    if(String.IsNullOrEmpty(spk)){speakerLabel.Text="";speakerLabel.Visibility=Visibility.Collapsed;}
-   else{speakerLabel.Text="【"+spk+"】";speakerLabel.Visibility=Visibility.Visible;}
+   else{speakerLabel.Text="【"+spk+"】";speakerLabel.Foreground=brush;speakerLabel.Visibility=Visibility.Visible;}
   }
   if(caption!=null){
    caption.Text=(Get<CheckBox>("Dual").IsChecked==true?Box("LiveSource").Text+"\n":"")+Box("LiveTarget").Text;
@@ -377,5 +386,7 @@ partial class App {
   var fastSel=Get<ComboBox>("FastEngine");
   fastSel.SelectedIndex=(p.FastMtEngine==1?1:0);
   fastSel.SelectionChanged+=delegate{p.FastMtEngine=fastSel.SelectedIndex;Save();DisplayFast(lastFastText);};
+  Get<CheckBox>("SmartRole").IsChecked=p.SmartRole;
+  Get<CheckBox>("SmartRole").Click+=delegate{p.SmartRole=Get<CheckBox>("SmartRole").IsChecked==true;Save();};
  }
 }

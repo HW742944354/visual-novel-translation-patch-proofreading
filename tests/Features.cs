@@ -132,6 +132,22 @@ partial class App {
   // Verify FastMt JSON parsers
   if(FastMt.ParseGoogle("[[[\"你好！\",\"Hello!\",null,null,1]]]")!="你好！")return 52;
   if(FastMt.ParseMyMemory("{\"responseData\":{\"translatedText\":\"早上好\"}}")!="早上好")return 52;
+  // Verify v1.5.7 role classification state machine, trailing + cleanup, and LLM role tag stripping
+  if(NormalizeSpeakerKey("Yuri+ ")!="Yuri"||NormalizeSpeakerKey("由梨+")!="由梨")return 53;
+  ResetSpeaker();
+  ClassifyAndApplySpeaker("「Hello!」","Yuma");
+  if(currentLineKind!="spoken"||CurrentRoleBadge()!="Yuma")return 54;
+  ClassifyAndApplySpeaker("...and we walked home.」","");
+  if(currentLineKind!="spoken"||CurrentRoleBadge()!="Yuma")return 54;
+  ClassifyAndApplySpeaker("The breeze felt cool along the river.","");
+  if(currentLineKind!="narration"||CurrentRoleBadge()!="旁白")return 54;
+  ClassifyAndApplySpeaker("(Did she notice me?)","");
+  if(currentLineKind!="thought"||CurrentRoleBadge()!="心声")return 54;
+  string dk;
+  if(StripRoleTag("[心声]我有点担心。",false,out dk)!="我有点担心。"||dk!="thought")return 55;
+  if(StripRoleTag("[心",true,out dk)!=""||dk!=null)return 55;
+  if(StripRoleTag("你好！",false,out dk)!="你好！"||dk!=null)return 56;
+  ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){
     g.Clear(System.Drawing.Color.White);
