@@ -1,0 +1,64 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Web.Script.Serialization;
+
+partial class App {
+ static Extraction current;
+ static DataGrid grid;
+ static async void Extract(bool scan){
+  string path=Selected;
+  string[] files=null;
+  if(scan){
+   if(path==null){Say("请先在游戏库选择游戏。");return;}
+  }else{
+   var dialog=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter="文本资源|*.rpy;*.json;*.csv;*.txt"};
+   if(dialog.ShowDialog(w)!=true)return;
+   files=dialog.FileNames;
+  }
+  Page(4);
+  Btn("Scan").IsEnabled=Btn("Import").IsEnabled=Btn("Export").IsEnabled=false;
+  grid.ItemsSource=null;current=null;
+  var summary=Get<TextBlock>("Summary");
+  summary.Text="正在读取本地资源…";summary.ToolTip=null;
+  try{
+   current=await Task.Run(delegate{
+    if(scan)return Extraction.Scan(Path.GetDirectoryName(path));
+    var result=new Extraction();
+    foreach(string f in files)result.Read(f,f,false);
+    return result;
+   });
+   grid.ItemsSource=current.Rows;
+   summary.Text=(scan?Path.GetFileName(path)+"   /   ":"")+current.Engine+"    ·    "+current.Rows.Count+" 条"+
+    (current.Errors.Count>0?"    ·    "+current.Errors.Count+" 项异常，悬停查看":current.Rows.Count==0?"    ·    未发现可读对白，可手动导入源码":"");
+   if(current.Errors.Count>0)summary.ToolTip=String.Join("\n",current.Errors);
+   Btn("Export").IsEnabled=current.Rows.Count>0;
+  }catch(Exception e){summary.Text="读取失败："+e.Message;}
+  finally{Btn("Scan").IsEnabled=Btn("Import").IsEnabled=true;}
+ }
+ static void SetupExtraction(){
+  grid=Get<DataGrid>("Segments");
+  Btn("ExtractPage").Click+=delegate{Page(4);};
+  Btn("Scan").Click+=delegate{Extract(true);};
+  Btn("Import").Click+=delegate{Extract(false);};
+  Btn("Use").Click+=delegate{
+   var seg=grid.SelectedItem as Segment;
+   if(seg==null){Say("请先选择一条文本。");return;}
+   if(Box("Input").Text.Length>0&&Box("Input").Text!=seg.Text&&MessageBox.Show("替换文本翻译页的原文及当前译文？","VNTranslate",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+   Box("Input").Text=seg.Text;Page(3);
+  };
+  Btn("Export").Click+=delegate{
+   if(current==null)return;
+   var d=new Microsoft.Win32.SaveFileDialog{Filter="提取结果|*.json",FileName="segments.json"};
+   if(d.ShowDialog(w)!=true)return;
+   try{
+    string data=new JavaScriptSerializer{MaxJsonLength=Int32.MaxValue}.Serialize(current);
+    using(var output=new StreamWriter(new FileStream(d.FileName,FileMode.CreateNew,FileAccess.Write)))output.Write(data);
+    Say("已导出 "+current.Rows.Count+" 条。");
+   }catch(IOException e){Say("请使用未占用的新文件名。"+e.Message);}
+    catch(Exception e){Say(e.Message);}
+  };
+ }
+}

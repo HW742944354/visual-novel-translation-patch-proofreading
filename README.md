@@ -1,6 +1,17 @@
 # 视觉小说翻译,补丁及校对整合软件开发
 
-VNTranslate v0.3.0 · Windows 10/11 x64，使用系统 SQLite 和 .NET Framework 4.8.1。路线图见 [PLAN.md](docs/PLAN.md)。
+VNTranslate v0.4.0 · Windows 10/11 x64，使用系统 SQLite 和 .NET Framework 4.8.1。路线图见 [PLAN.md](docs/PLAN.md)。
+
+## 目录和入口
+- dist/VNTranslate.exe 为可运行版本。源码和界面在 src，构建脚本在 scripts，独立测试在 tests，计划在 docs。
+- 游戏资源、提取结果和个人配置请放在工程之外。
+
+## 提取对白
+在游戏库添加并选中游戏主程序，点击「识别并提取」。无需启动游戏。也可在「文本提取」多选文件导入。选中行查看全文，点击「送至文本翻译」后再手动翻译。扫描本身不联网，不修改游戏文件。再次导入会替换当前列表。关闭前可导出 JSON 到新文件，包含来源、角色、原文及错误详情，手动导入会带绝对路径。
+
+- Ren'Py 扫描 game 下明文 .rpy，跳过 tl、cache 和 saves。按行识别常见角色发言、旁白和菜单项。保留脚本转义，复杂语句可能漏提或误提，不解析 .rpa 和 .rpyc。
+- RPG Maker MV/MZ 识别 www/data 或 data 下的地图、公共事件和战斗事件，提取 401 对白、405 滚动文字和 102 选项，保留控制符。无核心脚本时依据 System.json 推断系列。
+- 手动导入 TXT 按行、CSV 按非空单元格（含表头）、JSON 按字符串值读取。通用 JSON 会包含非剧情字段。建议使用 UTF-8，单文件最大 32 MB。
 
 ## 翻译一段文字
 1. 双击 dist\VNTranslate.exe，打开「翻译设置」。填写服务商提供的 OpenAI 兼容 API 根地址（含版本路径，例如 https://api.openai.com/v1）、模型名称、密钥和翻译偏好。程序自动追加 /chat/completions。支持返回非流式 choices[0].message.content 的接口。本机 HTTP 服务可以不填密钥，远程服务须使用 HTTPS。
@@ -25,6 +36,7 @@ DeepSeek 兼容接口可填写 https://api.deepseek.com 和 deepseek-flash。
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\TestApi.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\TestLauncher.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\TestExtraction.ps1
 ```
 
 测试覆盖设置持久化、示例锁定、人工修订、SQLite 缓存、请求路径与鉴权、中文响应及 HTTP 401。

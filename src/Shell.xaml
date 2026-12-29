@@ -7,8 +7,8 @@
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#16233D" Width="190" Padding="18,32"><DockPanel>
 <TextBlock DockPanel.Dock="Top" Foreground="White" FontWeight="Bold" FontSize="21" Margin="0,0,0,40">VNTranslate</TextBlock>
-<TextBlock DockPanel.Dock="Bottom" Foreground="#A1B8E8" FontSize="13">LOCAL   /   v0.3.0</TextBlock>
-<StackPanel><Button Name="Library" Content="游戏库"/><Button Name="TranslatePage" Content="文本翻译"/><Button Name="Review" Content="校对工作台"/><Button Name="Settings" Content="翻译设置"/></StackPanel>
+<TextBlock DockPanel.Dock="Bottom" Foreground="#A1B8E8" FontSize="13">LOCAL   /   v0.4.0</TextBlock>
+<StackPanel><Button Name="Library" Content="游戏库"/><Button Name="ExtractPage" Content="文本提取"/><Button Name="TranslatePage" Content="文本翻译"/><Button Name="Review" Content="校对工作台"/><Button Name="Settings" Content="翻译设置"/></StackPanel>
 </DockPanel></Border>
 <DockPanel Margin="32">
 <TextBlock Name="Heading" DockPanel.Dock="Top" FontSize="28" FontWeight="Bold" Margin="0,0,0,18"/>
@@ -19,8 +19,26 @@
 <TextBlock Foreground="#AED9FF" FontSize="13">游戏详情    /    PLAY TIME</TextBlock>
 <TextBlock Name="GameName" Foreground="White" FontSize="25" TextTrimming="CharacterEllipsis" Margin="0,8"/><TextBlock Name="Stats" Foreground="#DBE9FF" Margin="0,0,0,12"/>
 <Button Name="Launch" HorizontalAlignment="Left"/></StackPanel></Border>
-<StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10"><Button Name="Add" Content="＋ 添加游戏"/><Button Name="Remove" Background="#576B89" Content="移出列表"/></StackPanel>
+<StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10"><Button Name="Add" Content="＋ 添加游戏"/><Button Name="Scan" Content="识别并提取"/><Button Name="Remove" Background="#576B89" Content="移出列表"/></StackPanel>
 <Button DockPanel.Dock="Bottom" Name="Demo" HorizontalAlignment="Left" Background="#526681" Content="校对示例 · 雨后的车站 →"/><Grid><ListBox Name="Titles"><ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Padding="10"/></DataTemplate></ListBox.ItemTemplate></ListBox><TextBlock Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="#60728B">尚未添加游戏。选择本地 EXE 即可登记路径。</TextBlock></Grid>
+</DockPanel>
+<DockPanel Name="ExtractionPanel">
+<StackPanel DockPanel.Dock="Top">
+<TextBlock Text="在游戏库选择 EXE 后点击「识别并提取」，或直接导入 RPY、TXT、CSV、JSON。" TextWrapping="Wrap"/>
+<StackPanel Orientation="Horizontal" Margin="0,12">
+<Button Name="Import" Content="导入文件"/>
+<Button Name="Use" Content="送至文本翻译"/>
+<Button Name="Export" Content="导出 JSON" Background="#526681" IsEnabled="False"/>
+</StackPanel>
+<TextBlock Name="Summary" Text="尚未加载资源" TextWrapping="Wrap" Foreground="#365ACD" Margin="0,0,0,12"/>
+</StackPanel>
+<TextBox DockPanel.Dock="Bottom" IsReadOnly="True" Height="68" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Text="{Binding SelectedItem.Text, ElementName=Segments, Mode=OneWay}"/><DataGrid Name="Segments" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#EEF1FA" RowHeight="36" ColumnHeaderHeight="36" Background="White" BorderThickness="0">
+<DataGrid.Columns>
+<DataGridTextColumn Header="来源与位置" Binding="{Binding Location}" Width="2*"/>
+<DataGridTextColumn Header="角色 / 类型" Binding="{Binding Role}" Width="100"/>
+<DataGridTextColumn Header="原文" Binding="{Binding Text}" Width="3*"/>
+</DataGrid.Columns>
+</DataGrid>
 </DockPanel>
 <DockPanel Name="Editor">
 <TextBlock Name="Count" DockPanel.Dock="Top" Margin="0,0,0,14"/>
