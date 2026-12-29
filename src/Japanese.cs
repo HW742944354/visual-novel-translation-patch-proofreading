@@ -17,6 +17,7 @@ static class Japanese {
  public static bool HasEnglish {get{return File.Exists(english);}}
  static string active;
  static IntPtr api;public static int Confidence{get;private set;}
+ public static void SetConfidence(int value){Confidence=value;}
  [DllImport(Lib)] static extern int TessBaseAPIMeanTextConf(IntPtr h);
  [DllImport("kernel32",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr LoadLibraryEx(string file,IntPtr zero,uint flags);
  [DllImport(Lib)] static extern IntPtr TessBaseAPICreate();

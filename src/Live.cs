@@ -14,13 +14,35 @@ partial class App {
  static string streamPath,last="",sessionGame;
  static Window overlay;
  static TextBlock caption;
- static int epoch,transientErrors;
+ static int epoch,transientErrors,candidateConf;
  static bool fetching;
  static Profile liveProfile;
  static Dictionary<string,string> liveMemory=new Dictionary<string,string>();
+ static List<string> recentLines=new List<string>();
  static void LiveStatus(string message){Get<TextBlock>("LiveState").Text=message;}
  static void StopLive(){
-  sessionGame=null;candidate=null;transientErrors=0;watcher.Stop();epoch++;last="";Btn("Watch").Content="开始监听";LiveStatus("已停止");
+  sessionGame=null;candidate=null;candidateConf=0;transientErrors=0;watcher.Stop();epoch++;last="";recentLines.Clear();Btn("Watch").Content="开始监听";LiveStatus("已停止");
+ }
+ static string FindFuzzyMemory(string text){
+  if(String.IsNullOrEmpty(text)||text.Length<12)return null;
+  string best=null;double bestSim=0.90;
+  foreach(var kv in liveMemory){
+   if(Math.Abs(kv.Key.Length-text.Length)>2)continue;
+   int d=OutlinedText.EditDistance(kv.Key,text);
+   if(d<=2){
+    double sim=1.0-(double)d/Math.Max(kv.Key.Length,text.Length);
+    if(sim>=bestSim){bestSim=sim;best=kv.Value;}
+   }
+  }
+  return best;
+ }
+ static Profile LiveRequestProfile(string text){
+  if(!(IsBound||streamPath=="OCR"))return liveProfile;
+  var terms=String.Join("\n",((p.GlobalTerms??"")+"\n"+(session!=null?session.Terms??"":"")).Split('\n').Where(x=>x.Contains("=")&&text.Contains(x.Split('=')[0].Trim())));
+  var hint="输入来自视觉小说 OCR，可能因阴影或花哨字体存在少量误识（如破损引号、| 误作 I、背景噪点符号或个别字母错漏）。请结合语境与前文静默推测正确原文后再译为自然简体中文，仅输出中文译文。";
+  var ctx=recentLines.Count>0?"\n前文（仅供参考，不要翻译）：\n"+String.Join("\n",recentLines):"";
+  var t=terms.Length>0?"\n术语：\n"+terms:"";
+  return new Profile{Url=liveProfile.Url,Protocol=liveProfile.Protocol,BackupModel=liveProfile.BackupModel,Model=liveProfile.Model,Secret=liveProfile.Secret,MemoryScope=liveProfile.MemoryScope,Prompt=liveProfile.Prompt+"\n"+hint+t+ctx};
  }
  static string Latest(string path){
   using(var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
@@ -42,19 +64,28 @@ partial class App {
  }
  static async Task Receive(string text,int id,Func<Profile,string,bool,Task<string>> request){
   if(String.IsNullOrWhiteSpace(text)||text==last||id!=epoch)return;
+  if((IsBound||streamPath=="OCR")&&!String.IsNullOrEmpty(last)&&text.Length>=12&&OutlinedText.EditDistance(last,text)<=2&&OutlinedText.Similarity(last,text)>=0.90)return;
   last=text;Box("LiveSource").Text=text;Box("LiveTarget").Clear();Display();
-  string value;
-  if(!liveMemory.TryGetValue(text,out value))value=Memory.Access(Database,liveProfile,text,null);
+  string value;bool fuzzyHit=false;
+  if(!liveMemory.TryGetValue(text,out value)){
+   if(IsBound||streamPath=="OCR"){value=FindFuzzyMemory(text);fuzzyHit=value!=null;}
+   if(value==null)value=Memory.Access(Database,liveProfile,text,null);
+  }
   if(value==null){
    LiveStatus("正在翻译…");
-   try{value=await request(liveProfile,text,false);}
+   var reqProfile=LiveRequestProfile(text);
+   try{value=await request(reqProfile,text,false);}
    catch{if(id==epoch)last="";throw;}
    if(id!=epoch)return;
    Memory.Access(Database,liveProfile,text,value);
   }
   string lockedTarget;
-  if(!StoreLine(text,value,false,out lockedTarget)&&lockedTarget!=null)value=lockedTarget;
-  liveMemory[text]=value;Box("LiveTarget").Text=value;Display();LiveStatus("正在监听 · "+liveProfile.Model);
+  if(!fuzzyHit&&!StoreLine(text,value,false,out lockedTarget)&&lockedTarget!=null)value=lockedTarget;
+  liveMemory[text]=value;
+  if(recentLines.Count==0||OutlinedText.Similarity(recentLines[recentLines.Count-1],text)<0.90){
+   recentLines.Add(text);if(recentLines.Count>2)recentLines.RemoveAt(0);
+  }
+  Box("LiveTarget").Text=value;Display();LiveStatus("正在监听 · "+liveProfile.Model+(fuzzyHit?" · 相似复用":""));
  }
  static async Task<string> SourceText(){if(IsBound)return await GameText(false);if(streamPath=="OCR")return await ReadScreen();await Task.Yield();return Latest(streamPath);}
  static void StartLive(bool launch){
@@ -114,8 +145,18 @@ partial class App {
     if(id!=epoch)return;
     transientErrors=0;
     if(IsBound||streamPath=="OCR"){
-     if(input!=candidate){candidate=input;LiveStatus("等待画面稳定…");return;}
-     if(String.IsNullOrWhiteSpace(input)){if(caption!=null)caption.Text="";last="";LiveStatus("等待对白…");return;}
+     int conf=Stats(boundGame)!=null&&IsBound&&Stats(boundGame).Ocr==Japanese.English?Japanese.Confidence:80;
+     if(String.IsNullOrWhiteSpace(input)){
+      if(!String.IsNullOrWhiteSpace(candidate)){candidate=null;candidateConf=0;LiveStatus("等待画面稳定…");return;}
+      if(caption!=null)caption.Text="";last="";LiveStatus("等待对白…");return;
+     }
+     bool nearMatch=candidate!=null&&OutlinedText.EditDistance(input,candidate)<=2&&OutlinedText.Similarity(input,candidate)>=0.88;
+     if(input!=candidate&&!nearMatch){candidate=input;candidateConf=conf;LiveStatus("等待画面稳定…");return;}
+     if(nearMatch){
+      int curScore=conf-OutlinedText.OddPenalty(input);
+      int prevScore=candidateConf-OutlinedText.OddPenalty(candidate);
+      if(prevScore>curScore)input=candidate;else{candidate=input;candidateConf=conf;}
+     }
     }
     await Receive(input,id,Request);
    }
@@ -124,7 +165,7 @@ partial class App {
      bool waiting=IsBound&&(e.Message.StartsWith("游戏窗口未就绪")||e.Message.StartsWith("等待选定游戏启动"));
      bool transient=IsBound&&(e.Message.StartsWith("无法获取游戏画面")||e.Message.StartsWith("无法获取游戏客户区"));
      if(waiting){transientErrors=0;LiveStatus(e.Message);}
-     else if(transient&&++transientErrors<3){LiveStatus(e.Message+"（重试 "+transientErrors+"/3）");}
+     else if(transient&&++transientErrors<5){LiveStatus(e.Message+"（重试 "+transientErrors+"/5）");}
      else{StopLive();LiveStatus(e.Message);}
     }
    }

@@ -17,7 +17,9 @@ $cases=@(
     @{ Name='Warm pink tinted outlined'; Bg=[Drawing.Color]::FromArgb(140,175,205); Fill=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(255,220,228)); Outline=[Drawing.Color]::FromArgb(70,35,45); Text='Wait for me at the corner.'; Icon=$false; Expect='Wait for me at the corner.'; MinConf=80 },
     @{ Name='Blue speaker outlined'; Bg=[Drawing.Color]::FromArgb(140,175,205); Fill=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(185,225,255)); Outline=[Drawing.Color]::FromArgb(20,40,70); Text='Sakura: Are you ready yet?'; Icon=$false; Expect='Sakura: Are you ready yet?'; MinConf=80 },
     @{ Name='Pale gold choice outlined'; Bg=[Drawing.Color]::FromArgb(140,175,205); Fill=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(255,240,160)); Outline=[Drawing.Color]::FromArgb(70,50,20); Text='Follow her to the roof.'; Icon=$false; Expect='Follow her to the roof.'; MinConf=80 },
-    @{ Name='White NO outline dark bg'; Bg=[Drawing.Color]::FromArgb(25,35,55); Fill=[Drawing.Brushes]::White; Outline=[Drawing.Color]::Empty; Text='No outline on dark box.'; Icon=$false; Expect='No outline on dark box.'; MinConf=80 }
+    @{ Name='White NO outline dark bg'; Bg=[Drawing.Color]::FromArgb(25,35,55); Fill=[Drawing.Brushes]::White; Outline=[Drawing.Color]::Empty; Text='No outline on dark box.'; Icon=$false; Expect='No outline on dark box.'; MinConf=80 },
+    @{ Name='High-saturation neon CG behind outlined'; Bg=[Drawing.Color]::FromArgb(140,175,205); Fill=[Drawing.Brushes]::White; Outline=[Drawing.Color]::FromArgb(25,30,38); Text='Stay quiet and listen closely.'; Icon=$false; Neon=$true; Expect='Stay quiet and listen closely.'; MinConf=80 },
+    @{ Name='Heavy shadow >55% dark behind outlined'; Bg=[Drawing.Color]::FromArgb(150,175,200); Fill=[Drawing.Brushes]::White; Outline=[Drawing.Color]::FromArgb(20,24,30); Text='She stepped out of the shade.'; Icon=$false; Shadow=$true; Expect='She stepped out of the shade.'; MinConf=80 }
 )
 
 $fail=0
@@ -30,6 +32,19 @@ try {
             $lg=[Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Point]::new(0,0),[Drawing.Point]::new(844,0),[Drawing.Color]::FromArgb(200,222,242),[Drawing.Color]::FromArgb(110,138,169))
             $g.FillRectangle($lg,0,0,844,115);$lg.Dispose()
         } else { $g.Clear($c.Bg) }
+        if($c.Neon){
+            # High-saturation vivid red/green CG blobs next to dark shadows (should be ignored!)
+            $rb=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(255,35,45))
+            $gb=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(30,225,55))
+            $db=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(20,20,30))
+            $g.FillRectangle($rb,520,10,90,95);$g.FillRectangle($db,610,10,40,95);$g.FillRectangle($gb,650,10,90,95)
+            $rb.Dispose();$gb.Dispose();$db.Dispose()
+        }
+        if($c.Shadow){
+            $sb=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(40,45,60))
+            $g.FillRectangle($sb,0,0,844,68)
+            $sb.Dispose()
+        }
         if($c.Icon){
             $g.FillEllipse([Drawing.Brushes]::White,795,78,22,22)
             $g.DrawLine([Drawing.Pens]::White,0,2,844,2)
@@ -51,11 +66,17 @@ try {
         if(-not $ok){$fail++}
     }
 
-    # Unit checks for Normalize guardrails (must NOT corrupt [player_name] or real single quotes)
+    # Unit checks for Normalize guardrails (must NOT corrupt [player_name], single quotes, or parens)
     if([OutlinedText]::Normalize('[player_name]') -ne '[player_name]'){throw 'Normalize corrupted [player_name]'}
+    if([OutlinedText]::Normalize('(whispering)') -ne '(whispering)'){throw 'Normalize corrupted real parens'}
     if([OutlinedText]::Normalize('''hello''') -ne '''hello'''){throw 'Normalize corrupted single quotes'}
     if([OutlinedText]::Normalize('[Hello world.|') -ne '「Hello world.」'){throw 'Normalize failed bracket repair'}
+    if([OutlinedText]::Normalize('/Hello world.|') -ne '「Hello world.」'){throw 'Normalize failed slash-pipe bracket repair'}
+    if([OutlinedText]::Normalize('(Hello world.|') -ne '「Hello world.」'){throw 'Normalize failed paren-pipe bracket repair'}
+    if([OutlinedText]::Normalize('Wait € here.') -ne 'Wait here.'){throw 'Normalize failed noise symbol strip'}
     if([OutlinedText]::Normalize('| am here.') -ne 'I am here.'){throw 'Normalize failed leading I repair'}
+    if([OutlinedText]::EditDistance('/Hello world.|','(Hello world.|') -ne 1){throw 'EditDistance check failed'}
+    if([OutlinedText]::Similarity('/Hello world.|','(Hello world.|') -lt 0.90){throw 'Similarity check failed'}
 
     # Optional real crop.png metrics check (no dialogue emitted!)
     if($RealCropPng -and (Test-Path -LiteralPath $RealCropPng)){
@@ -72,4 +93,4 @@ try {
     $jp.GetMethod('Close').Invoke($null,$null)
 }
 if($fail -gt 0){throw "OCR suite failed: $fail case(s)"}
-'PASS: all 9 synthetic OCR edge cases and Normalize guardrails passed'
+'PASS: all 11 synthetic OCR edge cases, Normalize guardrails, and fuzzy metrics passed'

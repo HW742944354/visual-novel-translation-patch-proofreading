@@ -6,25 +6,57 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
 public static class OutlinedText {
+ public static int EditDistance(string a,string b){
+  if(String.IsNullOrEmpty(a))return b==null?0:b.Length;
+  if(String.IsNullOrEmpty(b))return a.Length;
+  int m=a.Length,n=b.Length;
+  if(Math.Abs(m-n)>8)return Math.Abs(m-n);
+  var prev=new int[n+1];var curr=new int[n+1];
+  for(int j=0;j<=n;j++)prev[j]=j;
+  for(int i=1;i<=m;i++){
+   curr[0]=i;
+   for(int j=1;j<=n;j++){
+    int cost=a[i-1]==b[j-1]?0:1;
+    curr[j]=Math.Min(Math.Min(curr[j-1]+1,prev[j]+1),prev[j-1]+cost);
+   }
+   var tmp=prev;prev=curr;curr=tmp;
+  }
+  return prev[n];
+ }
+ public static double Similarity(string a,string b){
+  if(String.IsNullOrEmpty(a)&&String.IsNullOrEmpty(b))return 1.0;
+  int max=Math.Max(a==null?0:a.Length,b==null?0:b.Length);
+  if(max==0)return 1.0;
+  return 1.0-(double)EditDistance(a,b)/max;
+ }
+ public static int OddPenalty(string s){
+  if(String.IsNullOrEmpty(s))return 100;
+  return Regex.Matches(s,@"[^A-Za-z0-9\s.,'""!?:;\-()\[\]{}|「」…~—éÉ]").Count*8;
+ }
  public static string Normalize(string line){
   if(String.IsNullOrEmpty(line))return "";
   string s=line.Trim();
-  // Repair common English Tesseract misreads of Japanese corner brackets 「...」 without breaking [tag] variables
+  // Strip clear background-artifact currency/symbol specks inside English OCR (never touch accented letters like é)
+  s=Regex.Replace(s,@"[€£¥¢®©™§°¤]","");
+  s=Regex.Replace(s,@"\s{2,}"," ").Trim();
+  // Repair common English Tesseract misreads of Japanese corner brackets 「...」 without breaking [tag] or normal (...)
   if(s.Length>3){
    bool isVarTag=s.StartsWith("[")&&s.EndsWith("]")&&!s.Contains(" ");
-   if(!isVarTag){
-    var m=Regex.Match(s,@"^[~\[「'‘´]\s*(.+?)\s*[|_\]」]$");
+   bool isRealParen=s.StartsWith("(")&&s.EndsWith(")");
+   if(!isVarTag&&!isRealParen){
+    var m=Regex.Match(s,@"^[~\[「'‘´/\(]\s*(.+?)\s*[|_\]」]$");
     if(m.Success){
-     bool realSingleQuote=s.StartsWith("'")&&s.EndsWith("'")&&!s.EndsWith("」");
-     bool openBracket=(s[0]=='['||s[0]=='~'||s[0]=='「')||(s.EndsWith("|")||s.EndsWith("_")||s.EndsWith("」"));
-     if(!realSingleQuote&&openBracket)s="「"+m.Groups[1].Value.Trim()+"」";
+     bool realSingleQuote=s.StartsWith("'")&&s.EndsWith("'");
+     bool openHint=s[0]=='['||s[0]=='~'||s[0]=='「'||s[0]=='/'||s[0]=='(';
+     bool closeHint=s.EndsWith("|")||s.EndsWith("_")||s.EndsWith("」");
+     if(!realSingleQuote&&(closeHint||(openHint&&s.EndsWith("]"))))s="「"+m.Groups[1].Value.Trim()+"」";
     }
    }
   }
-  // Repair common leading or standalone pronoun I misread as vertical bar |
+  // Repair leading or standalone pronoun I misread as vertical bar |
   s=Regex.Replace(s,@"^([「『]?)\s*\|(\s+[A-Za-z])","$1I$2");
   s=Regex.Replace(s,@"(\s)\|(\s+[a-z])","$1I$2");
-  return s;
+  return s.Trim();
  }
  public static Bitmap Prepare(Bitmap input,int neutralCutoff=30,int radius=2,int scale=3,int darkCutoff=88,int bgDist=60){
   int w=input.Width,h=input.Height;
@@ -41,6 +73,7 @@ public static class OutlinedText {
     var gArr=new int[n];
     var bArr=new int[n];
     var minArr=new int[n];
+    var maxArr=new int[n];
     var chroma=new int[n];
     var isDark=new bool[n];
     int darkCount=0;
@@ -52,13 +85,14 @@ public static class OutlinedText {
       bArr[p]=b;gArr[p]=g;rArr[p]=r;
       int mn=Math.Min(r,Math.Min(g,b));
       int mx=Math.Max(r,Math.Max(g,b));
-      minArr[p]=mn;chroma[p]=mx-mn;
+      minArr[p]=mn;maxArr[p]=mx;chroma[p]=mx-mn;
       int lv=(299*r+587*g+114*b)/1000;
       luma[p]=lv;
       if(mn<=darkCutoff||lv<=darkCutoff){isDark[p]=true;darkCount++;}
      }
     }
-    bool darkBg=darkCount>n/2;
+    // Require >72% dark before switching to light-on-dark mode so shadowed CG patches do not flip mode unpredictably
+    bool darkBg=darkCount>(n*72)/100;
     var nearDark=new bool[n];
     var dirty=new bool[n];
     int dr=radius+2;
@@ -82,18 +116,19 @@ public static class OutlinedText {
       int p=idxOff+x,i=rowOff+x*4;
       byte gray=255;
       if(darkBg){
-       // Light text on dark background without requiring an outline
-       if(luma[p]>=120){
-        int ink=Math.Min(255,Math.Max(0,(luma[p]-110)*255/120));
+       // Light text on dark/heavily shadowed background (keep pastel/bright text, reject deep shadow CG midtones)
+       int lv=luma[p],ch=chroma[p];
+       if(lv>=150&&(ch<=135||minArr[p]>=140)){
+        int ink=Math.Min(255,Math.Max(0,(lv-140)*255/100));
         gray=(byte)(255-ink);
        }
       }else if(nearDark[p]&&!isDark[p]){
-       int mn=minArr[p],ch=chroma[p],lv=luma[p];
+       int mn=minArr[p],mx=maxArr[p],ch=chroma[p],lv=luma[p];
        if(ch<12&&mn>=neutralCutoff){
         // Crisp neutral white/grey anti-aliased stroke without colored-bg halo bleed
         gray=(byte)Math.Max(0,Math.Min(255,255-(mn-neutralCutoff)*255/Math.Max(1,235-neutralCutoff)));
-       }else if(lv>=120&&ch>=10){
-        // Tinted/colored outlined text (pink, blue, gold, etc.) separated from local clean background
+       }else if(lv>=155&&mx>=200&&ch>=10&&ch<=135){
+        // Pastel/bright colored outlined text (pink, blue, gold) separated from local clean bg; rejects neon/high-sat CG blobs
         int sumR=0,sumG=0,sumB=0,cnt=0;
         for(int d=4;d<=26&&cnt<4;d+=2){
          if(y-d>=0&&!dirty[(y-d)*w+x]){int q=(y-d)*w+x;sumR+=rArr[q];sumG+=gArr[q];sumB+=bArr[q];cnt++;}

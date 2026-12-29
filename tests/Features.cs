@@ -72,6 +72,11 @@ partial class App {
   if(!failed||last!="")return 36;
   Receive("Retry line.",epoch,(c,s,t)=>Task.FromResult("重试成功")).Wait();
   if(Box("LiveTarget").Text!="重试成功")return 37;
+  // Verify fuzzy dedup reuses existing memory without firing a second API request
+  last="";
+  int fuzzyCalls=0;
+  Receive("Today's the day!",epoch,(c,s,t)=>{fuzzyCalls++;return Task.FromResult("误发");}).Wait();
+  if(fuzzyCalls!=0||Box("LiveTarget").Text!="锁定译文")return 39;
   // Verify ResetSourceView clears stale journal session
   ResetSourceView(null,"未选择文件");
   if(session!=null||sessionFile!=null||sessionKey!=null||liveProfile!=null)return 38;

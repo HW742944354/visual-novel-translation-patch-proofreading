@@ -142,13 +142,28 @@ partial class App {
   string path=boundGame;var box=crop;bool light=enhance,outlined=useOutlined;
   using(var raw=await Task.Run(()=>GameCapture.Grab(path,box))){
    if(preview)ShowBitmap("PreviewImage",raw);
-   using(var input=outlined?OutlinedText.Prepare(raw):light?GameCapture.LightText(raw):new Bitmap(raw)){
-    if(preview)ShowBitmap("OcrPreviewImage",input);
-    string value=GameCapture.Clean(await Recognize(input,lang));
+   Bitmap chosen=outlined?OutlinedText.Prepare(raw):light?GameCapture.LightText(raw):new Bitmap(raw);
+   try{
+    string value=GameCapture.Clean(await Recognize(chosen,lang));
+    int bestConf=lang==Japanese.English?Japanese.Confidence:0;
     if(outlined||lang==Japanese.English)value=OutlinedText.Normalize(value);
-    if(!preview&&lang==Japanese.English&&(Japanese.Confidence<60||!Regex.IsMatch(value,@"[a-zA-Z]{2}")))return "";
+    // Adaptive fallback for heavily shadowed / saturated frames when primary OCR confidence is low
+    if(outlined&&lang==Japanese.English&&(bestConf<78||Regex.Matches(value,@"[A-Za-z]").Count<3)){
+     int bestScore=bestConf-OutlinedText.OddPenalty(value);
+     using(var alt=OutlinedText.Prepare(raw,55,2,3,58,70)){
+      string altVal=OutlinedText.Normalize(GameCapture.Clean(await Recognize(alt,lang)));
+      int altConf=Japanese.Confidence;
+      int altScore=altConf-OutlinedText.OddPenalty(altVal);
+      if(Regex.Matches(altVal,@"[A-Za-z]").Count>=2&&altScore>bestScore){
+       chosen.Dispose();chosen=new Bitmap(alt);value=altVal;bestConf=altConf;
+       Japanese.SetConfidence(altConf);
+      }
+     }
+    }
+    if(preview)ShowBitmap("OcrPreviewImage",chosen);
+    if(!preview&&lang==Japanese.English&&(bestConf<60||!Regex.IsMatch(value,@"[a-zA-Z]{2}")))return "";
     return value;
-   }
+   }finally{chosen.Dispose();}
   }
  }
  [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
