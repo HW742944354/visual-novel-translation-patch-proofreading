@@ -53,6 +53,14 @@ public static class OutlinedText {
     }
    }
   }
+  // Repair unpaired opening [ or closing ] left when RapidOCR misses one half of 「...」 (never touch [tag] or paired brackets)
+  if(s.Length>3&&s.Contains(" ")){
+   if(s.StartsWith("[")&&!s.Contains("]")&&Regex.IsMatch(s,@"[.?!…""']$")){
+    s="「"+s.Substring(1).TrimStart();
+   }else if(s.EndsWith("]")&&!s.Contains("[")&&(s.StartsWith("...")||s.StartsWith("…")||Regex.IsMatch(s,@"[.?!…""']\]$"))){
+    s=s.Substring(0,s.Length-1).TrimEnd()+"」";
+   }
+  }
   // Repair leading or standalone pronoun I misread as vertical bar |
   s=Regex.Replace(s,@"^([「『]?)\s*\|(\s+[A-Za-z])","$1I$2");
   s=Regex.Replace(s,@"(\s)\|(\s+[a-z])","$1I$2");

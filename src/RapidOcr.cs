@@ -49,7 +49,17 @@ static class RapidOcr {
  static void KillLocked(){
   try{if(input!=null)input.Dispose();}catch{}
   try{if(output!=null)output.Dispose();}catch{}
-  try{if(proc!=null&&!proc.HasExited)proc.Kill();}catch{}
+  try{
+   if(proc!=null&&!proc.HasExited){
+    // Kill entire process tree so venv launcher stub cannot orphan the real Python child process
+    try{
+     using(var tk=Process.Start(new ProcessStartInfo{FileName="taskkill",Arguments="/T /F /PID "+proc.Id,CreateNoWindow=true,UseShellExecute=false})){
+      if(tk!=null)tk.WaitForExit(2000);
+     }
+    }catch{}
+    if(!proc.HasExited)proc.Kill();
+   }
+  }catch{}
   try{if(proc!=null)proc.Dispose();}catch{}
   input=null;output=null;proc=null;
  }

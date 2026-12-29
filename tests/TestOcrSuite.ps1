@@ -73,6 +73,12 @@ try {
     if([OutlinedText]::Normalize('[Hello world.|') -ne '「Hello world.」'){throw 'Normalize failed bracket repair'}
     if([OutlinedText]::Normalize('/Hello world.|') -ne '「Hello world.」'){throw 'Normalize failed slash-pipe bracket repair'}
     if([OutlinedText]::Normalize('(Hello world.|') -ne '「Hello world.」'){throw 'Normalize failed paren-pipe bracket repair'}
+    if([OutlinedText]::Normalize('[Are you sure?') -ne '「Are you sure?'){throw 'Normalize failed unpaired open bracket repair'}
+    if([OutlinedText]::Normalize('[Wait a second!') -ne '「Wait a second!'){throw 'Normalize failed unpaired open bracket ! repair'}
+    if([OutlinedText]::Normalize('...and then she smiled.]') -ne '...and then she smiled.」'){throw 'Normalize failed unpaired close bracket repair'}
+    if([OutlinedText]::Normalize('Hello [note].') -ne 'Hello [note].'){throw 'Normalize corrupted inline brackets'}
+    if([OutlinedText]::Normalize('Choice A] [Choice B') -ne 'Choice A] [Choice B'){throw 'Normalize corrupted paired brackets'}
+    if([OutlinedText]::Normalize('Section 2]') -ne 'Section 2]'){throw 'Normalize corrupted non-dialogue trailing bracket'}
     if([OutlinedText]::Normalize('Wait € here.') -ne 'Wait here.'){throw 'Normalize failed noise symbol strip'}
     if([OutlinedText]::Normalize('| am here.') -ne 'I am here.'){throw 'Normalize failed leading I repair'}
     if([OutlinedText]::EditDistance('/Hello world.|','(Hello world.|') -ne 1){throw 'EditDistance check failed'}

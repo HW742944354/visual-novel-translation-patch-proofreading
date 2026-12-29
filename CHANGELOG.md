@@ -31,6 +31,11 @@
 
 ## 历史记录
 
+### `v1.5.1`（孤立角括号修复与 RapidOCR 进程树清理）
+- **跨段/单边角括号修复**：`OutlinedText.Normalize` 新增严格防护的单边 `[`→`「` 与 `]`→`」` 规则（要求含空格、不成对、且符合句末标点或 `...` 特征），消除实机 `RapidOCR` 12 行测试中剩余的 4 处孤立括号（同时保护 `[player_name]`、行内 `[note]`、`Section 2]` 与成对 `[A] [B]`）。
+- **子进程树强杀保护**：`RapidOcr.KillLocked` 在超时/崩溃强杀 `venv` 启动壳时调用 `taskkill /T /F /PID` 清理整个进程树，防止底层 Python 3.12 子进程意外残留。
+- **测试扩展**：`TestOcrSuite.ps1` 新增 6 条孤立括号与误改防护断言。
+
 ### `v1.5.0`（接入 RapidOCR 离线深度学习 OCR：PP-OCRv4 中英 + PP-OCRv5 日文）
 - **根因驱动升级**：实机 30 行统计发现 Tesseract `eng`（`tessdata_fast` 4.1 MB）不含 `「」` 等 CJK 标点，频繁产生行首 `(`/`)`/`/`/`[` 与行尾孤立 `|`（7 次）/ `.}` / `.;` / `€` / `%` 误读。
 - **独立常驻 Worker（`src/ocr_worker.py` + `src/RapidOcr.cs`）**：将 `ocr_worker.py` 内置为程序资源，自动释放至 `%LOCALAPPDATA%\VNTranslate\ocr-rapid\`；使用隔离 Python 虚拟环境（`rapidocr_onnxruntime==1.4.4`）通过 UTF-8 JSON 行常驻通信，模型热驻留、单帧约 45–130 ms CPU、崩溃自动重启一次、退出自动清理进程。
