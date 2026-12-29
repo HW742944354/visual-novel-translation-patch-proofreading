@@ -7,8 +7,8 @@
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#16233D" Width="190" Padding="18,32"><DockPanel>
 <TextBlock DockPanel.Dock="Top" Foreground="White" FontWeight="Bold" FontSize="21" Margin="0,0,0,40">VNTranslate</TextBlock>
-<TextBlock DockPanel.Dock="Bottom" Foreground="#A1B8E8" FontSize="13">LOCAL   /   v0.7.0</TextBlock>
-<StackPanel><Button Name="Library" Content="游戏库"/><Button Name="ExtractPage" Content="文本提取"/><Button Name="TranslatePage" Content="文本翻译"/><Button Name="Review" Content="校对工作台"/><Button Name="Settings" Content="翻译设置"/></StackPanel>
+<TextBlock DockPanel.Dock="Bottom" Foreground="#A1B8E8" FontSize="13">LOCAL   /   v0.8.0</TextBlock>
+<StackPanel><Button Name="Library" Content="游戏库"/><Button Name="ExtractPage" Content="文本提取"/><Button Name="TranslatePage" Content="文本翻译"/><Button Name="Review" Content="校对工作台"/><Button Name="LivePage" Content="实时翻译"/><Button Name="Settings" Content="翻译设置"/></StackPanel>
 </DockPanel></Border>
 <DockPanel Margin="32">
 <TextBlock Name="Heading" DockPanel.Dock="Top" FontSize="28" FontWeight="Bold" Margin="0,0,0,18"/>
@@ -63,6 +63,16 @@
 <DataGridTextColumn Header="译文" Binding="{Binding Target}" Width="2*"/>
 </DataGrid.Columns></DataGrid>
 </DockPanel>
+<StackPanel Name="LivePanel">
+<TextBlock Text="读取指定的 UTF-8 文件末行，优先使用当前工程和本地译文。" TextWrapping="Wrap"/>
+<WrapPanel><Button Name="SelectStream" Content="选择对白文件"/><Button Name="Bridge" Content="导出 Ren’Py 接口"/></WrapPanel>
+<TextBlock Name="StreamName" Text="未选择文件" Margin="0,10" TextWrapping="Wrap"/>
+<WrapPanel><Button Name="Watch" Content="开始监听"/><Button Name="PlayLive" Content="翻译启动"/><Button Name="Float" Content="悬浮窗"/></WrapPanel>
+<TextBlock Name="LiveState" TextWrapping="Wrap" Foreground="#365ACD" Margin="0,10"/>
+<TextBox Name="LiveSource" IsReadOnly="True" Height="70" TextWrapping="Wrap"/>
+<TextBox Name="LiveTarget" Height="76" TextWrapping="Wrap" AcceptsReturn="True"/>
+<WrapPanel><Button Name="Correct" Content="保存纠错"/><CheckBox Name="Dual" VerticalAlignment="Center" IsChecked="True" Content="双语显示"/></WrapPanel>
+</StackPanel>
 <DockPanel Name="Editor">
 <TextBlock Name="Count" DockPanel.Dock="Top" Margin="0,0,0,14"/>
 <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0"><TextBlock Name="Original" FontSize="18"/><TextBox Name="Draft" AcceptsReturn="True" TextWrapping="Wrap" Height="85" VerticalScrollBarVisibility="Auto"/><StackPanel Orientation="Horizontal"><Button Name="Next" Content="保存并下一条"/><Button Name="Lock" Background="#576B89"/></StackPanel></StackPanel>

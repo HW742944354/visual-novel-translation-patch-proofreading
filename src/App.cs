@@ -56,7 +56,7 @@ partial class App {
  static void Capture(){
   if(row>=0&&!p.Locked[row])p.Draft[row]=Box("Draft").Text;
  }
- static string[] nav={"Library","Review","Settings","TranslatePage","ExtractPage"}, panels={"Games","ProofPanel","ConfigScroll","Translator","ExtractionPanel"};
+ static string[] nav={"Library","Review","Settings","TranslatePage","ExtractPage","LivePage"}, panels={"Games","ProofPanel","ConfigScroll","Translator","ExtractionPanel","LivePanel"};
  static void Page(int n){
   for(int i=0;i<nav.Length;i++){
    Get<FrameworkElement>(panels[i]).Visibility=i==n?Visibility.Visible:Visibility.Collapsed;
@@ -67,7 +67,7 @@ partial class App {
    else FilterProof();
   }
   Get<TextBlock>("Heading").Text=Btn(nav[n]).Content.ToString();
-  Say(new[]{"双击启动游戏。移出列表会保留历史时长，不删除游戏文件。","切换行或关闭窗口时自动保存译文。",p.Secret==""?"尚未保存密钥":"已保存密钥","缓存未命中时将发送原文和翻译偏好至 "+(p.Url==""?"尚未配置的服务，请先保存设置":p.Url+" · "+p.Model),"仅本地读取。导出结果包含原文及来源，请留意隐私。"}[n]);
+  Say(new[]{"双击启动游戏。移出列表会保留历史时长，不删除游戏文件。","切换行或关闭窗口时自动保存译文。",p.Secret==""?"尚未保存密钥":"已保存密钥","缓存未命中时将发送原文和翻译偏好至 "+(p.Url==""?"尚未配置的服务，请先保存设置":p.Url+" · "+p.Model),"仅本地读取。导出结果包含原文及来源，请留意隐私。","仅在开始监听后读取所选来源。"}[n]);
  }
  static void Init(){
   using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("Shell.xaml"))w=(Window)XamlReader.Load(s);
@@ -77,7 +77,7 @@ partial class App {
    lines.Items.Add(new ListBoxItem());
   }
   Btn("TranslatePage").Click+=delegate{Page(3);};Btn("Demo").Click+=delegate{Page(1);};
-  SetupPatch();SetupProof();SetupExtraction();SetupLauncher();lines.SelectionChanged+=delegate{
+  SetupLive();SetupPatch();SetupProof();SetupExtraction();SetupLauncher();lines.SelectionChanged+=delegate{
    if(lines.SelectedIndex<0)return;
    if(row>=0){Capture();Save();}
    row=lines.SelectedIndex;
@@ -100,7 +100,7 @@ partial class App {
     Tick();
    }
    Capture();if(!Save())e.Cancel=MessageBox.Show("保存失败，仍要退出吗？","VNTranslate",MessageBoxButton.YesNo)!=MessageBoxResult.Yes;};
-  lines.SelectedIndex=0;ListGames();Page(0);
+  w.Closed+=delegate{StopLive();};lines.SelectedIndex=0;ListGames();Page(0);
  }
  [STAThread] static int Main(string[] args){
   bool test=args.Length>0&&args[0]=="--test";

@@ -61,5 +61,6 @@ if($LASTEXITCODE){throw 'Fixture build failed'}
 & "$fx\csc.exe" /nologo /codepage:65001 /main:Verify "/out:$dir\Verify.exe" /resource:src\Shell.xaml,Shell.xaml "/lib:$fx\WPF" /r:PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Xaml.dll,System.Net.Http.dll,System.Security.dll,System.Web.Extensions.dll,Microsoft.VisualBasic.dll src\*.cs tests\Features.cs "$dir\Verify.cs"
 if($LASTEXITCODE){throw 'Test build failed'}
 $check=Start-Process "$dir\Verify.exe" -WindowStyle Hidden -PassThru -Wait
+if(Test-Path "$dir\latency.txt"){Write-Output ("Warm cache ms: "+(Get-Content "$dir\latency.txt"))}
 if($check.ExitCode){throw "Launcher test failed $($check.ExitCode)"}
 'PASS: add, duplicate prevention, launch, working directory, timing, persistence, scan and send, missing file'

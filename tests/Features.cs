@@ -4,10 +4,10 @@ using System.Threading.Tasks;
 partial class App {
  static int FeatureTests(){
   projectFile=Path.Combine(Path.GetDirectoryName(file),"sample.vnproj");
-  current.Terms="明天=明日";
+  grid.ItemsSource=null;current.Terms="明天=明日";
   current.Rows.Add(new Segment{Text="a",Location="2",Locked=true,Target="A"});
   current.Rows.Add(new Segment{Text="b",Location="3"});
-  int calls=0;
+  grid.ItemsSource=current.Rows;int calls=0;
   Func<Profile,string,bool,Task<string>> mock=(c,s,t)=>{
    calls++;if(calls==1){if(!c.Prompt.Contains("明日"))throw new Exception();stop=true;}
    if(calls==2&&!c.Prompt.Contains("明天见"))throw new Exception();
@@ -37,6 +37,14 @@ partial class App {
   patch=Build(root,model);Install(root,patch,false);
   if(Extraction.Scan(root).Rows[0].Text!="好")return 16;
   Install(root,patch,true);
+  var stream=Path.Combine(root,"stream.txt");File.WriteAllText(stream,"test\n雨");
+  liveProfile=p;Floating();
+  Receive(Latest(stream),epoch,(c,s,t)=>Task.FromResult("rain")).Wait();
+  if(!caption.Text.Contains("rain"))return 17;
+  var watch=System.Diagnostics.Stopwatch.StartNew();
+  for(int i=0;i<100;i++){last="";Receive("雨",epoch,null).Wait();}
+  watch.Stop();File.WriteAllText(Path.Combine(root,"latency.txt"),(watch.Elapsed.TotalMilliseconds/100).ToString());
+  Floating();
   return 0;
  }
 }
