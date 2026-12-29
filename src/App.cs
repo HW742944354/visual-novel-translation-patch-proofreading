@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -89,7 +89,7 @@ partial class App {
   Btn("Go").Click+=async delegate{await Translate(false,false);};
   Btn("Manual").Click+=async delegate{await Translate(false,true);};
   Box("Input").TextChanged+=delegate{Box("Output").Clear();};
-  w.Closing+=(s,e)=>{
+  w.Closing+=(s,e)=>{if(busy){stop=true;Say("等待当前请求结束后再退出。");e.Cancel=true;return;}if(!Checkpoint()){e.Cancel=true;return;}
    if(running.Count>0)Tick();
    if(running.Count>0){
     if(MessageBox.Show("退出助手将停止计时，游戏继续运行。仍要退出吗？","VNTranslate",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){e.Cancel=true;return;}

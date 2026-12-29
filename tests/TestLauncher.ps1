@@ -46,7 +46,7 @@ partial class App {
   grid.SelectedIndex=0;
   Btn("Use").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
   if(Box("Input").Text!="明天见")return 9;
-  File.Delete(path);Launch();
+  int result=FeatureTests();if(result!=0)return result;File.Delete(path);Launch();
   if(Stats(path).Starts!=2)return 7;
   w.Close();return 0;
  }
@@ -57,7 +57,7 @@ class Verify {
 "@ | Set-Content "$dir\Verify.cs" -Encoding UTF8
 & "$fx\csc.exe" /nologo /target:winexe "/out:$dir\测试 game.exe" "$dir\Fixture.cs"
 if($LASTEXITCODE){throw 'Fixture build failed'}
-& "$fx\csc.exe" /nologo /codepage:65001 /main:Verify "/out:$dir\Verify.exe" /resource:src\Shell.xaml,Shell.xaml "/lib:$fx\WPF" /r:PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Xaml.dll,System.Net.Http.dll,System.Security.dll,System.Web.Extensions.dll,Microsoft.VisualBasic.dll src\*.cs "$dir\Verify.cs"
+& "$fx\csc.exe" /nologo /codepage:65001 /main:Verify "/out:$dir\Verify.exe" /resource:src\Shell.xaml,Shell.xaml "/lib:$fx\WPF" /r:PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Xaml.dll,System.Net.Http.dll,System.Security.dll,System.Web.Extensions.dll,Microsoft.VisualBasic.dll src\*.cs tests\Features.cs "$dir\Verify.cs"
 if($LASTEXITCODE){throw 'Test build failed'}
 $check=Start-Process "$dir\Verify.exe" -WindowStyle Hidden -PassThru -Wait
 if($check.ExitCode){throw "Launcher test failed $($check.ExitCode)"}

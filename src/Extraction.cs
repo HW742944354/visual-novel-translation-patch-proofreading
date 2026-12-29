@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
@@ -8,12 +8,16 @@ using Microsoft.VisualBasic.FileIO;
 using Obj=System.Collections.Generic.Dictionary<string,object>;
 
 public class Segment {
+ public string Target {get;set;}
+ public bool Locked {get;set;}
+ public List<string> History=new List<string>();
  public string Location {get;set;}
  public string Role {get;set;}
  public string Text {get;set;}
 }
 
 public class Extraction {
+ public string Terms="",Id=Guid.NewGuid().ToString("N");
  public string Engine="通用文件";
  public List<Segment> Rows=new List<Segment>();
  public List<string> Errors=new List<string>();

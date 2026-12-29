@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
@@ -18,8 +18,8 @@ partial class App {
    if(dialog.ShowDialog(w)!=true)return;
    files=dialog.FileNames;
   }
-  Page(4);
-  Btn("Scan").IsEnabled=Btn("Import").IsEnabled=Btn("Export").IsEnabled=false;
+  if(busy||!Checkpoint())return;projectFile=null;Page(4);
+  Btn("OpenProject").IsEnabled=Btn("Scan").IsEnabled=Btn("Import").IsEnabled=Btn("Export").IsEnabled=false;
   grid.ItemsSource=null;current=null;
   var summary=Get<TextBlock>("Summary");
   summary.Text="正在读取本地资源…";summary.ToolTip=null;
@@ -36,11 +36,11 @@ partial class App {
    if(current.Errors.Count>0)summary.ToolTip=String.Join("\n",current.Errors);
    Btn("Export").IsEnabled=current.Rows.Count>0;
   }catch(Exception e){summary.Text="读取失败："+e.Message;}
-  finally{Btn("Scan").IsEnabled=Btn("Import").IsEnabled=true;}
+  finally{Btn("OpenProject").IsEnabled=Btn("Scan").IsEnabled=Btn("Import").IsEnabled=true;}
  }
  static void SetupExtraction(){
   grid=Get<DataGrid>("Segments");
-  Btn("ExtractPage").Click+=delegate{Page(4);};
+  SetupBatch();Btn("ExtractPage").Click+=delegate{if(busy||!Checkpoint())return;projectFile=null;Page(4);};
   Btn("Scan").Click+=delegate{Extract(true);};
   Btn("Import").Click+=delegate{Extract(false);};
   Btn("Use").Click+=delegate{

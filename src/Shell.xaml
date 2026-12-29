@@ -1,4 +1,4 @@
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="VNTranslate  ·  视觉小说翻译助手" Width="1100" Height="720" MinWidth="860" MinHeight="600" WindowStartupLocation="CenterScreen" Background="#F3F5FA" FontFamily="Microsoft YaHei UI" FontSize="15" Foreground="#192640">
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="VNTranslate  ·  视觉小说翻译助手" Width="1100" Height="720" MinWidth="860" MinHeight="600" WindowStartupLocation="CenterScreen" Background="#F3F5FA" FontFamily="Microsoft YaHei UI" FontSize="15" Foreground="#192640">
 <Window.Resources>
 <Style TargetType="Button"><Setter Property="Background" Value="#365ACD"/><Setter Property="Foreground" Value="White"/><Setter Property="Padding" Value="18,10"/><Setter Property="Margin" Value="0,4,10,4"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border CornerRadius="7" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value=".83"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
 <Style TargetType="TextBox"><Setter Property="Padding" Value="10"/><Setter Property="BorderBrush" Value="#CBD4E4"/><Setter Property="Margin" Value="0,7,0,15"/></Style>
@@ -7,7 +7,7 @@
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#16233D" Width="190" Padding="18,32"><DockPanel>
 <TextBlock DockPanel.Dock="Top" Foreground="White" FontWeight="Bold" FontSize="21" Margin="0,0,0,40">VNTranslate</TextBlock>
-<TextBlock DockPanel.Dock="Bottom" Foreground="#A1B8E8" FontSize="13">LOCAL   /   v0.4.0</TextBlock>
+<TextBlock DockPanel.Dock="Bottom" Foreground="#A1B8E8" FontSize="13">LOCAL   /   v0.5.0</TextBlock>
 <StackPanel><Button Name="Library" Content="游戏库"/><Button Name="ExtractPage" Content="文本提取"/><Button Name="TranslatePage" Content="文本翻译"/><Button Name="Review" Content="校对工作台"/><Button Name="Settings" Content="翻译设置"/></StackPanel>
 </DockPanel></Border>
 <DockPanel Margin="32">
@@ -24,7 +24,7 @@
 </DockPanel>
 <DockPanel Name="ExtractionPanel">
 <StackPanel DockPanel.Dock="Top">
-<TextBlock Text="在游戏库选择 EXE 后点击「识别并提取」，或直接导入 RPY、TXT、CSV、JSON。" TextWrapping="Wrap"/>
+<WrapPanel><Button Name="OpenProject" Content="打开工程"/><Button Name="Batch" Content="批量续翻"/><Button Name="Terms" Content="工程术语"/></WrapPanel>
 <StackPanel Orientation="Horizontal" Margin="0,12">
 <Button Name="Import" Content="导入文件"/>
 <Button Name="Use" Content="送至文本翻译"/>
@@ -36,7 +36,7 @@
 <DataGrid.Columns>
 <DataGridTextColumn Header="来源与位置" Binding="{Binding Location}" Width="2*"/>
 <DataGridTextColumn Header="角色 / 类型" Binding="{Binding Role}" Width="100"/>
-<DataGridTextColumn Header="原文" Binding="{Binding Text}" Width="3*"/>
+<DataGridTextColumn Header="译文" Binding="{Binding Target}" Width="2*"/><DataGridTextColumn Header="原文" Binding="{Binding Text}" Width="3*"/>
 </DataGrid.Columns>
 </DataGrid>
 </DockPanel>
