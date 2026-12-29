@@ -1,20 +1,87 @@
-# 龙龙工作交接 · Saku Saku / v1.6.2（v2.0 里程碑推进中）
+# 龙龙工作交接 · VNTranslate / `v1.6.2`（`v2.0.0` 里程碑推进中）
 
-用户要求以 F:\SteamLibrary\steamapps\common\Saku Saku\sakusaku.exe 实机测试并迭代，之前已授权 GitHub 私有仓库同步，低于 10% 先交接。**版本规则**：未同时完整跑通「实时翻译一部完整游戏」与「制作并验证一款真实游戏的完整汉化补丁」前，不上 `v2.0.0`。
+> **交接原因**：2026-12-30 04:06 检查 Antigravity 额度时，Gemini Models 5h 剩余 **`8.9%`**（低于 10% 安全阈值，约 37 分钟后重置；周额度剩余 `59.9%`）。按仓库纪律**立即停止扩展开发**，封存干净检查点并完整交接，待额度重置后由龙龙直接接续。
 
-## 已完成
-- v1.2.0 – v1.6.0（RapidOCR、智能像素判停、无边框穿透/8向缩放/独立关闭键、全局热键、SSE 流式、固定译名、自动字号、快译窗、三色徽标、Textractor v5.2.0 HOOK 双通道、OCR 宽边距与前缀合并）。
-- **`v1.6.1`（HOOK 内嵌姓名拆分、自动匹配正文线程与重复回声折叠）**：
-  - 实机 `HOOK`（rows `124–131`）已 100% 精确无截断（格式 `Yuma「...」` / `Mio「...」`），已定位 `NAME::yumayuma` / `NAME::miomio` 系回声重复所致。
-  - 新增 `SplitInlineSpeaker`（内嵌姓名优先，不再依赖/占用独立姓名线程）、`ScoreThread` 自动绑定正文线程、`NormalizeSpeakerKey` 折叠成对回声（`YumaYuma`→`Yuma`、`悠马悠马`→`悠马`）；清理 `translations.db` 中 `NAME::yumayuma` / `NAME::miomio`。
-  - `Features.cs` 新增 64–66 号断言。
-- 原始存档备份在 Codex `LocalCache\Local\VNTranslate\testing\SakuSaku-120\before` 与 `G:\游戏相关\Playnite\Backups\F_steam_orphan_saves_20261229\F_sakusaku\savedata`。
+---
 
-- **`v1.6.2`（修复悬浮窗自动字号上限锁死、顶栏漏算与跨行溢出）**：
-  - `src/Overlay.cs`：`maxFs` 由 `40 pt` 放宽至 `Math.Min(72.0, Math.Max(18.0, availH * 0.78))`；折叠空 `speakerLabel` 时计入仍可见的 `dragHint` 高度（`18 px`）并锁定 `spkMaxFs` 上界；`FitFontSize` 提升至 14 轮二分 + `Math.Floor` 向下取整与 `0.2 pt` 防溢出回退。
-  - `Features.cs` 新增 67 号断言。
+## 一、当前仓库与运行环境快照
 
-## 下次按顺序进行
-1. 实机验证 `v1.6.2` 主字幕窗/快译窗自动字号：短句/长句及拖拽放大缩小窗口均平滑缩放且无底部裁切（双语及纯译文均验证）。
-2. 下一步推进 **`v1.7.0` 完整汉化补丁实战闭环** → **`v1.8.0` 日语游戏实机** → **`v2.0.0`**。
-3. 安全提示：此前对话中出现过明文 DeepSeek API Key 与 UUID，建议后台轮换，切勿提交到 Git。
+- **仓库路径**：`D:\学习\毕业设计\ai学习\视觉小说翻译,补丁及校对整合软件开发`
+- **远程私有库**：`https://github.com/HW742944354/visual-novel-translation-patch-proofreading.git`
+- **分支 / 基线版本**：`main` @ **`4e98fb5`**（annotated tag **`v1.6.2`**，已同步 `origin`，工作区干净）
+- **实测游戏**：`F:\SteamLibrary\steamapps\common\Saku Saku\sakusaku.exe`（Kirikiri/KAG，PE `0x014C` x86 32-bit，**严禁破解或修改 `.xp3` 与游戏文件**）
+- **当前运行状态**：
+  - `dist\VNTranslate.exe`（`v1.6.2`，上次重启 PID `2732`）
+  - `sakusaku.exe`（PID `32444`，测试时可能处于最小化）
+- **已安装的可选运行组件**（均位于 `%LOCALAPPDATA%\VNTranslate\`，不污染系统环境）：
+  - `ocr-jpn\`：Tesseract 5.0 + `eng` + `jpn`
+  - `ocr-rapid\`：独立 Python 3.12 venv + `rapidocr_onnxruntime==1.4.4` + `onnxruntime 1.32.0` + SHA256 校验 `ch_PP-OCRv5_rec_mobile.onnx`（`PP-OCRv4` 检出/中英 + `PP-OCRv5` 日文混合选型）
+  - `hook\textractor\`：官方 `Artikash/Textractor v5.2.0`（x86 + x64，SHA256 已校验，`TextractorCLI.exe` 无 BOM UTF-16LE 管道驱动）
+- **用户本机数据与备份**：
+  - `profile.xml` 备份：`.bak`、`.before-sync`、`.before-keyfix`、`.before-rapidocr`、`.before-v156`、`.before-v160`
+  - 当前 `profile.xml` 关键值：`OverlayAutoFont=true`、`OverlayWidth=872.67`、`OverlayHeight=154`、`SmartRole=true`、`Ocr=RapidOCR · 离线中英`、`Region=16,80,92,99`、`SpeakerRegion=20,76,41,81`、`HookTextKey=GetTextExtentPoint32W|HQ8@0:gdi32.dll:GetTextExtentPoint32W|5251CA`、`HookSpeakerKey=""`
+  - `translations.db` 已清理干净：`NAME::Yuma`（悠马）、`NAME::yuri`（由梨）、`NAME::mio`（美绪）；已删除历史脏词条 `uma`/`yuri+`/`cyuma`/`yumayuma`/`miomio`
+  - 独立对白记录：`.vnproj` 当前共 `139` 行（`wNulIHFKElBjYE847N3sz0w793hBtIxKjBAMIWnpF9M.vnproj`）
+  - 原始存档备份：`Codex LocalCache\Local\VNTranslate\testing\SakuSaku-120\before` 与 `G:\游戏相关\Playnite\Backups\F_steam_orphan_saves_20261229\F_sakusaku\savedata`
+
+---
+
+## 二、已完成里程碑汇总（`v1.5.0` → `v1.6.2`）
+
+| 版本 | 核心提交 | 关键成果与验证 |
+| :--- | :--- | :--- |
+| `v1.5.0` | `2d69067` | 离线深度学习 OCR（`RapidOCR` 常驻 ONNX worker），`Saku Saku` 实帧 `conf=98, weird=0` |
+| `v1.5.1`–`v1.5.4` | `73bb8e6`–`c236a05` | 未闭合括号修复、进程树清理、帧差跳过、无边框穿透悬浮窗、全局热键、拖拽框选、术语表、过期请求取消与防抖落盘 |
+| `v1.5.5`–`v1.5.7` | `9c966eb`–`b1469ec` | 8 向缩放字幕窗、说话人延续、SSE 流式、2× 姓名框 OCR、固定译名、自动字号、琥珀色 **`快译窗`**（`Google gtx` + `MyMemory` 兜底）、三色徽标（对白/心声/旁白）与 LLM 零额外请求分类 |
+| `v1.5.8`–`v1.5.9` | `57ad94c`–`f559f32` | 智能像素判停防打字机半句抢翻、角括号修复强化、纯符号情绪句直通、双悬浮窗独立 `×` 关闭键 |
+| `v1.6.0` | `3b0cd74` | 接入官方 `Textractor v5.2.0` `HOOK` 双通道（自动 PE 位宽检测、无 BOM UTF-16LE 管道、`120 ms` 防抖、线程选择器）；OCR 宽边距 `16,80,92,99` 与 `IsPrefixContinuation` 前缀原地合并 |
+| `v1.6.1` | `2cc620d` | `HOOK` 内嵌姓名拆分（`SplitInlineSpeaker`，兼容 `Name「...」` / `[Name]「...」` / `【Name】...`）、`ScoreThread` 自动绑定正文线程、重复回声折叠（`YumaYuma`→`Yuma`） |
+| **`v1.6.2`** | **`4e98fb5`** | **修复悬浮窗自动字号**：① `maxFs` 从硬编码 `40 pt` 放宽为 `Math.Min(72.0, Math.Max(18.0, availH * 0.78))`；② 传入 `hint` 精准计算 `dragHint`/`speakerLabel` 顶栏高度并绑定 `spkMaxFs`，消除 `v1.6.1` 折叠空姓名后的 6/10 纵向溢出；③ `FitFontSize` 升级为 14 轮二分 + `Math.Floor` 向下取整及 `0.2 pt` 防溢出回退；实测 15 行真实长度溢出 `6 → 0`，纯译文动态范围 `71.9 → 41.1 pt`，双语 `41.3 → 21.2 pt` |
+
+- **最新测试状态（`v1.6.2`）**：`scripts/package.ps1`、`tests/TestApi.ps1`、`tests/TestExtraction.ps1`、`tests/TestLauncher.ps1`（断言 **1–67** + Tesseract 中/英/日 + RapidOCR EN `99` / JA `100`）全部 `PASS`；Secret 扫描 `0` 命中。
+- **尚未重跑（按需）**：`tests/TestOcrSuite.ps1`（上次于 `v1.6.0` 全过）、`tests/TestSakuSakuWindow.ps1`（需 `sakusaku.exe` 未最小化）。
+
+---
+
+## 三、龙龙下一步任务（用户最新明确需求）
+
+用户反馈：`v1.6.2` 实时读取方面已基本解决，下一步要求**参考 LunaTranslator 补全其他翻译功能**，重点是**离线翻译功能与主流离线翻译引擎整合（内置可选安装）**。
+
+### 推荐实施方案（遵循 `vX.Y.Z` 3 级版本规范）
+> [!IMPORTANT]
+> 按现有版本规则，`v2.0.0` 仍必须等 **① 完整实时翻译一部真实游戏** 与 **② 真实游戏汉化补丁提取→校对→安装→游玩→回滚闭环** 两条主线全部验收后才打标签。本轮「离线翻译引擎与 LunaTranslator 风格增强」建议作为阶段小版本 **`v1.7.0`** 推进（并在 `CHANGELOG.md` 同步更新路线图顺序：可将完整补丁闭环顺延至 `v1.8.0`，日语实机收口至 `v1.9.0`；执行前可与用户快速确认编号）。
+
+#### A. 核心模块：内置可选安装的离线翻译引擎（镜像 `RapidOCR` / `Textractor` 模式）
+全部安装至 `%LOCALAPPDATA%\VNTranslate\mt\`（不改系统环境、支持卸载清理、安装脚本纳入 `scripts/package.ps1` 便携包）：
+1. **常驻本地离线 MT Worker（类似 `src/ocr_worker.py` + `src/RapidOcr.cs`）**：
+   - 新增 `src/mt_worker.py`（嵌入 exe manifest 资源）与 `src/OfflineMt.cs`（UTF-8 无 BOM JSON-line 协议、崩溃自动重启、退出 `taskkill /T /F /PID` 清理进程树）。
+   - 新增 `scripts/install-offlinemt.ps1`（提供 `-Engine` 参数按需安装，校检版本与文件哈希，不强绑大体积模型）：
+     - **方案 1（轻量通用推荐）**：`CTranslate2` + `sentencepiece`（或 `Argos Translate` 离线包，EN↔ZH / JA↔ZH，CPU `<150 ms`）——可参考 **Helsinki-NLP `opus-mt-en-zh`** / **`opus-mt-ja-zh`** 或 **`NLLB-200-distilled-600M`** 量化 int8 模型。
+     - **方案 2（日语 VN 专项）**：**Sugoi**（JA→EN，适合转译或双语参考） / **JBeijing7 或 LecPower 桥接**（仅适配用户合法自备的本地 DLL/目录，**不内置任何盗版商业引擎**）。
+     - **方案 3（高质量本地大模型预设）**：零额外安装包，复用现有 `Protocol=0` OpenAI 兼容客户端，增加 **Ollama / llama.cpp 一键预设**（如 `http://127.0.0.1:11434/v1` + **SakuraLLM** / **HY-MT** / **Qwen** 推荐参数、连接检测与延迟统计，满足 `<300 ms` 实时离线翻译）。
+2. **接入 `src/FastMt.cs`、`src/Overlay.cs`、`src/Shell.xaml`、`src/Live.cs`**：
+   - 将现有 `FastMt` 下拉扩展为：`Google 快译` / `MyMemory 快译` / `离线 · CTranslate2 (MarianMT)` / `离线 · Argos Translate` / `自定义本地接口 (Ollama/llama.cpp)`（未安装时在 UI 给出清晰引导与一键打开安装脚本/说明，不报错崩溃）。
+   - 为 `FastMt` / 离线快译增加 **SQLite 持久化缓存**（目前 `fastMemory` 仅驻留内存，重启即丢！）。
+   - 保留主窗 LLM 与快译/离线窗**并行对照**，并支持离线模式下**主字幕窗直出离线译文（零 API 消耗）**。
+
+#### B. LunaTranslator 风格高价值配套功能（按优先级分次版本 `v1.7.x` 迭代）
+1. **译前/译后正则替换与专有词修正规则编辑器**（保护占位符、人名统称、去除多余控制符）。
+2. **历史记录 / Backlog 悬浮或抽屉面板**（快速回看最近 N 句原文、译文、说话人并支持一键重译/纠错）。
+3. **离线词典划词 / 悬停查词**（可选导入公开 `JMDict` / `ECDICT` 离线 SQLite，不随仓库提交大文件）。
+4. **可选本地 TTS 语音朗读**（优先复用 Windows `System.Speech` 零安装朗读，预留 `VOICEVOX` 本地端口 `127.0.0.1:50021`）。
+5. **剪贴板监听来源模式**（兼容不支持 `HOOK` 且不想开 OCR 的游戏/外部钩子）。
+
+#### C. 需先在实机顺手核对的小细节
+1. 实机验证 **`v1.6.2` 主字幕窗 & 快译窗自动字号**：短句 / 长句、拖拽放大缩小、开启/关闭双语、开启/关闭鼠标穿透，确认无裁切且字号随窗口平滑变化。
+2. 核对 **`HOOK` 说话人状态**：`rows 129–131` 为 `v1.6.1` 重启前记录（`Text` 仍带 `AAAAJ...`），`rows 134–138` 已剥离 `「` 前缀但 `Role` 为 `对白`——确认是无内嵌姓名的续句还是某类前缀未匹配 `SplitInlineSpeaker`。
+3. 如用户反馈“直接读出的文本是固定大小”还指主界面里的 `LiveSource`/`LiveTarget` 输入框，按需补充字号自适应或字号控制。
+
+---
+
+## 四、纪律与安全约束（务必遵守）
+
+- **版本与提交**：每次迭代跑通 `scripts/package.ps1`、`TestApi.ps1`、`TestExtraction.ps1`、`TestLauncher.ps1`，`git diff` 做 Secret 扫描（`0` 命中）后再打 `vX.Y.Z` tag 推送。
+- **Shell 与编译**：Windows PowerShell 5.1（禁 `&&`/`||` 及 POSIX 旗标），`csc.exe` 兼容 C# 5 语法。
+- **隐私与版权**：严禁将 API Key、UUID、Bangumi Token、游戏原文、截图、存档或商业引擎二进制提交至 Git。历史对话中曾出现旧 DeepSeek API Key / UUID，提醒用户后台轮换。
+- **Playnite 与工作区**：不要卸载用户的 Playnite 插件或删除其 11 个本地游戏条目；不要改动 `Saku Saku` `.xp3` 或覆盖既有存档备份。
+- **额度纪律**：开工与切换阶段先查 `cat-quota-panel_quota:get_quota_status`，`<10%` 立即停扩并更新本文件交接。
