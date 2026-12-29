@@ -1,3 +1,13 @@
+﻿# 龙龙交接 · 2.0.0-preview.1 · 2026-12-30
+
+猫猫 1c14508 基线上，1.7.0 0190193，1.8.0 63a3fa1，1.9.0 84e7d5b，预览 c54f590。Antigravity CLI 新会话复核同意仅作预览。原对话未列出。后续请以本段及 ROADMAP-2.md 为准，旧交接仅供历史参考。
+
+- 已验证 package、TestOffline、TestApi（模拟）、TestLauncher（含锁定字幕命中及停用）、TestExtraction、TestPatchRoundtrip -Offline，发行物三份 SHA256 均通过。安装语言包见 START.md。便携包 117355 字节，长文档在仓库。
+- Saku 实窗两次 RapidOCR 93/99，后一次离线输出含中文。游戏进程留给用户，末次复测窗口未就绪或已最小化而暂停。恢复窗口进入对白后，Windows PowerShell 执行 tests/TestSakuSakuWindow.ps1 -GameExe <路径> -Offline。TestSakuPair.ps1 对本地 150 条做统计；不可将有中文当准确率。data 与 patch XP3 的 KS 遇保护位，禁止强行回填。
+- 已保存 DeepSeek API 实测 401，等待用户在翻译设置换有效密钥，保存测试后再用 TestSakuPair.ps1 -GameExe <路径> -OnlineSamples 2。请勿在对话或提交中放凭据。鱼鱼 DSH NEXT CLI 独立只读探测两次成功，未确认具体模型。仅当龙龙与猫猫额度均不足或用户明确要求时再调用。任何窗口低于 10% 先交接。
+- 未完成完整剧情、真实游戏原生补丁和在线双候选实测。下一步恢复 API 后跑多场景，用获得授权的真实明文游戏副本独立验证打包、加载与回滚。不要打 v2.0.0。
+
+---
 # 龙龙工作交接 · VNTranslate / `v1.6.2`（`v2.0.0` 里程碑推进中）
 
 > **交接原因**：2026-12-30 04:06 检查 Antigravity 额度时，Gemini Models 5h 剩余 **`8.9%`**（低于 10% 安全阈值，约 37 分钟后重置；周额度剩余 `59.9%`）。按仓库纪律**立即停止扩展开发**，封存干净检查点并完整交接，待额度重置后由龙龙直接接续。
