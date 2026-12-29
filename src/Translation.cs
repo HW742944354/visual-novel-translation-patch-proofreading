@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Runtime.InteropServices;
 using System.Net.Http;
@@ -36,8 +37,8 @@ static class Memory {
   try{
    Check(result);
    Run(db,"CREATE TABLE IF NOT EXISTS translations(endpoint TEXT,model TEXT,prompt TEXT,source TEXT,target TEXT,PRIMARY KEY(endpoint,model,prompt,source))");
-   if(output==null)return Run(db,"SELECT target FROM translations WHERE endpoint=? AND model=? AND prompt=? AND source=?",p.Url,p.Model,p.Prompt,input);
-   return Run(db,"INSERT OR REPLACE INTO translations VALUES(?,?,?,?,?)",p.Url,p.Model,p.Prompt,input,output);
+   if(output==null)return Run(db,"SELECT target FROM translations WHERE endpoint=? AND model=? AND prompt=? AND source=?",p.Url,(p.Protocol==0?"":p.Protocol+"|")+p.Model,p.Prompt,input);
+   return Run(db,"INSERT OR REPLACE INTO translations VALUES(?,?,?,?,?)",p.Url,(p.Protocol==0?"":p.Protocol+"|")+p.Model,p.Prompt,input,output);
   }finally{if(db!=IntPtr.Zero)sqlite3_close(db);}
  }
 }
@@ -61,34 +62,54 @@ partial class App {
     throw new Exception("请填写 HTTPS 服务根地址，HTTP 仅限本机。");
   if(config.Model=="")throw new Exception("请填写模型名称。");
   var json=new JavaScriptSerializer();
+  string system=test?"Reply OK.":"Translate the user text. Return only the translation. "+config.Prompt;
+  string user=test?"ping":input;
+  string route="/chat/completions";
   string body=json.Serialize(new {model=config.Model,stream=false,messages=new[]{
    new {role="system",content=test?"Reply OK.":"Translate the user text. Return only the translation. "+config.Prompt},
    new {role="user",content=test?"ping":input}
   }});
-  using(var req=new HttpRequestMessage(HttpMethod.Post,config.Url.TrimEnd('/')+"/chat/completions")){
+  if(config.Protocol==1){
+   route="/messages";body=json.Serialize(new {model=config.Model,max_tokens=4096,system=system,messages=new[]{new {role="user",content=user}}});
+  }else if(config.Protocol==2){
+   route="/models/"+Uri.EscapeDataString(config.Model)+":generateContent";
+   body=json.Serialize(new {system_instruction=new {parts=new[]{new {text=system}}},contents=new[]{new {parts=new[]{new {text=user}}}}});
+  }
+  using(var req=new HttpRequestMessage(HttpMethod.Post,config.Url.TrimEnd('/')+route)){
    if(config.Secret!=""){
     var key=Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(config.Secret),Encoding.UTF8.GetBytes(config.Url),DataProtectionScope.CurrentUser));
-    req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",key);
+    if(config.Protocol==1){req.Headers.Add("x-api-key",key);req.Headers.Add("anthropic-version","2023-06-01");}
+    else if(config.Protocol==2)req.Headers.Add("x-goog-api-key",key);
+    else req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",key);
    }
    req.Content=new StringContent(body,Encoding.UTF8,"application/json");
    if(p.RequestLimit>0&&requests>=p.RequestLimit)throw new IOException("已达到本次运行请求上限，可在翻译设置中调整。");
    requests++;UpdateUsage();
    using(var response=await client.SendAsync(req)){
     int code=(int)response.StatusCode;
+    if(!test&&(code==429||code>=500)&&!String.IsNullOrEmpty(config.BackupModel)&&config.BackupModel!=config.Model){
+     var backup=new Profile{Secret=config.Secret,Model=config.BackupModel,Protocol=config.Protocol,Prompt=config.Prompt,Url=config.Url};
+     return await Request(backup,input,false);
+    }
     if(!response.IsSuccessStatusCode)throw new Exception("HTTP "+code+" · "+(code==401||code==403?"请检查密钥与权限":code==429?"请求过多或额度不足":"请检查地址、模型和服务状态"));
     string data=await response.Content.ReadAsStringAsync();
     try{
      var reply=json.Deserialize<Reply>(data);
-     if(reply.usage!=null){tokens+=reply.usage.total_tokens;UpdateUsage();}
-     var value=reply.choices[0].message.content;
+     if(reply.usage!=null){tokens+=reply.usage.total_tokens+reply.usage.input_tokens+reply.usage.output_tokens;UpdateUsage();}
+     if(reply.usageMetadata!=null){tokens+=reply.usageMetadata.totalTokenCount;UpdateUsage();}
+     var value=config.Protocol==1?String.Concat(reply.content.Where(x=>x.type=="text").Select(x=>x.text)):
+      config.Protocol==2?String.Concat(reply.candidates[0].content.parts.Where(x=>!x.thought).Select(x=>x.text)):reply.choices[0].message.content;
      if(!String.IsNullOrWhiteSpace(value))return value.Trim();
     }catch(Exception){}
-    throw new Exception("没有收到有效文本，请检查 Chat Completions 接口格式。");
+    throw new Exception("没有收到有效文本，请检查所选协议及模型响应。");
    }
   }
  }
- public class Usage {public int total_tokens{get;set;}}
- public class Reply {public Usage usage{get;set;}public Choice[] choices{get;set;}}
+ public class ResponsePart {public string text{get;set;}public string type{get;set;}public bool thought{get;set;}}
+ public class Payload {public ResponsePart[] parts{get;set;}}
+ public class Candidate {public Payload content{get;set;}}
+ public class Usage {public int input_tokens{get;set;}public int output_tokens{get;set;}public int totalTokenCount{get;set;}public int total_tokens{get;set;}}
+ public class Reply {public ResponsePart[] content{get;set;}public Candidate[] candidates{get;set;}public Usage usageMetadata{get;set;}public Usage usage{get;set;}public Choice[] choices{get;set;}}
  public class Choice {public Message message{get;set;}}
  public class Message {public string content{get;set;}}
  static bool Configure(){
@@ -100,7 +121,8 @@ partial class App {
   try{
    string secret=Get<CheckBox>("ClearKey").IsChecked==true?"":key.Password.Length>0?Protect(key.Password.Trim(),url):url==p.Url?p.Secret:"";
    if(url!=p.Url||p.Model!=Box("Model").Text.Trim()||p.Prompt!=Box("Prompt").Text)Box("Output").Clear();
-   p.Url=url;p.Secret=secret;p.Model=Box("Model").Text.Trim();p.Prompt=Box("Prompt").Text;
+   p.Protocol=Get<ComboBox>("Protocol").SelectedIndex;p.BackupModel=Box("Backup").Text.Trim();
+   Get<TextBlock>("ModelLabel").Text=Box("Model").Text.Trim();p.Url=url;p.Secret=secret;p.Model=Box("Model").Text.Trim();p.Prompt=Box("Prompt").Text;
    Capture();if(!Save())return false;
    key.Clear();Get<CheckBox>("ClearKey").IsChecked=false;
    Say(secret==""?"已保存 · 未配置密钥":"已保存 · 密钥由 Windows 当前用户保护");

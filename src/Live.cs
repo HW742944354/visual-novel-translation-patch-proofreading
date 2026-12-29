@@ -60,7 +60,7 @@ partial class App {
   if(MessageBox.Show("启动后，新识别且未缓存的对白会自动发送给 "+p.Url+" / "+p.Model+"，可能持续计费。只选择可信的游戏对白来源。\n"+streamPath,"实时翻译",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
   sessionGame=launch?Selected:null;
   if(launch){Launch();if(!running.ContainsKey(Selected))return;}
-  liveProfile=new Profile{Url=p.Url,Model=p.Model,Secret=p.Secret,Prompt=p.Prompt};
+  liveProfile=new Profile{Url=p.Url,Protocol=p.Protocol,BackupModel=p.BackupModel,Model=p.Model,Secret=p.Secret,Prompt=p.Prompt};
   liveMemory.Clear();
   if(current!=null)foreach(var row in current.Rows.Where(r=>!String.IsNullOrWhiteSpace(r.Target)).OrderBy(r=>r.Locked))liveMemory[row.Text]=row.Target;
   epoch++;last="";watcher.Start();Btn("Watch").Content="停止监听";LiveStatus("等待对白…");if(overlay==null&&streamPath!="OCR")Floating();
@@ -78,7 +78,7 @@ partial class App {
     string path=Path.Combine(Path.GetDirectoryName(d.FileName),"vntranslate_dialogue.txt");
     if(File.Exists(path))throw new IOException("同名对白文件已存在。");
     using(var output=new StreamWriter(new FileStream(d.FileName,FileMode.CreateNew)))output.Write(Bridge);
-    using(File.Create(path)){}StopLive();streamPath=path;Get<TextBlock>("StreamName").Text=path;
+    using(new FileStream(path,FileMode.CreateNew)){}StopLive();streamPath=path;Get<TextBlock>("StreamName").Text=path;
    }catch(Exception e){LiveStatus(e.Message);}
   };
   Btn("Watch").Click+=delegate{StartLive(false);};
@@ -101,15 +101,5 @@ partial class App {
    finally{fetching=false;}
   };
  }
- const string Bridge=@"init 990 python:
-    def vntranslate_output(text):
-        import os, io
-        try:
-            with io.open(os.path.join(config.gamedir, 'vntranslate_dialogue.txt'), 'w', encoding='utf-8') as out:
-                out.write(text.replace('\n', ' '))
-        except IOError:
-            pass
-        return text
-    config.say_menu_text_filters.append(vntranslate_output)
-";
+ static string Bridge {get{using(var r=new StreamReader(typeof(App).Assembly.GetManifestResourceStream("bridge.rpy")))return r.ReadToEnd();}}
 }

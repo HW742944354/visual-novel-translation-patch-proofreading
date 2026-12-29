@@ -1,27 +1,59 @@
-﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="VNTranslate  ·  视觉小说翻译助手" Width="1100" Height="720" MinWidth="860" MinHeight="600" WindowStartupLocation="CenterScreen" Background="#F3F5FA" FontFamily="Microsoft YaHei UI" FontSize="15" Foreground="#192640">
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="VNTranslate  ·  视觉小说翻译助手" Width="1190" Height="790" MinWidth="940" MinHeight="670" WindowStartupLocation="CenterScreen" Background="#111B29" FontFamily="Microsoft YaHei UI" FontSize="14" Foreground="#E8F0FB">
 <Window.Resources>
-<Style TargetType="Button"><Setter Property="Background" Value="#365ACD"/><Setter Property="Foreground" Value="White"/><Setter Property="Padding" Value="18,10"/><Setter Property="Margin" Value="0,4,10,4"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border CornerRadius="7" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value=".83"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
-<Style TargetType="TextBox"><Setter Property="Padding" Value="10"/><Setter Property="BorderBrush" Value="#CBD4E4"/><Setter Property="Margin" Value="0,7,0,15"/></Style>
-<Style TargetType="ListBox"><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="8"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/></Style>
+<Style TargetType="Button"><Setter Property="Background" Value="#246CB4"/><Setter Property="Foreground" Value="White"/><Setter Property="Padding" Value="15,9"/><Setter Property="Margin" Value="0,4,8,4"/><Setter Property="Cursor" Value="Hand"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border CornerRadius="5" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value=".80"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".42"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+<Style TargetType="TextBox"><Setter Property="Padding" Value="10"/><Setter Property="Background" Value="#192A40"/><Setter Property="Foreground" Value="#EEF5FF"/><Setter Property="CaretBrush" Value="White"/><Setter Property="BorderBrush" Value="#354B64"/><Setter Property="Margin" Value="0,7,0,15"/></Style>
+<Style TargetType="CheckBox"><Setter Property="Foreground" Value="#DCEBFA"/></Style>
+<Style TargetType="ListBox"><Setter Property="Background" Value="#142133"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderThickness" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/></Style>
+<Style TargetType="DataGrid"><Setter Property="Foreground" Value="#EBF4FF"/><Setter Property="RowBackground" Value="#18293E"/><Setter Property="AlternatingRowBackground" Value="#20334A"/><Setter Property="VerticalGridLinesBrush" Value="#31465E"/><Setter Property="ColumnHeaderHeight" Value="38"/></Style>
+<Style TargetType="DataGridColumnHeader"><Setter Property="Foreground" Value="#9FC5EC"/><Setter Property="Background" Value="#233B56"/><Setter Property="Padding" Value="7"/></Style>
+<ItemsPanelTemplate x:Key="Tiles"><WrapPanel/></ItemsPanelTemplate>
+<ItemsPanelTemplate x:Key="Rows"><VirtualizingStackPanel/></ItemsPanelTemplate>
 </Window.Resources>
 <DockPanel>
-<Border DockPanel.Dock="Left" Background="#16233D" Width="190" Padding="18,32"><DockPanel>
-<TextBlock DockPanel.Dock="Top" Foreground="White" FontWeight="Bold" FontSize="21" Margin="0,0,0,40">VNTranslate</TextBlock>
-<TextBlock DockPanel.Dock="Bottom" Foreground="#A1B8E8" FontSize="13">LOCAL   /   v1.0.0</TextBlock>
-<StackPanel><Button Name="Library" Content="游戏库"/><Button Name="ExtractPage" Content="文本提取"/><Button Name="TranslatePage" Content="文本翻译"/><Button Name="Review" Content="校对工作台"/><Button Name="LivePage" Content="实时翻译"/><Button Name="Settings" Content="翻译设置"/></StackPanel>
-</DockPanel></Border>
-<DockPanel Margin="32">
-<TextBlock Name="Heading" DockPanel.Dock="Top" FontSize="28" FontWeight="Bold" Margin="0,0,0,18"/>
-<TextBlock Name="Status" MaxHeight="58" DockPanel.Dock="Bottom" Foreground="#536785" Margin="0,16,0,0" TextWrapping="Wrap"/>
+<Border DockPanel.Dock="Left" Background="#0C1522" Width="186" Padding="12,26"><DockPanel>
+<StackPanel DockPanel.Dock="Top" Margin="12,0,0,30"><TextBlock FontSize="22" FontWeight="Bold"><Run Foreground="#5CD6F3">VN</Run>Translate</TextBlock><TextBlock Foreground="#738CA8" Margin="0,6" FontSize="12">视觉小说翻译助手</TextBlock></StackPanel>
+<TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.1</TextBlock>
+<StackPanel><Button Name="Library" Tag="游戏库" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE80F;</TextBlock><TextBlock>游戏库</TextBlock></StackPanel></Button><Button Name="ExtractPage" Tag="文本提取" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE8B7;</TextBlock><TextBlock>文本提取</TextBlock></StackPanel></Button><Button Name="TranslatePage" Tag="文本翻译" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE8C1;</TextBlock><TextBlock>文本翻译</TextBlock></StackPanel></Button><Button Name="Review" Tag="校对工作台" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE70F;</TextBlock><TextBlock>校对工作台</TextBlock></StackPanel></Button><Button Name="LivePage" Tag="实时翻译" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE7F4;</TextBlock><TextBlock>实时翻译</TextBlock></StackPanel></Button><Button Name="Settings" Tag="翻译设置" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE713;</TextBlock><TextBlock>翻译设置</TextBlock></StackPanel></Button></StackPanel></DockPanel></Border>
+<DockPanel Margin="26,20,26,16">
+<DockPanel DockPanel.Dock="Top" Margin="0,0,0,15"><TextBlock Name="ModelLabel" DockPanel.Dock="Right" FontSize="13" Foreground="#91BFDB" VerticalAlignment="Center"/><TextBlock Name="Heading" FontSize="24" FontWeight="Bold"/></DockPanel>
+<TextBlock Name="Status" MaxHeight="56" DockPanel.Dock="Bottom" Foreground="#9BB3CE" Margin="0,12,0,0" TextWrapping="Wrap"/>
 <Grid>
-<DockPanel Name="Games">
-<Border DockPanel.Dock="Top" Background="#254681" CornerRadius="12" Padding="24" Margin="0,0,0,20"><StackPanel>
-<TextBlock Foreground="#AED9FF" FontSize="13">游戏详情    /    PLAY TIME</TextBlock>
-<TextBlock Name="GameName" Foreground="White" FontSize="25" TextTrimming="CharacterEllipsis" Margin="0,8"/><TextBlock Name="Stats" Foreground="#DBE9FF" Margin="0,0,0,12"/>
-<Button Name="Launch" HorizontalAlignment="Left"/></StackPanel></Border>
-<StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10"><Button Name="Add" Content="＋ 添加游戏"/><Button Name="Scan" Content="识别并提取"/><Button Name="Remove" Background="#576B89" Content="移出列表"/></StackPanel>
-<Button DockPanel.Dock="Bottom" Name="Demo" HorizontalAlignment="Left" Background="#526681" Content="校对示例 · 雨后的车站 →"/><Grid><ListBox Name="Titles"><ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Padding="10"/></DataTemplate></ListBox.ItemTemplate></ListBox><TextBlock Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="#60728B">尚未添加游戏。选择本地 EXE 即可登记路径。</TextBlock></Grid>
+<DockPanel Name="Games" AllowDrop="True">
+<Border DockPanel.Dock="Top" Height="248" ClipToBounds="True">
+<Grid>
+<Viewbox Stretch="UniformToFill"><Canvas Width="900" Height="280">
+<Canvas.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#122E59" Offset="0"/><GradientStop Color="#4B73A5" Offset=".45"/><GradientStop Color="#F6AEA0" Offset=".79"/><GradientStop Color="#415784" Offset="1"/></LinearGradientBrush></Canvas.Background>
+<Ellipse Canvas.Left="0" Canvas.Top="0" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="379" Canvas.Top="83" Width="2" Height="2" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="758" Canvas.Top="7" Width="3" Height="3" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="237" Canvas.Top="90" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="616" Canvas.Top="14" Width="2" Height="2" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="95" Canvas.Top="97" Width="3" Height="3" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="474" Canvas.Top="21" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="853" Canvas.Top="104" Width="2" Height="2" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="332" Canvas.Top="28" Width="3" Height="3" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="711" Canvas.Top="111" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="190" Canvas.Top="35" Width="2" Height="2" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="569" Canvas.Top="118" Width="3" Height="3" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="48" Canvas.Top="42" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="427" Canvas.Top="125" Width="2" Height="2" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="806" Canvas.Top="49" Width="3" Height="3" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="285" Canvas.Top="132" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="664" Canvas.Top="56" Width="2" Height="2" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="143" Canvas.Top="139" Width="3" Height="3" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="522" Canvas.Top="63" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="1" Canvas.Top="146" Width="2" Height="2" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="380" Canvas.Top="70" Width="3" Height="3" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="759" Canvas.Top="153" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="238" Canvas.Top="77" Width="2" Height="2" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="617" Canvas.Top="1" Width="3" Height="3" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="96" Canvas.Top="84" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="475" Canvas.Top="8" Width="2" Height="2" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="854" Canvas.Top="91" Width="3" Height="3" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="333" Canvas.Top="15" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="712" Canvas.Top="98" Width="2" Height="2" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="191" Canvas.Top="22" Width="3" Height="3" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="570" Canvas.Top="105" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="49" Canvas.Top="29" Width="2" Height="2" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="428" Canvas.Top="112" Width="3" Height="3" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="807" Canvas.Top="36" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="286" Canvas.Top="119" Width="2" Height="2" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="665" Canvas.Top="43" Width="3" Height="3" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="144" Canvas.Top="126" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="523" Canvas.Top="50" Width="2" Height="2" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="2" Canvas.Top="133" Width="3" Height="3" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="381" Canvas.Top="57" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="760" Canvas.Top="140" Width="2" Height="2" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="239" Canvas.Top="64" Width="3" Height="3" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="618" Canvas.Top="147" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="97" Canvas.Top="71" Width="2" Height="2" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="476" Canvas.Top="154" Width="3" Height="3" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="855" Canvas.Top="78" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="334" Canvas.Top="2" Width="2" Height="2" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="713" Canvas.Top="85" Width="3" Height="3" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="192" Canvas.Top="9" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="571" Canvas.Top="92" Width="2" Height="2" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="50" Canvas.Top="16" Width="3" Height="3" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="429" Canvas.Top="99" Width="1" Height="1" Fill="#B0F0FAFF"/><Ellipse Canvas.Left="666" Canvas.Top="52" Width="87" Height="87" Fill="#FFF6DD"/>
+<Path Fill="#666C98" Data="M0,185 L411,193 538,129 613,163 674,139 727,158 836,94 900,126 900,280 0,280Z"/>
+<Path Fill="#344A74" Data="M0,158 L360,202 530,155 663,208 742,169 773,177 900,121 900,280 0,280Z"/>
+<Path Fill="#172E4B" Data="M0,173 L330,187 564,235 725,208 900,183 900,280 0,280Z"/>
+<Path Stroke="#102339" StrokeThickness="4" Data="M795,260 L795,73 M766,91 L824,91 M544,244 L544,144 M526,154 L562,154"/>
+<Path Stroke="#142540" StrokeThickness="1.5" Data="M340,98 Q454,168 529,154 Q666,169 770,91 L900,28 M340,116 Q450,170 560,154 Q660,173 822,91 L900,48"/>
+<Path Stroke="#A7CBF2" StrokeThickness="2" Data="M523,84 L606,43"/>
+</Canvas></Viewbox>
+<Image Name="Banner" Stretch="UniformToFill"/>
+<Border><Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#FE102238" Offset="0"/><GradientStop Color="#C5102238" Offset=".43"/><GradientStop Color="#12102238" Offset="1"/></LinearGradientBrush></Border.Background></Border>
+<StackPanel Margin="26,0" VerticalAlignment="Center">
+<TextBlock Name="Engine" Foreground="#7CDAF5" FontWeight="Bold" FontSize="13"/>
+<TextBlock Name="GameName" FontSize="29" FontWeight="Bold" TextTrimming="CharacterEllipsis" Margin="0,8"/>
+<TextBlock Name="Stats" Foreground="#DAE8FF"/>
+<TextBlock Name="GamePath" Foreground="#A1BCD6" TextTrimming="CharacterEllipsis" Margin="0,6,0,13" FontSize="12"/>
+<StackPanel Orientation="Horizontal"><Button Name="Add" Content="＋ 添加游戏" Background="#167CBD"/><Button Name="Launch" Padding="24,10" Background="#137F70"/><Button Name="Scan" Content="识别并提取"/><Button Name="LiveGo" Content="实时翻译" Background="#304766"/><Button Name="Demo" Content="体验校对示例" Background="#354962"/></StackPanel>
+</StackPanel>
+</Grid></Border>
+<DockPanel DockPanel.Dock="Top" Margin="0,16,0,10">
+<Button Name="ViewMode" DockPanel.Dock="Right" Background="#273B52" Content="列表"/>
+<Button Name="Sort" DockPanel.Dock="Right" Background="#273B52" Content="排序 · 最近"/>
+<CheckBox Name="FavOnly" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,12,0" Content="只看收藏"/>
+<TextBlock Name="GameCount" VerticalAlignment="Center" FontSize="17" FontWeight="Bold" Margin="0,0,18,0"/>
+<Grid><TextBox Name="SearchGames" Margin="0,4" Padding="10,7"/><TextBlock Name="SearchHint" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0" Foreground="#91A9C6">搜索名称或路径</TextBlock></Grid>
 </DockPanel>
+<StackPanel DockPanel.Dock="Bottom" Name="Manage" Orientation="Horizontal" Margin="0,9,0,0"><Button Name="Favorite" Background="#273B52"/><Button Name="Cover" Content="更换封面" Background="#273B52"/><Button Name="RenameGame" Content="重命名" Background="#273B52"/><Button Name="Remove" Content="移出列表" Background="#273B52"/></StackPanel>
+<Grid><ListBox Name="Titles" ItemsPanel="{StaticResource Tiles}" Background="Transparent">
+<ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Margin" Value="0,0,10,10"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border Name="Frame" BorderThickness="2" BorderBrush="Transparent" Background="#1B2D43" CornerRadius="5"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="#304968"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="#51BFE7"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
+</ListBox>
+<StackPanel Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center"><TextBlock FontSize="19" HorizontalAlignment="Center" Foreground="#CDDEEF" Name="EmptyTitle"/><TextBlock Margin="0,9" Foreground="#91A9C6" Text="拖入本地 EXE，或点击上方「添加游戏」"/></StackPanel>
+</Grid></DockPanel>
 <DockPanel Name="ExtractionPanel">
 <StackPanel DockPanel.Dock="Top">
 <WrapPanel><Button Name="OpenProject" Content="打开工程"/><Button Name="Batch" Content="批量续翻"/><Button Name="SaveProject" Content="保存工程"/><Button Name="Terms" Content="工程术语"/></WrapPanel>
@@ -31,9 +63,10 @@
 <Button Name="Export" Content="导出 JSON" Background="#526681" IsEnabled="False"/>
 </StackPanel>
 <WrapPanel><Button Name="BuildPatch" Content="生成补丁"/><Button Name="ApplyPatch" Content="安装补丁"/><Button Name="Restore" Content="恢复原版"/></WrapPanel>
-<TextBlock Name="Summary" Text="尚未加载资源" TextWrapping="Wrap" Foreground="#365ACD" Margin="0,0,0,12"/>
+<WrapPanel><Button Name="EnableRP" Background="#324860" Content="启用 Ren’Py 接口"/><Button Name="ApplyRP" Background="#324860" Content="应用游戏内译文"/><Button Name="DisableRP" Background="#324860" Content="停用接口"/></WrapPanel>
+<TextBlock Name="Summary" Text="尚未加载资源" TextWrapping="Wrap" Foreground="#87D4F5" Margin="0,0,0,12"/>
 </StackPanel>
-<TextBox DockPanel.Dock="Bottom" IsReadOnly="True" Height="68" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Text="{Binding SelectedItem.Text, ElementName=Segments, Mode=OneWay}"/><DataGrid Name="Segments" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#EEF1FA" RowHeight="36" ColumnHeaderHeight="36" Background="White" BorderThickness="0">
+<TextBox DockPanel.Dock="Bottom" IsReadOnly="True" Height="68" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Text="{Binding SelectedItem.Text, ElementName=Segments, Mode=OneWay}"/><DataGrid Name="Segments" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#344B64" RowHeight="36" ColumnHeaderHeight="36" Background="#142133" BorderThickness="0">
 <DataGrid.Columns>
 <DataGridTextColumn Header="来源与位置" Binding="{Binding Location}" Width="2*"/>
 <DataGridTextColumn Header="角色 / 类型" Binding="{Binding Role}" Width="100"/>
@@ -54,7 +87,7 @@
 <TextBox Name="ProofText" Height="76" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
 <WrapPanel><Button Name="ProofNext" Content="保存并下一条"/><Button Name="ProofLock" Content="锁定"/><Button Name="Undo" Content="撤销记录"/><Button Name="Check" Content="质量检查"/></WrapPanel>
 </StackPanel>
-<DataGrid Name="ProofGrid" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single" HeadersVisibility="Column" RowHeight="32" Background="White">
+<DataGrid Name="ProofGrid" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single" HeadersVisibility="Column" RowHeight="32" Background="#142133">
 <DataGrid.Columns>
 <DataGridCheckBoxColumn Header="锁定" Binding="{Binding Locked}"/>
 <DataGridTextColumn Header="位置" Binding="{Binding Location}" Width="*"/>
@@ -66,9 +99,9 @@
 <ScrollViewer Name="LiveScroll" VerticalScrollBarVisibility="Auto"><StackPanel Name="LivePanel">
 <TextBlock Text="读取指定的 UTF-8 文件末行，优先使用当前工程和本地译文。" TextWrapping="Wrap"/>
 <WrapPanel><Button Name="SelectStream" Content="选择对白文件"/><Button Name="Bridge" Content="导出 Ren’Py 接口"/></WrapPanel>
-<WrapPanel><Button Name="Region" Content="框选 OCR 区域"/><ComboBox Name="Languages" Width="140" Margin="4"/><TextBlock VerticalAlignment="Center" Text="只列已安装语言"/></WrapPanel><TextBlock Name="StreamName" Text="未选择文件" Margin="0,10" TextWrapping="Wrap"/>
+<WrapPanel><Button Name="Region" Content="框选 OCR 区域"/><ComboBox Name="Languages" Width="140" Margin="4"/><TextBlock VerticalAlignment="Center" Text="本机识别语言"/></WrapPanel><TextBlock Name="StreamName" Text="未选择文件" Margin="0,10" TextWrapping="Wrap"/>
 <WrapPanel><Button Name="Watch" Content="开始监听"/><Button Name="PlayLive" Content="翻译启动"/><Button Name="Float" Content="悬浮窗"/></WrapPanel>
-<TextBlock Name="LiveState" TextWrapping="Wrap" Foreground="#365ACD" Margin="0,10"/>
+<TextBlock Name="LiveState" TextWrapping="Wrap" Foreground="#87D4F5" Margin="0,10"/>
 <TextBox Name="LiveSource" IsReadOnly="True" Height="70" TextWrapping="Wrap"/>
 <TextBox Name="LiveTarget" Height="76" TextWrapping="Wrap" AcceptsReturn="True"/>
 <WrapPanel><Button Name="Correct" Content="保存纠错"/><CheckBox Name="Dual" VerticalAlignment="Center" IsChecked="True" Content="双语显示"/></WrapPanel>
@@ -87,9 +120,10 @@
 <StackPanel Grid.Row="4" Orientation="Horizontal"><Button Name="Go" Content="翻译"/><Button Name="Manual" Content="保存校对结果" Background="#576B89"/></StackPanel>
 </Grid>
 <ScrollViewer Name="ConfigScroll" VerticalScrollBarVisibility="Auto"><StackPanel Name="Config">
-<TextBlock Text="服务根地址（含版本路径，如 https://api.openai.com/v1）"/><TextBox Name="Url"/>
+<ComboBox Name="Protocol" Padding="8" Margin="0,0,0,12"><ComboBoxItem>OpenAI 兼容 · DeepSeek / OpenAI / 本地模型</ComboBoxItem><ComboBoxItem>Claude · Anthropic Messages</ComboBoxItem><ComboBoxItem>Gemini · GenerateContent</ComboBoxItem></ComboBox>
+<TextBlock Name="AddressHint" Text="服务根地址"/><TextBox Name="Url"/>
 <TextBlock Text="API Key   /   留空沿用同一地址的密钥，切换地址时自动清除"/><PasswordBox Name="Key" Padding="9" Margin="0,6"/><CheckBox Name="ClearKey" Content="清除已保存的密钥" Margin="0,0,0,10"/><TextBlock Text="模型名称"/><TextBox Name="Model"/>
-<TextBlock Text="翻译偏好"/><TextBox Name="Prompt" Height="105" TextWrapping="Wrap" AcceptsReturn="True"/>
-<TextBlock Text="每次启动的请求上限（0 为不限）"/><TextBox Name="Limit"/><TextBlock Name="Usage" Margin="0,0,0,6"/><TextBlock Text="连接测试会保存设置并发送短请求，可能产生费用。" Foreground="#536785"/>
-<StackPanel Orientation="Horizontal"><Button Name="Save" Content="保存设置"/><Button Name="Test" Content="保存并测试连接"/><Button Name="Glossary" Content="全局术语"/></StackPanel>
+<TextBlock Text="同一服务备用模型（可选，限流或服务故障时再请求一次）"/><TextBox Name="Backup"/><TextBlock Text="翻译偏好"/><TextBox Name="Prompt" Height="105" TextWrapping="Wrap" AcceptsReturn="True"/>
+<TextBlock Text="每次启动的请求上限（0 为不限）"/><TextBox Name="Limit"/><TextBlock Name="Usage" Margin="0,0,0,6"/><TextBlock Text="连接测试会保存设置并发送短请求，可能产生费用。" Foreground="#B5C9E1"/>
+<StackPanel Orientation="Horizontal"><Button Name="Save" Content="保存设置"/><Button Name="Test" Content="保存并测试连接"/><Button Name="Adapters" Content="适配规则目录"/><Button Name="Glossary" Content="全局术语"/></StackPanel>
 </StackPanel></ScrollViewer></Grid></DockPanel></DockPanel></Window>

@@ -48,7 +48,7 @@ partial class App {
   var row=current.Rows[i];
   string terms=String.Join("\n",((p.GlobalTerms??"")+"\n"+(current.Terms??"")).Split('\n').Where(x=>x.Contains("=")&&row.Text.Contains(x.Split('=')[0].Trim())));
   var prev=current.Rows.Skip(Math.Max(0,i-2)).Take(Math.Min(2,i)).Select(x=>x.Role+" "+x.Text);
-  return new Profile{Url=p.Url,Model=p.Model,Secret=p.Secret,Prompt=p.Prompt+"\n只翻译用户当前句，保留控制符。术语：\n"+terms+"\n前文：\n"+String.Join("\n",prev)+"\n当前角色："+row.Role};
+  return new Profile{Url=p.Url,Protocol=p.Protocol,BackupModel=p.BackupModel,Model=p.Model,Secret=p.Secret,Prompt=p.Prompt+"\n只翻译用户当前句，保留控制符。术语：\n"+terms+"\n前文：\n"+String.Join("\n",prev)+"\n当前角色："+row.Role};
  }
  static async Task<int> RunBatch(Func<Profile,string,bool,Task<string>> request){
   int done=0;
@@ -98,7 +98,7 @@ partial class App {
    if(!Ready())return;
    int count=current.Rows.Count(x=>!x.Locked&&String.IsNullOrWhiteSpace(x.Target));
    if(count==0){ProgressInfo("无待译行");return;}
-   if(MessageBox.Show("最多 "+count+" 次请求，发送原文、角色、前两句和匹配术语到 "+p.Url+"（"+p.Model+"），可能计费。继续？","批量续翻",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+   if(MessageBox.Show("最多 "+(count*(String.IsNullOrEmpty(p.BackupModel)?1:2))+" 次请求，发送原文、角色、前两句和匹配术语到 "+p.Url+"（"+p.Model+"），可能计费。继续？","批量续翻",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
    busy=true;stop=false;Btn("Use").IsEnabled=false;Btn("Batch").Content="暂停翻译";
    foreach(var n in nav)Btn(n).IsEnabled=false;
    try{await RunBatch(Request);ProgressInfo(stop?"已暂停":"完成");}

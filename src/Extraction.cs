@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
@@ -96,6 +96,14 @@ public class Extraction {
  public static Extraction Scan(string root){
   var result=new Extraction{Engine="未识别"};
   string game=Path.Combine(root,"game");
+  string catalog=Path.Combine(game,"vntranslate_lines.vnt");
+  if(File.Exists(catalog)&&File.Exists(Path.Combine(game,"vntranslate_bridge.rpy"))){
+   if(new FileInfo(catalog).Length>32*1024*1024)throw new IOException("接口对白超过 32 MB。");
+   var entries=new JavaScriptSerializer{MaxJsonLength=int.MaxValue}.Deserialize<List<Segment>>(File.ReadAllText(catalog,Utf));
+   result.Engine="Ren’Py 接口";
+   foreach(var r in entries)result.Add(r.Location,r.Role,r.Text);
+   return result;
+  }
   foreach(string baseDir in new[]{Path.Combine(root,"www"),root}){
    string data=Path.Combine(baseDir,"data");
    bool mz=File.Exists(Path.Combine(baseDir,"js","rmmz_core.js"));
@@ -135,10 +143,11 @@ public class Extraction {
     foreach(string path in Directory.GetFiles(dir)){
      string ext=Path.GetExtension(path).ToLowerInvariant();
      if(ext==".rpy"||ext==".rpyc"||ext==".rpa")result.Engine="Ren'Py";
-     if(ext==".rpy")result.Read(path,path.Substring(root.Length+1),false);
+     if(ext==".rpy"&&Path.GetFileName(path)!="vntranslate_bridge.rpy")result.Read(path,path.Substring(root.Length+1),false);
     }
    }
   }
+  if(result.Rows.Count==0&&(result.Engine=="未识别"||result.Engine.StartsWith("Unity")))return AdapterCatalog.Scan(root,AdapterCatalog.Folder)??result;
   return result;
  }
 }

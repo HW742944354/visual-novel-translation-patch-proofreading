@@ -17,6 +17,7 @@ partial class App {
   return operation.GetResults();
  }
  static async Task<string> Recognize(Drawing.Bitmap image,string tag){
+  if(tag==Japanese.Label)return await Task.Run(()=>Japanese.Read(image));
   var engine=OcrEngine.TryCreateFromLanguage(new Windows.Globalization.Language(tag));
   if(engine==null)throw new IOException("请安装所需 OCR 语言包");
   using(var memory=new MemoryStream()){
@@ -42,6 +43,7 @@ partial class App {
  static void SetupOcr(){
   var langs=Get<ComboBox>("Languages");
   try{
+   if(Japanese.Installed)langs.Items.Add(Japanese.Label);
    foreach(var lang in OcrEngine.AvailableRecognizerLanguages)langs.Items.Add(lang.LanguageTag);
    langs.SelectedIndex=0;
   }catch{Btn("Region").IsEnabled=false;}

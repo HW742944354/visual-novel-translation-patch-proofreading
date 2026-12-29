@@ -7,9 +7,10 @@ using System.Xml.Serialization;
 using System.Collections.Generic;
 using System.Reflection;
 
-public class Profile {
+public class Profile { public bool LibraryList;public int Order;
  public List<PlayRecord> Stats=new List<PlayRecord>();
  public List<string> Games=new List<string>();
+ public string BackupModel="";public int Protocol;
  public string GlobalTerms="";
  public int RequestLimit=0;
  public string Secret="",Url="",Model="",Prompt="译为自然的简体中文，保留变量和控制符。";
@@ -41,12 +42,7 @@ partial class App {
  static void Load(){
   if(File.Exists(file))using(var stream=File.OpenRead(file))p=(Profile)xml.Deserialize(stream);
  }
- static void ListGames(){
-  titles.ItemsSource=null;titles.ItemsSource=p.Games;
-  Get<TextBlock>("Empty").Visibility=p.Games.Count==0?Visibility.Visible:Visibility.Collapsed;
-  if(p.Games.Count>0)titles.SelectedIndex=0;RenderGame();
- }
- static void Refresh(){
+ static void ListGames(){LibraryList();} static void Refresh(){
   int count=0;
   for(int i=0;i<3;i++){
    if(p.Locked[i])count++;
@@ -66,13 +62,13 @@ partial class App {
   Get<FrameworkElement>("Editor").Visibility=Visibility.Collapsed;
   for(int i=0;i<nav.Length;i++){
    Get<FrameworkElement>(panels[i]).Visibility=i==n?Visibility.Visible:Visibility.Collapsed;
-   Btn(nav[i]).Background=new System.Windows.Media.SolidColorBrush(i==n?System.Windows.Media.Color.FromRgb(54,90,205):System.Windows.Media.Color.FromRgb(22,35,61));
+   Btn(nav[i]).Background=new System.Windows.Media.SolidColorBrush(i==n?System.Windows.Media.Color.FromRgb(31,78,119):System.Windows.Media.Color.FromRgb(12,21,34));
   }
   if(n==1){
    if(demo||current==null||current.Rows.Count==0){Get<FrameworkElement>("ProofPanel").Visibility=Visibility.Collapsed;Get<FrameworkElement>("Editor").Visibility=Visibility.Visible;}
    else FilterProof();
   }
-  Get<TextBlock>("Heading").Text=Btn(nav[n]).Content.ToString();
+  Get<TextBlock>("Heading").Text=Btn(nav[n]).Tag.ToString();Get<TextBlock>("ModelLabel").Text=String.IsNullOrWhiteSpace(p.Model)?"未选择模型":p.Model;
   Say(new[]{"双击启动游戏。移出列表会保留历史时长，不删除游戏文件。","切换行或关闭窗口时自动保存译文。",p.Secret==""?"尚未保存密钥":"已保存密钥","缓存未命中时将发送原文和翻译偏好至 "+(p.Url==""?"尚未配置的服务，请先保存设置":p.Url+" · "+p.Model),"仅本地读取。导出结果包含原文及来源，请留意隐私。","仅在开始监听后读取所选来源。"}[n]);
  }
  static void Init(){
@@ -83,7 +79,7 @@ partial class App {
    lines.Items.Add(new ListBoxItem());
   }
   Btn("TranslatePage").Click+=delegate{Page(3);};Btn("Demo").Click+=delegate{Page(1,true);};
-  SetupLive();SetupPatch();SetupProof();SetupExtraction();SetupLauncher();lines.SelectionChanged+=delegate{
+  SetupLive();SetupPatch();SetupProof();SetupExtraction();SetupRenpy();SetupLibrary();SetupLauncher();lines.SelectionChanged+=delegate{
    if(lines.SelectedIndex<0)return;
    if(row>=0){Capture();Save();}
    row=lines.SelectedIndex;
@@ -93,7 +89,11 @@ partial class App {
    Capture();Refresh();if(Save()&&row<2)lines.SelectedIndex=row+1;
   };
   Btn("Lock").Click+=delegate{Capture();p.Locked[row]=!p.Locked[row];Refresh();Save();};
-  Box("Limit").Text=p.RequestLimit.ToString();Box("Url").Text=p.Url;Box("Model").Text=p.Model;Box("Prompt").Text=p.Prompt;
+  Get<ComboBox>("Protocol").SelectionChanged+=delegate{
+   var mode=Get<ComboBox>("Protocol").SelectedIndex;
+   Get<TextBlock>("AddressHint").Text="服务地址示例  "+new[]{"https://api.deepseek.com","https://api.anthropic.com/v1","https://generativelanguage.googleapis.com/v1beta"}[mode];
+  };
+  Get<ComboBox>("Protocol").SelectedIndex=p.Protocol;Box("Backup").Text=p.BackupModel;Box("Limit").Text=p.RequestLimit.ToString();Box("Url").Text=p.Url;Box("Model").Text=p.Model;Box("Prompt").Text=p.Prompt;
   Btn("Save").Click+=delegate{Configure();};
   Btn("Test").Click+=async delegate{await Translate(true,false);};
   Btn("Go").Click+=async delegate{await Translate(false,false);};
@@ -110,7 +110,7 @@ partial class App {
    if(e.Key==System.Windows.Input.Key.F8){var dual=Get<CheckBox>("Dual");dual.IsChecked=dual.IsChecked!=true;Display();e.Handled=true;}
    if(e.Key==System.Windows.Input.Key.F9){Page(5);Box("LiveTarget").Focus();e.Handled=true;}
   };
-  w.Closed+=delegate{StopLive();};lines.SelectedIndex=0;ListGames();Page(0);
+  w.Closed+=delegate{StopLive();Japanese.Close();};lines.SelectedIndex=0;ListGames();Page(0);
  }
  [STAThread] static int Main(string[] args){
   bool test=args.Length>0&&args[0]=="--test";
@@ -139,6 +139,12 @@ partial class App {
      if(Memory.Access(Database,settings,"こんにちは",null)!=result)return 5;
      try{Request(settings,"",true).GetAwaiter().GetResult();return 6;}
      catch(Exception error){if(!error.Message.Contains("401"))throw;}
+     for(int mode=1;mode<=2;mode++){
+      settings.Protocol=mode;
+      if(Request(settings,"test",false).GetAwaiter().GetResult()!="ok")return 7;
+     }
+     settings.Protocol=0;settings.BackupModel="reserve";
+     if(Request(settings,"fallback",false).GetAwaiter().GetResult()!="ok")return 8;
     }
     w.Close();p=new Profile();Load();
     return p.Games.Count==1&&p.Locked[0]&&p.Draft[0]=="测试"&&p.Model=="local"?0:2;

@@ -24,6 +24,25 @@ partial class App {
   var path=Path.Combine(Path.GetDirectoryName(file),"测试 game.exe");
   AddGame(path);AddGame(path);
   if(p.Games.Count!=1)return 1;
+  Box("SearchGames").Text="absent";if(Selected!=null)return 22;
+  Box("SearchGames").Clear();Btn("Favorite").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+  Btn("ViewMode").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+  if(!Stats(path).Favorite||Selected!=path)return 23;
+  Btn("ViewMode").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+  if(Environment.GetEnvironmentVariable("VN_PREVIEW")=="yes"){Stats(path).Title="雨后的车站";ListGames();
+
+   ((System.Windows.Controls.DockPanel)w.Content).Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(17,27,41));
+   Get<System.Windows.Controls.TextBlock>("GameName").Text="雨后的车站";
+   Get<System.Windows.Controls.TextBlock>("GamePath").Text=@"D:\Games\雨后的车站\station.exe";
+   Get<System.Windows.Controls.TextBlock>("Engine").Text="Ren’Py   /   示例游戏";
+   Get<System.Windows.Controls.TextBlock>("ModelLabel").Text="deepseek-flash";
+
+   w.UpdateLayout();
+   var visual=(System.Windows.Media.Visual)w.Content;
+   var bmp=new System.Windows.Media.Imaging.RenderTargetBitmap(1190,790,96,96,System.Windows.Media.PixelFormats.Pbgra32);
+   bmp.Render(visual);var png=new System.Windows.Media.Imaging.PngBitmapEncoder();png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+   using(var output=File.Create(Path.Combine(Path.GetTempPath(),"vnt-sample-preview.png")))png.Save(output);
+  }
   for(int i=1;i<=2;i++){
    Launch();Launch();
    if(running.Count!=1||Stats(path).Starts!=i||Btn("Remove").IsEnabled)return 2;
@@ -58,7 +77,7 @@ class Verify {
 "@ | Set-Content "$dir\Verify.cs" -Encoding UTF8
 & "$fx\csc.exe" /nologo /target:winexe "/out:$dir\测试 game.exe" "$dir\Fixture.cs"
 if($LASTEXITCODE){throw 'Fixture build failed'}
-& "$fx\csc.exe" /nologo /codepage:65001 /main:Verify "/out:$dir\Verify.exe" /resource:src\Shell.xaml,Shell.xaml "/lib:$fx\WPF,$env:windir\System32\WinMetadata" "/r:${env:ProgramFiles(x86)}\Windows Kits\10\UnionMetadata\Facade\Windows.winmd" /r:System.Xml.Linq.dll,System.IO.Compression.dll,System.Drawing.dll,System.Runtime.dll,System.Runtime.WindowsRuntime.dll,System.Runtime.InteropServices.WindowsRuntime.dll,System.Windows.Forms.dll,Windows.Foundation.winmd,Windows.Media.winmd,Windows.Graphics.winmd,Windows.Storage.winmd,Windows.Globalization.winmd /r:PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Xaml.dll,System.Net.Http.dll,System.Security.dll,System.Web.Extensions.dll,Microsoft.VisualBasic.dll src\*.cs tests\Features.cs "$dir\Verify.cs"
+& "$fx\csc.exe" /nologo /codepage:65001 /main:Verify "/out:$dir\Verify.exe" /resource:src\vntranslate_bridge.rpy,bridge.rpy /resource:src\Shell.xaml,Shell.xaml "/lib:$fx\WPF,$env:windir\System32\WinMetadata" "/r:${env:ProgramFiles(x86)}\Windows Kits\10\UnionMetadata\Facade\Windows.winmd" /r:System.Xml.Linq.dll,System.IO.Compression.dll,System.Drawing.dll,System.Runtime.dll,System.Runtime.WindowsRuntime.dll,System.Runtime.InteropServices.WindowsRuntime.dll,System.Windows.Forms.dll,Windows.Foundation.winmd,Windows.Media.winmd,Windows.Graphics.winmd,Windows.Storage.winmd,Windows.Globalization.winmd /r:PresentationCore.dll,PresentationFramework.dll,WindowsBase.dll,System.Xaml.dll,System.Net.Http.dll,System.Security.dll,System.Web.Extensions.dll,Microsoft.VisualBasic.dll src\*.cs tests\Features.cs "$dir\Verify.cs"
 if($LASTEXITCODE){throw 'Test build failed'}
 $check=Start-Process "$dir\Verify.exe" -WindowStyle Hidden -PassThru -Wait
 if(Test-Path "$dir\latency.txt"){Write-Output ("Warm cache ms: "+(Get-Content "$dir\latency.txt"))}

@@ -33,4 +33,10 @@ Write-Sample 'dialog.txt' "雨`n`n駅"
 $r=New-Object Extraction
 foreach($ext in 'csv','json','txt'){$r.Read("$root\dialog.$ext",$ext,$false)}
 if($r.Rows.Count -ne 5 -or $r.Rows[0].Text -ne 'one,two' -or $r.Rows[2].Location -ne 'json#/a/1'){throw ($r|ConvertTo-Json -Depth 6)}
-'PASS: RenPy, MV, MZ, TXT, CSV, JSON, malformed file isolation'
+Write-Sample 'rules/project.json' '{"Name":"Custom","Marker":"dialog.txt","Files":["dialog.txt"]}'
+$adapted=[AdapterCatalog]::Scan($root,"$root\rules")
+if($adapted.Rows.Count -ne 2){throw 'Custom adapter failed'}
+Write-Sample 'invalid/project.json' '{"Name":"Custom","Marker":"dialog.txt","Files":["../dialog.txt"]}'
+$invalid=[AdapterCatalog]::Scan($root,"$root\invalid")
+if($invalid.Errors.Count -ne 1 -or $invalid.Rows.Count -ne 0){throw 'Unexpected file access'}
+'PASS: adapters, RenPy, MV, MZ, TXT, CSV, JSON, malformed file isolation'

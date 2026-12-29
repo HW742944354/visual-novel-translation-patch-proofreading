@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -7,7 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 
 public class PlayRecord {
- public string Path;
+ public string Path,Title,Cover;public bool Favorite;
  public long Milliseconds;
  public int Starts;
  public DateTime LastUtc;
@@ -23,7 +23,7 @@ partial class App {
  static Dictionary<string,Session> running=new Dictionary<string,Session>(StringComparer.OrdinalIgnoreCase);
  static DispatcherTimer timer=new DispatcherTimer();
  static DateTime checkpoint;
- static string Selected {get{return titles.SelectedItem as string;}}
+ static string Selected {get{return titles.SelectedItem==null?null:(string)((ListBoxItem)titles.SelectedItem).Tag;}}
  static PlayRecord Stats(string path){
   var record=p.Stats.Find(x=>String.Equals(x.Path,path,StringComparison.OrdinalIgnoreCase));
   if(record==null){record=new PlayRecord{Path=path};p.Stats.Add(record);}
@@ -39,7 +39,7 @@ partial class App {
   Btn("Launch").IsEnabled=path!=null&&!active;
   Btn("Remove").IsEnabled=path!=null&&!active;
   Btn("Launch").Content=active?"运行中":"▶  启动游戏";
-  Get<TextBlock>("GameName").Text=path==null?"我的游戏库":Path.GetFileNameWithoutExtension(path);
+  Get<TextBlock>("GameName").Text=path==null?"我的游戏库":GameTitle(Stats(path));
   var label=Get<TextBlock>("Stats");
   if(path==null){label.Text="添加游戏后可在这里查看启动次数和游玩时长。";return;}
   var record=Stats(path);
@@ -50,8 +50,8 @@ partial class App {
  static void AddGame(string path){
   if(!File.Exists(path)||!String.Equals(Path.GetExtension(path),".exe",StringComparison.OrdinalIgnoreCase)){Say("请选择本地 EXE 文件。");return;}
   int index=p.Games.FindIndex(x=>String.Equals(x,path,StringComparison.OrdinalIgnoreCase));
-  if(index>=0){titles.SelectedIndex=index;Say("游戏已在列表中");return;}
-  p.Games.Add(path);ListGames();titles.SelectedItem=path;Save();
+  Box("SearchGames").Clear();Get<CheckBox>("FavOnly").IsChecked=false;if(index>=0){LibraryList(p.Games[index]);Say("游戏已在列表中");return;}
+  p.Games.Add(path);LibraryList(path);Save();
  }
  static void Launch(){
   string path=Selected;
@@ -81,7 +81,7 @@ partial class App {
    }
   }
   RenderGame();
-  if(running.Count==0)timer.Stop();
+  if(ended)LibraryList();if(running.Count==0)timer.Stop();
   if(ended||DateTime.UtcNow>=checkpoint){
    checkpoint=DateTime.UtcNow.AddSeconds(30);
    var status=Get<TextBlock>("Status").Text;if(!Save())return;if(!Get<FrameworkElement>("Games").IsVisible)Say(status);else Say("已记录游玩时长 · 运行中 "+running.Count+" 款");
@@ -90,7 +90,7 @@ partial class App {
  static void SetupLauncher(){
   timer.Interval=TimeSpan.FromSeconds(1);
   timer.Tick+=delegate{Tick();};
-  titles.SelectionChanged+=delegate{RenderGame();};
+  titles.SelectionChanged+=delegate{Details();RenderGame();};
   titles.MouseDoubleClick+=delegate(object sender,System.Windows.Input.MouseButtonEventArgs e){
    if(ItemsControl.ContainerFromElement(titles,e.OriginalSource as DependencyObject)!=null)Launch();
   };
@@ -101,7 +101,7 @@ partial class App {
   };
   Btn("Remove").Click+=delegate{
    if(Selected==null||running.ContainsKey(Selected))return;
-   p.Games.RemoveAt(titles.SelectedIndex);ListGames();Save();
+   p.Games.Remove(Selected);ListGames();Save();
   };
  }
 }

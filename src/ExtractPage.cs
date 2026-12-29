@@ -40,6 +40,7 @@ partial class App {
  }
  static void SetupExtraction(){
   grid=Get<DataGrid>("Segments");
+  Btn("Adapters").Click+=delegate{try{Directory.CreateDirectory(AdapterCatalog.Folder);System.Diagnostics.Process.Start("explorer.exe","\""+AdapterCatalog.Folder+"\"");}catch(Exception e){Say(e.Message);}};
   SetupBatch();Btn("ExtractPage").Click+=delegate{Page(4);};
   Btn("Scan").Click+=delegate{Extract(true);};
   Btn("Import").Click+=delegate{Extract(false);};
