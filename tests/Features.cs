@@ -72,11 +72,22 @@ partial class App {
   if(!failed||last!="")return 36;
   Receive("Retry line.",epoch,(c,s,t)=>Task.FromResult("重试成功")).Wait();
   if(Box("LiveTarget").Text!="重试成功")return 37;
-  // Verify fuzzy dedup reuses existing memory without firing a second API request
+  // Verify fuzzy dedup reuses existing memory without firing a second API request and keeps typo out of canonicalKeys
   last="";
   int fuzzyCalls=0;
   Receive("Today's the day!",epoch,(c,s,t)=>{fuzzyCalls++;return Task.FromResult("误发");}).Wait();
-  if(fuzzyCalls!=0||Box("LiveTarget").Text!="锁定译文")return 39;
+  if(fuzzyCalls!=0||Box("LiveTarget").Text!="锁定译文"||canonicalKeys.Contains("Today's the day!"))return 39;
+  // Verify long-line fuzzy dedup (sim >= 0.92 even with dist 3) and FrameSignature diff gate
+  string longA="The cherry blossoms drifted softly down across the courtyard today.";
+  string longB="The cherry blossoms drifted softly down across the courtyard today...";
+  if(!IsFuzzyMatch(longA,longB)||!IsFuzzyMatch(longA,"[The cherry blossoms drifted softly down across the courtyard today."))return 42;
+  using(var f1=new System.Drawing.Bitmap(128,32))
+  using(var f2=new System.Drawing.Bitmap(128,32)){
+   using(var g=System.Drawing.Graphics.FromImage(f1))g.Clear(System.Drawing.Color.SteelBlue);
+   using(var g=System.Drawing.Graphics.FromImage(f2)){g.Clear(System.Drawing.Color.SteelBlue);g.FillRectangle(System.Drawing.Brushes.White,10,8,90,16);}
+   var s1=GameCapture.FrameSignature(f1);var s1b=GameCapture.FrameSignature(f1);var s2=GameCapture.FrameSignature(f2);
+   if(GameCapture.SignatureDiff(s1,s1b)>=0.1||GameCapture.SignatureDiff(s1,s2)<10.0)return 43;
+  }
   // Verify ResetSourceView clears stale journal session
   ResetSourceView(null,"未选择文件");
   if(session!=null||sessionFile!=null||sessionKey!=null||liveProfile!=null)return 38;

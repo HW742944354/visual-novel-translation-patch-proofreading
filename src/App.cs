@@ -69,7 +69,7 @@ partial class App {
    if(demo||current==null||current.Rows.Count==0){Get<FrameworkElement>("ProofPanel").Visibility=Visibility.Collapsed;Get<FrameworkElement>("Editor").Visibility=Visibility.Visible;}
    else FilterProof();
   }
-  Get<TextBlock>("Heading").Text=Btn(nav[n]).Tag.ToString();Get<TextBlock>("ModelLabel").Text=String.IsNullOrWhiteSpace(p.Model)?"未选择模型":p.Model;
+  Get<TextBlock>("Heading").Text=Btn(nav[n]).Tag.ToString();UpdateModelBadge();
   Say(new[]{"双击启动游戏。移出列表会保留历史时长，不删除游戏文件。","切换行或关闭窗口时自动保存译文。",p.Secret==""?"尚未保存密钥":"已保存密钥","缓存未命中时将发送原文和翻译偏好至 "+(p.Url==""?"尚未配置的服务，请先保存设置":p.Url+" · "+p.Model),"仅本地读取。导出结果包含原文及来源，请留意隐私。","仅在开始监听后读取所选来源。"}[n]);
  }
  static void Init(){

@@ -100,7 +100,7 @@ partial class App {
     string data=await response.Content.ReadAsStringAsync();
     try{
      var reply=json.Deserialize<Reply>(data);
-     if(reply.usage!=null){tokens+=reply.usage.total_tokens+reply.usage.input_tokens+reply.usage.output_tokens;UpdateUsage();}
+     if(reply.usage!=null){int used=reply.usage.total_tokens>0?reply.usage.total_tokens:reply.usage.input_tokens+reply.usage.output_tokens;tokens+=used;UpdateUsage();}
      if(reply.usageMetadata!=null){tokens+=reply.usageMetadata.totalTokenCount;UpdateUsage();}
      var value=config.Protocol==1?String.Concat(reply.content.Where(x=>x.type=="text").Select(x=>x.text)):
       config.Protocol==2?String.Concat(reply.candidates[0].content.parts.Where(x=>!x.thought).Select(x=>x.text)):reply.choices[0].message.content;

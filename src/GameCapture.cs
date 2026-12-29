@@ -42,6 +42,54 @@ public static class GameCapture {
   return best;
  }
  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+ static int cachedPid;
+ static string cachedExe;
+ static IntPtr cachedWin;
+ public static Process FindCached(string exe){
+  if(String.IsNullOrEmpty(exe))return null;
+  if(cachedPid>0&&String.Equals(cachedExe,exe,StringComparison.OrdinalIgnoreCase)){
+   try{
+    var p=Process.GetProcessById(cachedPid);
+    if(!p.HasExited)return p;
+    p.Dispose();
+   }catch(Exception){}
+   cachedPid=0;cachedExe=null;cachedWin=IntPtr.Zero;
+  }
+  var found=Find(exe);
+  if(found!=null){cachedPid=found.Id;cachedExe=exe;cachedWin=IntPtr.Zero;}
+  return found;
+ }
+ public static byte[] FrameSignature(Bitmap bmp){
+  const int gw=64,gh=16;
+  var sig=new byte[gw*gh];
+  int w=bmp.Width,h=bmp.Height;
+  if(w<=0||h<=0)return sig;
+  using(var small=new Bitmap(gw,gh,PixelFormat.Format32bppArgb)){
+   using(var g=Graphics.FromImage(small)){
+    g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.Bilinear;
+    g.DrawImage(bmp,0,0,gw,gh);
+   }
+   var data=small.LockBits(new Rectangle(0,0,gw,gh),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
+   try{
+    var bytes=new byte[data.Stride*gh];
+    Marshal.Copy(data.Scan0,bytes,0,bytes.Length);
+    for(int y=0;y<gh;y++){
+     int row=y*data.Stride,off=y*gw;
+     for(int x=0;x<gw;x++){
+      int i=row+x*4;
+      sig[off+x]=(byte)((299*bytes[i+2]+587*bytes[i+1]+114*bytes[i])/1000);
+     }
+    }
+   }finally{small.UnlockBits(data);}
+  }
+  return sig;
+ }
+ public static double SignatureDiff(byte[] a,byte[] b){
+  if(a==null||b==null||a.Length!=b.Length||a.Length==0)return 255.0;
+  long sum=0;
+  for(int i=0;i<a.Length;i++)sum+=Math.Abs(a[i]-b[i]);
+  return (double)sum/a.Length;
+ }
  public static Bitmap Grab(string path,int[] box){
   IntPtr previous=IntPtr.Zero;
   try{
@@ -50,10 +98,15 @@ public static class GameCapture {
   }finally{if(previous!=IntPtr.Zero)SetThreadDpiAwarenessContext(previous);}
  }
  static Bitmap GrabPixels(string path,int[] box){
-  using(var game=Find(path)){
+  using(var game=FindCached(path)){
    if(game==null)throw new IOException("等待选定游戏启动。");
-   var win=LargestWindow(game.Id);Bounds bounds;uint id;
-   if(win==IntPtr.Zero||!IsWindowVisible(win)||IsIconic(win))throw new IOException("游戏窗口未就绪或已最小化，暂停采集。");
+   IntPtr win=IntPtr.Zero;Bounds bounds;uint id;
+   if(cachedWin!=IntPtr.Zero){
+    GetWindowThreadProcessId(cachedWin,out id);
+    if(id==game.Id&&IsWindowVisible(cachedWin)&&!IsIconic(cachedWin))win=cachedWin;
+   }
+   if(win==IntPtr.Zero){win=LargestWindow(game.Id);cachedWin=win;}
+   if(win==IntPtr.Zero||!IsWindowVisible(win)||IsIconic(win)){cachedWin=IntPtr.Zero;throw new IOException("游戏窗口未就绪或已最小化，暂停采集。");}
    if(!GetClientRect(win,out bounds)||bounds.Right<200||bounds.Bottom<100||bounds.Right>8192||bounds.Bottom>4320)throw new IOException("无法获取游戏客户区。");
    var crop=Crop(bounds.Right,bounds.Bottom,box[0],box[1],box[2],box[3]);
    using(var full=new Bitmap(bounds.Right,bounds.Bottom,PixelFormat.Format32bppRgb)){
@@ -144,19 +197,26 @@ partial class App {
   finally{DeleteObject(handle);}
   img.Visibility=System.Windows.Visibility.Visible;
  }
+ class CaptureResult{public string Text;public byte[] Sig;public bool Skipped;}
  static async Task<string> GameText(bool preview){
+  var r=await GameTextResult(preview,null);
+  return r.Text;
+ }
+ static async Task<CaptureResult> GameTextResult(bool preview,byte[] prevSig){
   var lang=Stats(boundGame).Ocr;
   string path=boundGame;var box=crop;bool light=enhance,outlined=useOutlined;
   using(var raw=await Task.Run(()=>GameCapture.Grab(path,box))){
+   byte[] sig=preview?null:GameCapture.FrameSignature(raw);
+   if(!preview&&prevSig!=null&&GameCapture.SignatureDiff(prevSig,sig)<0.8)return new CaptureResult{Skipped=true,Sig=sig};
    if(preview)ShowBitmap("PreviewImage",raw);
    if(IsRapid(lang)){
     if(preview)Get<System.Windows.Controls.Image>("OcrPreviewImage").Visibility=System.Windows.Visibility.Collapsed;
     string rapidText=GameCapture.Clean(await Recognize(raw,lang));
     if(lang==RapidOcr.English)rapidText=OutlinedText.Normalize(rapidText);
     int rConf=RapidOcr.Confidence;
-    if(!preview&&lang==RapidOcr.English&&(rConf<60||!Regex.IsMatch(rapidText,@"[a-zA-Z]{2}")))return "";
-    if(!preview&&lang==RapidOcr.Japanese&&(rConf<60||rapidText.Length==0))return "";
-    return rapidText;
+    if(!preview&&lang==RapidOcr.English&&(rConf<60||!Regex.IsMatch(rapidText,@"[a-zA-Z]{2}")))return new CaptureResult{Text="",Sig=sig};
+    if(!preview&&lang==RapidOcr.Japanese&&(rConf<60||rapidText.Length==0))return new CaptureResult{Text="",Sig=sig};
+    return new CaptureResult{Text=rapidText,Sig=sig};
    }
    Bitmap chosen=outlined?OutlinedText.Prepare(raw):light?GameCapture.LightText(raw):new Bitmap(raw);
    try{
@@ -177,8 +237,8 @@ partial class App {
      }
     }
     if(preview)ShowBitmap("OcrPreviewImage",chosen);
-    if(!preview&&lang==Japanese.English&&(bestConf<60||!Regex.IsMatch(value,@"[a-zA-Z]{2}")))return "";
-    return value;
+    if(!preview&&lang==Japanese.English&&(bestConf<60||!Regex.IsMatch(value,@"[a-zA-Z]{2}")))return new CaptureResult{Text="",Sig=sig};
+    return new CaptureResult{Text=value,Sig=sig};
    }finally{chosen.Dispose();}
   }
  }

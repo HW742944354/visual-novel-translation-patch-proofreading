@@ -30,7 +30,7 @@ partial class App {
    new Extraction{Engine="窗口对白 · "+Path.GetFileNameWithoutExtension(path)};
   if(model==null||model.Rows==null||model.Rows.Any(x=>x==null||x.History==null||x.Text==null||x.Location==null))throw new IOException("记录格式无效。");
   session=model;sessionFile=target;sessionKey=path;
-  foreach(var r in model.Rows.Where(x=>!String.IsNullOrWhiteSpace(x.Target)))liveMemory[r.Text]=r.Target;
+  foreach(var r in model.Rows.Where(x=>!String.IsNullOrWhiteSpace(x.Target))){liveMemory[r.Text]=r.Target;canonicalKeys.Add(r.Text);}
   JournalStatus();
  }
  static void JournalStatus(){
@@ -86,10 +86,10 @@ partial class App {
  }
  static void PrepareLive(){
   liveProfile=new Profile{Url=p.Url,Protocol=p.Protocol,BackupModel=p.BackupModel,Model=p.Model,Secret=p.Secret,Prompt=p.Prompt};
-  ClearSession();liveMemory.Clear();
+  ClearSession();liveMemory.Clear();canonicalKeys.Clear();
   if(IsBound){
    LoadJournal(boundGame);
    liveProfile.MemoryScope=LibraryKey(boundGame);
-  }else if(current!=null)foreach(var row in current.Rows.Where(r=>!String.IsNullOrWhiteSpace(r.Target)).OrderBy(r=>r.Locked))liveMemory[row.Text]=row.Target;
+  }else if(current!=null)foreach(var row in current.Rows.Where(r=>!String.IsNullOrWhiteSpace(r.Target)).OrderBy(r=>r.Locked)){liveMemory[row.Text]=row.Target;canonicalKeys.Add(row.Text);}
  }
 }

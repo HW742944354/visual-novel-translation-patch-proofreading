@@ -31,6 +31,14 @@
 
 ## 历史记录
 
+### `v1.5.2`（帧像素差分跳检、进程句柄缓存、暂停监听与去重/计数修复）
+- **帧差分跳检与提速轮询**：`GameCapture` 新增 `64×16` 缩略图灰度签名 `FrameSignature`/`SignatureDiff`，静止画面直接跳过 OCR（CPU 接近 0%），`RapidOCR` 绑定模式轮询周期从 `650 ms` 缩短至 **`300 ms`**，新句子响应更快。
+- **游戏进程句柄缓存**：`GameCapture.FindCached` 缓存匹配 `PID` 与窗口句柄 `HWND`，避免每次轮询枚举进程与读取 `MainModule`。
+- **规范词条与长句模糊去重**：`Live.cs` 拆分 `canonicalKeys` 与模糊别名，防止长时间游玩中错词 key 污染后续匹配；长句（`>=36` 字）支持 `sim>=0.92` 模糊去重（覆盖先前 3–4 字符差异的重复行）。
+- **暂停监听与全局徽标**：新增「暂停监听 / 继续监听」按钮（菜单界面随时停抓防误费 Token），主窗口右上角 `ModelLabel` 全局显示 `● 监听中 · <model>` / `已暂停 · <model>`，切离实时页也不再无感计费。
+- **Token 统计兼容修复**：`Translation.cs` 改为 `total_tokens > 0 ? total_tokens : input_tokens + output_tokens`，避免兼容中转接口返回三项字段时双倍计数。
+- **测试扩展**：`Features.cs` 新增 42/43 号断言（长句模糊去重、帧差分、`canonicalKeys` 隔离）。
+
 ### `v1.5.1`（孤立角括号修复与 RapidOCR 进程树清理）
 - **跨段/单边角括号修复**：`OutlinedText.Normalize` 新增严格防护的单边 `[`→`「` 与 `]`→`」` 规则（要求含空格、不成对、且符合句末标点或 `...` 特征），消除实机 `RapidOCR` 12 行测试中剩余的 4 处孤立括号（同时保护 `[player_name]`、行内 `[note]`、`Section 2]` 与成对 `[A] [B]`）。
 - **子进程树强杀保护**：`RapidOcr.KillLocked` 在超时/崩溃强杀 `venv` 启动壳时调用 `taskkill /T /F /PID` 清理整个进程树，防止底层 Python 3.12 子进程意外残留。
