@@ -161,6 +161,13 @@ partial class App {
   if(ht==null||ht.Name!="KiriKiri"||ht.LastText!="「Hello!」"||ht.Key!="KiriKiri|HS-4@401000|ABCD")return 62;
   if(!IsPrefixContinuation("She walked down the","She walked down the cherry-lined street."))return 63;
   if(IsPrefixContinuation("Hello world.","Completely different line."))return 63;
+  // Verify v1.6.1 inline speaker split, thread auto-scoring, and doubled speaker echo collapse
+  string isp,idlg;
+  if(!HookEngine.SplitInlineSpeaker("Yuma「Hello!」",out isp,out idlg)||isp!="Yuma"||idlg!="「Hello!」")return 64;
+  if(!HookEngine.SplitInlineSpeaker("[Mio]「Wait!」",out isp,out idlg)||isp!="Mio"||idlg!="「Wait!」")return 64;
+  if(HookEngine.ScoreThread(new HookThread{Name="GetTextExtentPoint32W",LastText="Yuma「Good morning everyone.」"})<55)return 65;
+  if(HookEngine.ScoreThread(new HookThread{Name="FileOpen",LastText="C:\\game\\data.xp3"})>=0)return 65;
+  if(NormalizeSpeakerKey("YumaYuma")!="Yuma"||NormalizeSpeakerKey("悠马悠马")!="悠马")return 66;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

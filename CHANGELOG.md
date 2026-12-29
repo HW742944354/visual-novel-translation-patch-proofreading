@@ -31,6 +31,12 @@
 
 ## 历史记录
 
+### `v1.6.1`（HOOK 内嵌姓名自动拆分、自动匹配正文线程与重复回声折叠）
+- **内嵌姓名拆分（`src/HookEngine.cs`）**：实机 `HOOK` 正文（rows `124–131`）已 100% 零截断零错字，格式为 `Name「...」`。新增 `SplitInlineSpeaker` 自动拆出说话人（`Yuma「Hello!」` → 说话人 `Yuma` + 正文 `「Hello!」`）且优先级高于独立姓名线程，避免无用的姓名线程占位或污染。
+- **自动匹配正文线程**：新增 `ScoreThread` 自动评分（优先 `GetTextExtentPoint`/`TextOut`/`KiriKiri`/`KAG` 且含 `「」` 的正文线程，过滤路径/封包/脚本杂音），首次切换 HOOK 模式推进一句即可自动绑定并记忆，无需手动挑选（仍保留手动按钮）。
+- **重复姓名回声折叠（`src/Live.cs`）**：`NormalizeSpeakerKey` 自动折叠成对回声（如 `YumaYuma`→`Yuma`、`悠马悠马`→`悠马`）；清理 `translations.db` 中 `NAME::yumayuma` / `NAME::miomio`。
+- **测试扩展**：`Features.cs` 新增 64–66 号断言。
+
 ### `v1.6.0`（可选 HOOK 文本钩子双通道 + OCR 防截断前缀合并）
 - **接入官方 `Artikash/Textractor v5.2.0`（方案 A，`src/HookEngine.cs` / `scripts/install-hook.ps1`）**：
   - 自动检测目标游戏 EXE PE 位宽（`x86` / `x64`），无 BOM UTF-16LE 管道驱动 `TextractorCLI.exe`，过滤 `Console` / `Clipboard` 内部杂音线程，退出/停止自动 `detach` 清理。

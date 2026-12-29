@@ -45,6 +45,11 @@ partial class App {
   string s=System.Text.RegularExpressions.Regex.Replace(name.Trim(),@"[「」『』\[\]\|:：。.\s+*~^•●◦○·€£¥¢®©™§°¤!?—–-]+","").Trim();
   // Strip single stray lowercase decoration glyph glued before capitalized name (e.g. "cYuma" -> "Yuma")
   if(s.Length>=4&&s[0]>='a'&&s[0]<='z'&&s[1]>='A'&&s[1]<='Z')s=s.Substring(1);
+  // Collapse doubled speaker hook echoes (e.g. "YumaYuma" -> "Yuma", "悠马悠马" -> "悠马")
+  if(s.Length>=2&&s.Length%2==0){
+   int half=s.Length/2;
+   if(String.Equals(s.Substring(0,half),s.Substring(half),StringComparison.OrdinalIgnoreCase))s=s.Substring(0,half);
+  }
   return s;
  }
  static bool IsThoughtBracket(string text){

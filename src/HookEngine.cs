@@ -47,6 +47,38 @@ static class HookEngine {
   string arch=Is64BitExe(exePath)?"x64":"x86";
   return Path.Combine(root,arch,"TextractorCLI.exe");
  }
+ public static bool SplitInlineSpeaker(string raw,out string speaker,out string dialogue){
+  speaker="";dialogue=(raw??"").Trim();
+  if(dialogue.Length<3)return false;
+  // Pattern 1: Name「...」 or Name『...』 (e.g. Kirikiri/KAG GetTextExtentPoint32W: Yuma「Hello!」)
+  var m=Regex.Match(dialogue,@"^([A-Za-z\u3040-\u9fff][\w\u3040-\u9fff \t\-·]{0,20}?)\s*([「『].+)$");
+  if(m.Success){
+   string pre=m.Groups[1].Value.Trim();
+   if(pre.Length>=1&&pre.Length<=20&&!Regex.IsMatch(pre,@"[.!?。！？,，;；]")){
+    speaker=pre;dialogue=m.Groups[2].Value.Trim();return true;
+   }
+  }
+  // Pattern 2: [Name]「...」 or 【Name】...
+  m=Regex.Match(dialogue,@"^(?:\[([^\[\]]{1,20})\]\s*([「『].+)|【([^【】]{1,20})】\s*(.+))$");
+  if(m.Success){
+   speaker=String.IsNullOrEmpty(m.Groups[1].Value)?m.Groups[3].Value.Trim():m.Groups[1].Value.Trim();
+   dialogue=String.IsNullOrEmpty(m.Groups[2].Value)?m.Groups[4].Value.Trim():m.Groups[2].Value.Trim();
+   return true;
+  }
+  return false;
+ }
+ public static int ScoreThread(HookThread t){
+  if(t==null||String.IsNullOrWhiteSpace(t.LastText))return -100;
+  string s=t.LastText.Trim();
+  int score=0;
+  if(Regex.IsMatch(t.Name,@"GetTextExtentPoint|TextOut|ExtTextOut|KiriKiri|KAG",RegexOptions.IgnoreCase))score+=35;
+  if(s.Contains("「")||s.Contains("」")||s.Contains("『")||s.Contains("』"))score+=40;
+  if(s.Contains(" ")&&s.Length>=10&&s.Length<=280)score+=15;
+  if(Regex.IsMatch(s,@"[.!?。！？…]$"))score+=10;
+  if(Regex.IsMatch(s,@"\\|/|\.xp3|\.ks|\.tjs|\.png|^[0-9A-Fa-f]{6,}$|="))score-=60;
+  if(s.Length<6||s.Length>400)score-=25;
+  return score;
+ }
  public static HookThread ParseLine(string raw){
   if(String.IsNullOrEmpty(raw))return null;
   var m=lineRx.Match(raw);
@@ -155,9 +187,15 @@ partial class App {
   hookDebounce.Tick+=delegate{
    hookDebounce.Stop();
    if(!IsHookMode||paused||!hookListening)return;
-   string txt=OutlinedText.Normalize(GameCapture.Clean(pendingHookText));
+   string rawTxt=GameCapture.Clean(pendingHookText);
    string spk=String.IsNullOrWhiteSpace(pendingHookSpeaker)?"":pendingHookSpeaker;
    pendingHookSpeaker="";
+   // Inline speaker inside HOOK dialogue (e.g. Yuma「Hello!」) takes priority and avoids separate speaker thread doubling/noise
+   string inlineSpk,dialogue;
+   if(HookEngine.SplitInlineSpeaker(rawTxt,out inlineSpk,out dialogue)){
+    spk=inlineSpk;rawTxt=dialogue;
+   }
+   string txt=OutlinedText.Normalize(rawTxt);
    if(String.IsNullOrWhiteSpace(txt))return;
    ClassifyAndApplySpeaker(txt,spk);
    DispatchLiveTranslate(txt,epoch);
@@ -169,18 +207,28 @@ partial class App {
   if(fetching){LiveStatus("请等待当前请求结束。");return;}
   if(Selected==null){LiveStatus("请先在游戏库选择游戏。");return;}
   if(!HookEngine.Installed){LiveStatus("未安装 HOOK 组件，请运行 scripts/install-hook.ps1。");return;}
-  StopLive();ClearSession();liveProfile=null;Box("LiveSource").Clear();Box("LiveTarget").Clear();HidePreviews();
+  StopLive();ClearSession();ResetSpeaker();liveProfile=null;Box("LiveSource").Clear();Box("LiveTarget").Clear();HidePreviews();
   boundGame=Selected;streamPath="HOOK";
   var rec=Stats(boundGame);
   hookTextKey=rec.HookTextKey;hookSpeakerKey=rec.HookSpeakerKey;
-  Get<TextBlock>("StreamName").Text="HOOK 文本钩子 · "+GameTitle(rec)+(String.IsNullOrEmpty(hookTextKey)?"（待选正文线程）":"（已记忆线程）");
+  Get<TextBlock>("StreamName").Text="HOOK 文本钩子 · "+GameTitle(rec)+(String.IsNullOrEmpty(hookTextKey)?"（自动探测正文线程中）":"（已记忆线程）");
   try{
    HookEngine.Attach(boundGame);
-   LiveStatus(HookEngine.Status+" · 推进一句对白后点「选择 HOOK 线程」绑定正文/姓名。");
+   LiveStatus(HookEngine.Status+" · "+(String.IsNullOrEmpty(hookTextKey)?"推进一句对白将自动绑定正文线程，或点「选择 HOOK 线程」手选。":"已就绪，点「开始监听」即可（正文含姓名时无需单独姓名线程）。"));
   }catch(Exception e){LiveStatus(e.Message);}
  }
  static void OnHookText(HookThread thread,string text){
-  if(!IsHookMode||paused||!hookListening)return;
+  if(!IsHookMode||paused)return;
+  // Auto-bind highest-scoring dialogue thread on first encounter so user doesn't have to pick manually
+  if(String.IsNullOrEmpty(hookTextKey)&&HookEngine.ScoreThread(thread)>=55){
+   w.Dispatcher.BeginInvoke(new Action(delegate{
+    if(!String.IsNullOrEmpty(hookTextKey)||boundGame==null)return;
+    hookTextKey=thread.Key;Stats(boundGame).HookTextKey=thread.Key;Save();
+    Get<TextBlock>("StreamName").Text="HOOK 文本钩子 · "+GameTitle(Stats(boundGame))+"（已自动绑定正文）";
+    LiveStatus("已自动匹配正文线程："+thread.Name+"（如需更改请点「选择 HOOK 线程」）");
+   }));
+  }
+  if(!hookListening)return;
   if(!String.IsNullOrEmpty(hookSpeakerKey)&&thread.Key==hookSpeakerKey){
    pendingHookSpeaker=text;
    return;

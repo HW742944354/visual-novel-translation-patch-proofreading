@@ -96,7 +96,8 @@ partial class App {
     overlayCard.BorderBrush=p.OverlayClickThrough?Brushes.Transparent:new SolidColorBrush(Color.FromArgb(145,92,190,235));
     overlayCard.BorderThickness=new Thickness(p.OverlayClickThrough?0:1.4);
    }
-   if(dragHint!=null)dragHint.Visibility=tv;
+   if(dragHint!=null)dragHint.Visibility=(p.OverlayClickThrough?Visibility.Collapsed:Visibility.Visible);
+   if(speakerLabel!=null&&String.IsNullOrEmpty(CurrentRoleBadge()))speakerLabel.Visibility=Visibility.Collapsed;
    if(resizeGlyph!=null)resizeGlyph.Visibility=tv;
    if(overlayCloseBtn!=null)overlayCloseBtn.Visibility=tv;
    foreach(var th in resizeThumbs)th.Visibility=tv;
