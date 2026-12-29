@@ -54,6 +54,10 @@ def scripts(path):
             raise ValueError("not standard XP3")
         f.seek(number(f))
         flag = read(f, 1)[0]
+        # A v2 stub points to the real index; never follow arbitrary chains.
+        if flag == 128 and number(f) == 0:
+            f.seek(number(f))
+            flag = read(f, 1)[0]
         if flag not in (0, 1):
             raise ValueError("unsupported index")
         length = number(f)
@@ -67,12 +71,12 @@ def scripts(path):
             fields = dict(chunks(data))
             info = fields[b"info"]
             flags, size, packed, count = struct.unpack("<IQQH", info[:22])
-            name = info[22:].decode("utf-16le")
+            name = info[22:].decode("utf-16le").rstrip("\0")
             if name.lower().endswith(".sig"):
                 raise ValueError("signed archive: skipped")
             if not name.lower().endswith(".ks"):
                 continue
-            if flags or len(info) != 22 + count*2:
+            if flags or len(name.encode("utf-16le")) != count*2:
                 raise ValueError("protected or invalid script: skipped")
             total += size
             if total > 128 << 20 or safe(name).casefold() in seen or len(entries)>=10000:

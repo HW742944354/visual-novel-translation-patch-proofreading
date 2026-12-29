@@ -15,6 +15,11 @@ public class Profile { public bool OverlayClickThrough,SkipLiveConfirm,OverlayAu
  public List<PlayRecord> Stats=new List<PlayRecord>();
  public List<string> Games=new List<string>();
  [XmlIgnore] public string MemoryScope="";
+ public Profile TranslationProfile(string prompt){
+  return new Profile{Url=Protocol>=3?"offline://argos":Url,Protocol=Protocol,
+   BackupModel=Protocol>=3?"":BackupModel,Model=Protocol>=3?(Protocol==3?"en-zh":"ja-en-zh"):Model,
+   Secret=Protocol>=3?"":Secret,MemoryScope=MemoryScope,Prompt=prompt};
+ }
  public string BackupModel="";public int Protocol;
  public string GlobalTerms="";
  public int RequestLimit=0;
@@ -98,6 +103,7 @@ partial class App {
   Btn("MtJa").Click+=delegate{try{Offline.Install(true);}catch(Exception e){Say(e.Message);}};
   Get<ComboBox>("Protocol").SelectionChanged+=delegate{
    var mode=Get<ComboBox>("Protocol").SelectedIndex;
+   Get<Expander>("CloudSettings").IsExpanded=mode<3;
    Get<TextBlock>("AddressHint").Text=mode>=3?"离线模式 · 无需密钥，忽略下方服务配置和提示词":"服务地址示例  "+new[]{"https://api.deepseek.com","https://api.anthropic.com/v1","https://generativelanguage.googleapis.com/v1beta"}[mode];
   };
   Get<ComboBox>("Protocol").SelectedIndex=p.Protocol;Box("Backup").Text=p.BackupModel;Box("Limit").Text=p.RequestLimit.ToString();Box("Url").Text=p.Url;Box("Model").Text=p.Model;Box("Prompt").Text=p.Prompt;

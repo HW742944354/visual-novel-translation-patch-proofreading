@@ -1,4 +1,5 @@
-﻿$ErrorActionPreference='Stop'
+﻿param([switch]$Offline)
+$ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path $PSScriptRoot)
 $assembly=[Reflection.Assembly]::LoadFrom((Resolve-Path dist\VNTranslate.exe).Path)
 $app=$assembly.GetType("App")
@@ -22,6 +23,15 @@ foreach($type in 'work','rpg'){
  if($p.Rows.Count -ne 2){throw 'scan'}
  $p.Rows[0].Target='早上'
  $p.Rows[1].Target='好'
+ if($Offline -and $type -eq 'work'){
+  foreach($row in $p.Rows){
+   $candidate=$assembly.GetType('Offline').GetMethod('Run').Invoke($null,@(3,[string]$row.Text,[Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+   if($candidate -notmatch '[一-龥]'){throw 'offline candidate'}
+   $row.History.Add($candidate)
+   $row.Locked=$true
+  }
+  'PASS offline candidates and fixed review targets'
+ }
  $patch=$app.GetMethod('Build',$flags).Invoke($null,@($dir,$p))
  $install=$app.GetMethod('Install',$flags)
  $install.Invoke($null,@($dir,$patch,$false))

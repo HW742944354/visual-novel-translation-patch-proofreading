@@ -1,4 +1,4 @@
-$ErrorActionPreference='Stop'
+﻿$ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path $PSScriptRoot)
 & .\scripts\build.ps1
 $fx="$env:windir\Microsoft.NET\Framework64\v4.0.30319"
@@ -6,6 +6,6 @@ $fx="$env:windir\Microsoft.NET\Framework64\v4.0.30319"
 if($LASTEXITCODE){throw 'Installer build failed'}
 $p=Start-Process .\dist\VNTranslate-Setup.exe -ArgumentList '--test' -PassThru -Wait -WindowStyle Hidden
 if($p.ExitCode){throw "Installer test failed $($p.ExitCode)"}
-Compress-Archive -LiteralPath dist\VNTranslate.exe,README.md,scripts\install-ja.ps1,scripts\install-rapidocr.ps1,scripts\install-hook.ps1 -DestinationPath dist\VNTranslate-Portable.zip -Force
+Compress-Archive -LiteralPath dist\VNTranslate.exe,docs\START.md,scripts\install-ja.ps1,scripts\install-rapidocr.ps1,scripts\install-hook.ps1 -DestinationPath dist\VNTranslate-Portable.zip -Force
 Get-FileHash dist\*.exe,dist\*.zip | ForEach-Object {"$($_.Hash)  $(Split-Path $_.Path -Leaf)"} | Set-Content dist\SHA256SUMS.txt -Encoding Ascii
 'PASS: install, shortcut, hash, uninstall, portable ZIP'

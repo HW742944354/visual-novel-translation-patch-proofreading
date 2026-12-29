@@ -49,7 +49,7 @@ partial class App {
   var row=current.Rows[i];
   string terms=String.Join("\n",((p.GlobalTerms??"")+"\n"+(current.Terms??"")).Split('\n').Where(x=>x.Contains("=")&&row.Text.Contains(x.Split('=')[0].Trim())));
   var prev=current.Rows.Skip(Math.Max(0,i-2)).Take(Math.Min(2,i)).Select(x=>x.Role+" "+x.Text);
-  return new Profile{Url=p.Url,Protocol=p.Protocol,BackupModel=p.BackupModel,Model=p.Model,Secret=p.Secret,Prompt=p.Prompt+"\n只翻译用户当前句，保留控制符。术语：\n"+terms+"\n前文：\n"+String.Join("\n",prev)+"\n当前角色："+row.Role};
+  return p.TranslationProfile(p.Prompt+"\n只翻译用户当前句，保留控制符。术语：\n"+terms+"\n前文：\n"+String.Join("\n",prev)+"\n当前角色："+row.Role);
  }
  static async Task<int> RunBatch(Func<Profile,string,bool,Task<string>> request){
   int done=0;

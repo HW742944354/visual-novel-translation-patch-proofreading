@@ -177,7 +177,7 @@ partial class App {
   };
  }
  static void PrepareLive(){
-  liveProfile=new Profile{Url=p.Url,Protocol=p.Protocol,BackupModel=p.BackupModel,Model=p.Model,Secret=p.Secret,Prompt=p.Prompt};
+  liveProfile=p.TranslationProfile(p.Prompt);
   subtitles.Clear();
   ClearSession();liveMemory.Clear();canonicalKeys.Clear();speakerMemory.Clear();fastMemory.Clear();
   if(IsBound||IsHookMode){

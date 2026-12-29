@@ -150,7 +150,7 @@ partial class App {
  }
  static async void TranslateSpeakerAsync(string name,int id){
   try{
-   var prof=new Profile{Url=liveProfile.Url,Protocol=liveProfile.Protocol,BackupModel=liveProfile.BackupModel,Model=liveProfile.Model,Secret=liveProfile.Secret,MemoryScope=liveProfile.MemoryScope,Prompt="将以下视觉小说角色姓名译为固定、自然的简体中文译名（只输出中文姓名本身，如 Yuma=悠马、Yuri=由梨，不要标点、符号、解释或括号）。"};
+   var prof=liveProfile.TranslationProfile("将以下视觉小说角色姓名译为固定、自然的简体中文译名（只输出中文姓名本身，如 Yuma=悠马、Yuri=由梨，不要标点、符号、解释或括号）。");
    string zh=await Request(prof,name,false,CancellationToken.None);
    if(id!=epoch||String.IsNullOrWhiteSpace(zh))return;
    zh=NormalizeSpeakerKey(zh);
@@ -168,7 +168,7 @@ partial class App {
  }
  static void UpdateModelBadge(){
   if(w==null)return;
-  string m=String.IsNullOrWhiteSpace(p.Model)?"未选择模型":p.Model;
+  string m=p.Protocol>=3?(p.Protocol==3?"离线 · 英中":"离线 · 日英中"):String.IsNullOrWhiteSpace(p.Model)?"未选择模型":p.Model;
   Get<TextBlock>("ModelLabel").Text=IsListening?(paused?"已暂停 · ":"● 监听中 · ")+m:m;
  }
  static void LiveStatus(string message){Get<TextBlock>("LiveState").Text=message;}
@@ -229,7 +229,7 @@ partial class App {
   var spk=!String.IsNullOrEmpty(currentSpeakerSrc)?"\n说话人："+currentSpeakerSrc+(!String.IsNullOrEmpty(currentSpeakerTarget)&&currentSpeakerTarget!=currentSpeakerSrc?"（译名："+currentSpeakerTarget+"）":""):"";
   var roleTag=askRoleTag?"\n此句无引号，请根据语境判断归属并在译文最开头输出一个标签：[旁白]（客观环境/动作/时间叙述）、[心声]（第一人称内心独白/心理活动/自言自语/情绪疑问）或 [对白]（角色直接开口说出的话），紧接着输出自然简体中文译文，并完整保留原文的感叹号、问号、省略号等情绪标点，不要额外解释。":"";
   var t=terms.Length>0?"\n术语：\n"+terms:"";
-  return new Profile{Url=liveProfile.Url,Protocol=liveProfile.Protocol,BackupModel=liveProfile.BackupModel,Model=liveProfile.Model,Secret=liveProfile.Secret,MemoryScope=liveProfile.MemoryScope,Prompt=liveProfile.Prompt+"\n"+hint+spk+roleTag+t+ctx};
+  return liveProfile.TranslationProfile(liveProfile.Prompt+"\n"+hint+spk+roleTag+t+ctx);
  }
  static string Latest(string path){
   using(var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){

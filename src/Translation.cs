@@ -224,7 +224,7 @@ partial class App {
    string secret=entered.Length>0?Protect(entered,url):Get<CheckBox>("ClearKey").IsChecked==true?"":url==p.Url?p.Secret:"";
    if(p.Protocol!=Get<ComboBox>("Protocol").SelectedIndex||url!=p.Url||p.Model!=Box("Model").Text.Trim()||p.Prompt!=Box("Prompt").Text)Box("Output").Clear();
    p.Protocol=Get<ComboBox>("Protocol").SelectedIndex;p.BackupModel=Box("Backup").Text.Trim();
-   Get<TextBlock>("ModelLabel").Text=Box("Model").Text.Trim();p.Url=url;p.Secret=secret;p.Model=Box("Model").Text.Trim();p.Prompt=Box("Prompt").Text;
+   p.Url=url;p.Secret=secret;p.Model=Box("Model").Text.Trim();p.Prompt=Box("Prompt").Text;UpdateModelBadge();
    Capture();if(!Save())return false;
    key.Clear();Get<CheckBox>("ClearKey").IsChecked=false;
    Say(secret==""?"已保存 · 未配置密钥":"已保存 · 密钥由 Windows 当前用户保护");
@@ -237,20 +237,21 @@ partial class App {
   try{
    if(test&&!Configure())return;
    if(!test&&String.IsNullOrWhiteSpace(input.Text))throw new Exception("请输入原文。");
+   var config=p.TranslationProfile(p.Prompt);
    if(manual){
     if(String.IsNullOrWhiteSpace(output.Text))throw new Exception("译文不能为空。");
-    Memory.Access(Database,p,input.Text,output.Text);Say("已保存校对结果，下次优先使用。");return;
+    Memory.Access(Database,config,input.Text,output.Text);Say("已保存校对结果，下次优先使用。");return;
    }
    if(!test){
-    string cached=Memory.Access(Database,p,input.Text,null);
+    string cached=Memory.Access(Database,config,input.Text,null);
     if(cached!=null){output.Text=cached;Say("已读取本地译文，未发送请求。");return;}
    }
    panel.IsEnabled=false;
    foreach(string item in nav)Btn(item).IsEnabled=false;
    Say("正在请求模型…");
-   string value=await Request(p,input.Text,test);
+   string value=await Request(config,input.Text,test);
    if(test){Say("连接成功 · 模型已返回文本");return;}
-   output.Text=value;Memory.Access(Database,p,input.Text,value);Say("翻译完成，已存入 SQLite。");
+   output.Text=value;Memory.Access(Database,config,input.Text,value);Say("翻译完成，已存入 SQLite。");
   }catch(TaskCanceledException){Say("请求超时，请重试。");}
   catch(HttpRequestException e){Say("无法连接服务："+(e.InnerException!=null?e.InnerException.Message:e.Message));}
   catch(FormatException){Say("请求格式错误，请检查 API 密钥。");}
