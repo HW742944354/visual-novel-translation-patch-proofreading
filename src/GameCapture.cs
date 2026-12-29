@@ -237,17 +237,22 @@ partial class App {
   finally{DeleteObject(handle);}
   img.Visibility=System.Windows.Visibility.Visible;
  }
- class CaptureResult{public string Text;public byte[] Sig;public bool Skipped;}
+ class CaptureResult{public string Text;public byte[] Sig;public bool Skipped,Changed;}
  static async Task<string> GameText(bool preview){
-  var r=await GameTextResult(preview,null);
+  var r=await GameTextResult(preview,null,null,true);
   return r.Text;
  }
- static async Task<CaptureResult> GameTextResult(bool preview,byte[] prevSig){
+ static async Task<CaptureResult> GameTextResult(bool preview,byte[] prevTick,byte[] lastOcr,bool forceOcr){
   var lang=Stats(boundGame).Ocr;
   string path=boundGame;var box=crop;bool light=enhance,outlined=useOutlined;
   using(var raw=await Task.Run(()=>GameCapture.Grab(path,box))){
    byte[] sig=preview?null:GameCapture.FrameSignature(raw);
-   if(!preview&&prevSig!=null&&GameCapture.SignatureDiff(prevSig,sig)<0.8)return new CaptureResult{Skipped=true,Sig=sig};
+   if(!preview&&prevTick!=null&&GameCapture.SignatureDiff(prevTick,sig)>=0.8&&!forceOcr){
+    return new CaptureResult{Skipped=true,Changed=true,Sig=sig};
+   }
+   if(!preview&&!forceOcr&&lastOcr!=null&&GameCapture.SignatureDiff(lastOcr,sig)<0.8){
+    return new CaptureResult{Skipped=true,Changed=false,Sig=sig};
+   }
    if(preview)ShowBitmap("PreviewImage",raw);
    if(IsRapid(lang)){
     if(preview)Get<System.Windows.Controls.Image>("OcrPreviewImage").Visibility=System.Windows.Visibility.Collapsed;

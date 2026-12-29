@@ -15,9 +15,9 @@ partial class App {
  static string streamPath,last="",sessionGame;
  static Window overlay;
  static TextBlock caption;
- static int epoch,transientErrors,candidateConf;
+ static int epoch,transientErrors,candidateConf,stableTicks,movingTicks;
  static bool fetching,paused;
- static byte[] lastSig,lastSpeakerSig;
+ static byte[] lastSig,lastOcrSig,lastSpeakerSig;
  static CancellationTokenSource liveCts;
  static string inflightText,currentSpeakerSrc="",currentSpeakerTarget="",currentLineKind="spoken",lastSpokenSrc="",lastSpokenTarget="";
  static bool askRoleTag;
@@ -156,9 +156,17 @@ partial class App {
   Get<TextBlock>("ModelLabel").Text=watcher.IsEnabled?(paused?"已暂停 · ":"● 监听中 · ")+m:m;
  }
  static void LiveStatus(string message){Get<TextBlock>("LiveState").Text=message;}
+ static bool EndsSentence(string text){
+  string t=(text??"").Trim();
+  if(t.Length==0)return false;
+  char c=t[t.Length-1];
+  if(".!?…~—。！？」』”\"）)".IndexOf(c)>=0)return true;
+  if(t.Length>=2&&c=='\''&&".!?…」。！？".IndexOf(t[t.Length-2])>=0)return true;
+  return false;
+ }
  static void TogglePause(){
   if(!watcher.IsEnabled)return;
-  paused=!paused;lastSig=null;candidate=null;candidateConf=0;
+  paused=!paused;lastSig=null;lastOcrSig=null;stableTicks=0;movingTicks=0;candidate=null;candidateConf=0;
   if(paused)CancelLiveRequest();
   Btn("PauseWatch").Content=paused?"继续监听":"暂停监听";
   LiveStatus(paused?"已暂停监听（不抓图、不请求模型）":"继续监听 · 等待对白…");
@@ -166,7 +174,7 @@ partial class App {
  }
  static void StopLive(){
   CancelLiveRequest();FlushSession();
-  sessionGame=null;candidate=null;candidateConf=0;transientErrors=0;paused=false;lastSig=null;
+  sessionGame=null;candidate=null;candidateConf=0;transientErrors=0;paused=false;lastSig=null;lastOcrSig=null;stableTicks=0;movingTicks=0;
   watcher.Stop();epoch++;last="";recentLines.Clear();ResetSpeaker();
   Btn("Watch").Content="开始监听";
   Btn("PauseWatch").IsEnabled=false;Btn("PauseWatch").Content="暂停监听";
@@ -309,7 +317,11 @@ partial class App {
   }
  }
  static async Task<CaptureResult> SourceResult(){
-  if(IsBound)return await GameTextResult(false,lastSig);
+  if(IsBound){
+   // Allow a safety read after ~1.6s of continuous animated CG motion so dynamic backgrounds never deadlock OCR
+   bool force=movingTicks>=8;
+   return await GameTextResult(false,lastSig,lastOcrSig,force);
+  }
   if(streamPath=="OCR")return new CaptureResult{Text=await ReadScreen()};
   await Task.Yield();
   return new CaptureResult{Text=Latest(streamPath)};
@@ -324,7 +336,7 @@ partial class App {
   sessionGame=launch?Selected:null;
   if(launch&&!running.ContainsKey(Selected)){Launch();if(!running.ContainsKey(Selected))return;}
   try{PrepareLive();}catch(Exception e){LiveStatus(e.Message);return;}
-  epoch++;last="";candidate=null;candidateConf=0;transientErrors=0;paused=false;lastSig=null;
+  epoch++;last="";candidate=null;candidateConf=0;transientErrors=0;paused=false;lastSig=null;lastOcrSig=null;stableTicks=0;movingTicks=0;
   watcher.Interval=TimeSpan.FromMilliseconds((IsBound&&IsRapid(Stats(boundGame).Ocr))?200:650);
   watcher.Start();
   Btn("Watch").Content="停止监听";
@@ -381,30 +393,53 @@ partial class App {
     if(id!=epoch)return;
     transientErrors=0;
     if(res.Skipped){
-     if(IsBound&&speakerCrop!=null){
-      try{
-       string spk=await CaptureSpeakerName(false);
-       if(id==epoch&&spk!=null)ClassifyAndApplySpeaker(last,spk);
-      }catch{}
+     if(IsBound&&res.Changed){
+      lastSig=res.Sig;lastOcrSig=null;stableTicks=0;movingTicks++;
+      candidate=null;candidateConf=0;
+      LiveStatus("等待文字显示完成…");
+      return;
+     }
+     if(IsBound){
+      movingTicks=0;stableTicks++;
+      if(candidate!=null&&stableTicks>=2){
+       // Held unpunctuated line stayed static for >=2 ticks (~400 ms): flush it cleanly now
+       string ready=candidate;candidate=null;candidateConf=0;lastOcrSig=res.Sig;
+       DispatchLiveTranslate(ready,id);
+       return;
+      }
+      if(speakerCrop!=null){
+       try{
+        string spk=await CaptureSpeakerName(false);
+        if(id==epoch&&spk!=null)ClassifyAndApplySpeaker(last,spk);
+       }catch{}
+      }
      }
      return;
     }
     var input=res.Text;
     if(IsBound||streamPath=="OCR"){
      int conf=Stats(boundGame)!=null&&IsBound?CurrentOcrConfidence(Stats(boundGame).Ocr):80;
+     if(IsBound){lastSig=res.Sig;movingTicks=0;stableTicks=Math.Max(1,stableTicks+1);}
      if(String.IsNullOrWhiteSpace(input)){
-      lastSig=null;
-      if(!String.IsNullOrWhiteSpace(candidate)){candidate=null;candidateConf=0;LiveStatus("等待画面稳定…");return;}
+      lastOcrSig=res.Sig;candidate=null;candidateConf=0;
       if(caption!=null)caption.Text="";last="";LiveStatus("等待对白…");return;
      }
-     bool rapidFast=IsBound&&IsRapid(Stats(boundGame).Ocr)&&conf>=95&&input.Length>=8;
-     bool nearMatch=candidate!=null&&OutlinedText.EditDistance(input,candidate)<=2&&OutlinedText.Similarity(input,candidate)>=0.88;
-     if(!rapidFast&&input!=candidate&&!nearMatch){lastSig=null;candidate=input;candidateConf=conf;LiveStatus("等待画面稳定…");return;}
-     lastSig=res.Sig;candidate=input;candidateConf=conf;
-     if(!rapidFast&&nearMatch){
-      int curScore=conf-OutlinedText.OddPenalty(input);
-      int prevScore=candidateConf-OutlinedText.OddPenalty(candidate);
-      if(prevScore>curScore)input=candidate;else{candidate=input;candidateConf=conf;}
+     if(IsBound){
+      // Smart typewriter gate: fire immediately when sentence ends with terminal punctuation;
+      // otherwise hold 1 extra static tick (~200 ms) so mid-typewriter fragments don't waste API calls.
+      if(!EndsSentence(input)&&stableTicks<2){
+       candidate=input;candidateConf=conf;lastOcrSig=res.Sig;
+       LiveStatus("等待文字显示完成…");return;
+      }
+      candidate=null;candidateConf=0;lastOcrSig=res.Sig;
+     }else{
+      bool nearMatch=candidate!=null&&OutlinedText.EditDistance(input,candidate)<=2&&OutlinedText.Similarity(input,candidate)>=0.88;
+      if(input!=candidate&&!nearMatch){candidate=input;candidateConf=conf;LiveStatus("等待画面稳定…");return;}
+      if(nearMatch){
+       int curScore=conf-OutlinedText.OddPenalty(input);
+       int prevScore=candidateConf-OutlinedText.OddPenalty(candidate);
+       if(prevScore>curScore)input=candidate;else{candidate=input;candidateConf=conf;}
+      }
      }
     }
     DispatchLiveTranslate(input,id);

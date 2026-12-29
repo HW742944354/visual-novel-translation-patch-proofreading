@@ -1,6 +1,6 @@
 # 视觉小说翻译,补丁及校对整合软件开发
 
-VNTranslate 1.5.7（开发中，目标里程碑 v2.0.0）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、可选 RapidOCR（ONNX 离线深度学习）与本地/系统 OCR。
+VNTranslate 1.5.8（开发中，目标里程碑 v2.0.0）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、可选 RapidOCR（ONNX 离线深度学习）与本地/系统 OCR。
 
 ## 版本规则
 - **大版本（`vX.0.0`）**：实际工程完整里程碑。`v2.0.0` 需同时跑通「实时翻译一部完整游戏」与「制作并验证一款真实游戏的完整汉化补丁」。
@@ -12,7 +12,7 @@ VNTranslate 1.5.7（开发中，目标里程碑 v2.0.0）· Windows 10/11 x64，
 直接运行 dist/VNTranslate.exe，或解压 VNTranslate-Portable.zip。安装版运行 VNTranslate-Setup.exe，选择“是”安装至当前用户的 Programs 目录并创建开始菜单快捷方式。再次运行同版本安装包选择“否”可卸载，保留用户数据。发布文件未签名，SHA256SUMS.txt 可用于核对下载完整性。关闭旧版本后再更新。
 
 ## 1.2 – 1.5 新增功能
-- **实时游玩体验增强（v1.5.2 – v1.5.7）**：`64×16` 帧像素差分跳检（`RapidOCR` `200 ms` 轮询、`conf>=95` 单帧快启）、OpenAI 兼容 **SSE 流式译文**、**独立传统快译对照窗**（`Google gtx` 优先、自动回退 `MyMemory`，热键 `Alt+K`）、**主/快译双窗拖动 + 8 向缩放 + 自动字号铺满至末行** + `Alt+L` 鼠标穿透、**智能对白/心声/旁白判别**（条件延续引号续句、无引号纯文本自动归为旁白/心声不再误套上一位说话人、三色徽标青/紫/灰、可选 LLM 零额外请求语义轻标签、过滤姓名框 `+` 等角标噪点）、`2×` 姓名框专用 OCR 与译名写入术语表、系统级全局热键（`F8`/`F9`/`F10`/`Alt+K`/`Alt+L`）、可视化「框选对白区」、「本游戏术语」编辑、抢占取消旧请求与大记录延迟落盘。
+- **实时游玩体验增强（v1.5.2 – v1.5.8）**：**智能像素判停防打字机半句抢翻**（画面变化时跳过 OCR/API，完整句标点即时触发，无标点再多稳 1 帧，动效背景约 `1.6 s` 兜底放行）、`64×16` 帧像素差分跳检（`RapidOCR` `200 ms` 轮询）、OpenAI 兼容 **SSE 流式译文**、**独立传统快译对照窗**（`Google gtx` 优先、自动回退 `MyMemory`，热键 `Alt+K`）、**主/快译双窗拖动 + 8 向缩放 + 自动字号铺满至末行** + `Alt+L` 鼠标穿透、**智能对白/心声/旁白判别**（条件延续、三色徽标青/紫/灰、可选 LLM 语义轻标签、过滤姓名角标噪点）、`2×` 姓名框专用 OCR 与译名写入术语表、系统级全局热键（`F8`/`F9`/`F10`/`Alt+K`/`Alt+L`）、可视化「框选对白区」、「本游戏术语」编辑、抢占取消旧请求与大记录延迟落盘。
 - **离线深度学习 OCR · RapidOCR（v1.5.0）**：可选独立 Python 3.12 虚拟环境 + `rapidocr_onnxruntime`（`PP-OCRv4` 检出/中英识别 + `PP-OCRv5` 日文识别），直接读取彩色原图，显著消除 Tesseract `eng` 因字符集缺失导致的「英文↔符号」乱跳与描边阈值脆弱问题，CPU 单帧约 45–130 ms；`ocr_worker.py` 内置嵌入程序，通过常驻 stdin/stdout JSON 通道保持模型热驻留，崩溃自动重启、退出自动清理。运行 `scripts/install-rapidocr.ps1`（或便携包同目录 `install-rapidocr.ps1`）即可安装至 `%LOCALAPPDATA%\VNTranslate\ocr-rapid\`，卸载仅需删除该目录。
 - **吉里吉里 / KAG XP3 封包识别（v1.2）**：检测游戏目录下受保护的 `.xp3` 封包并提示推荐使用窗口 OCR 实时翻译，绝不破解或修改原封包。
 - **本地英文 OCR（v1.2）**：`scripts/install-ja.ps1` 同步下载并校验 `eng.traineddata`（保存于 `%LOCALAPPDATA%\VNTranslate\ocr-jpn\tessdata`），在实时翻译页可选“English · 本地”。

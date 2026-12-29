@@ -147,6 +147,9 @@ partial class App {
   if(StripRoleTag("[心声]我有点担心。",false,out dk)!="我有点担心。"||dk!="thought")return 55;
   if(StripRoleTag("[心",true,out dk)!=""||dk!=null)return 55;
   if(StripRoleTag("你好！",false,out dk)!="你好！"||dk!=null)return 56;
+  // Verify typewriter sentence-end detector
+  if(!EndsSentence("Good morning.")||!EndsSentence("「Hello!」")||!EndsSentence("Wait...")||!EndsSentence("你好！"))return 57;
+  if(EndsSentence("She walked toward the")||EndsSentence("Wait, I"))return 57;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){
