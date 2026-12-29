@@ -1,6 +1,6 @@
 # 视觉小说翻译,补丁及校对整合软件开发
 
-VNTranslate 1.4.3（开发中，目标里程碑 v2.0.0）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite 与本地/系统 OCR。
+VNTranslate 1.5.0（开发中，目标里程碑 v2.0.0）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、可选 RapidOCR（ONNX 离线深度学习）与本地/系统 OCR。
 
 ## 版本规则
 - **大版本（`vX.0.0`）**：实际工程完整里程碑。`v2.0.0` 需同时跑通「实时翻译一部完整游戏」与「制作并验证一款真实游戏的完整汉化补丁」。
@@ -11,7 +11,8 @@ VNTranslate 1.4.3（开发中，目标里程碑 v2.0.0）· Windows 10/11 x64，
 ## 启动
 直接运行 dist/VNTranslate.exe，或解压 VNTranslate-Portable.zip。安装版运行 VNTranslate-Setup.exe，选择“是”安装至当前用户的 Programs 目录并创建开始菜单快捷方式。再次运行同版本安装包选择“否”可卸载，保留用户数据。发布文件未签名，SHA256SUMS.txt 可用于核对下载完整性。关闭旧版本后再更新。
 
-## 1.2 – 1.4 新增功能
+## 1.2 – 1.5 新增功能
+- **离线深度学习 OCR · RapidOCR（v1.5.0）**：可选独立 Python 3.12 虚拟环境 + `rapidocr_onnxruntime`（`PP-OCRv4` 检出/中英识别 + `PP-OCRv5` 日文识别），直接读取彩色原图，显著消除 Tesseract `eng` 因字符集缺失导致的「英文↔符号」乱跳与描边阈值脆弱问题，CPU 单帧约 45–130 ms；`ocr_worker.py` 内置嵌入程序，通过常驻 stdin/stdout JSON 通道保持模型热驻留，崩溃自动重启、退出自动清理。运行 `scripts/install-rapidocr.ps1`（或便携包同目录 `install-rapidocr.ps1`）即可安装至 `%LOCALAPPDATA%\VNTranslate\ocr-rapid\`，卸载仅需删除该目录。
 - **吉里吉里 / KAG XP3 封包识别（v1.2）**：检测游戏目录下受保护的 `.xp3` 封包并提示推荐使用窗口 OCR 实时翻译，绝不破解或修改原封包。
 - **本地英文 OCR（v1.2）**：`scripts/install-ja.ps1` 同步下载并校验 `eng.traineddata`（保存于 `%LOCALAPPDATA%\VNTranslate\ocr-jpn\tessdata`），在实时翻译页可选“English · 本地”。
 - **进程绑定渲染窗口抓图与 DPI 物理像素校准（v1.3 / v1.4）**：按游戏 EXE 路径匹配真实最大有效渲染客户区（解决空主窗口问题）；抓图时线程级切换至 Per-Monitor v2 物理像素再恢复，避免 Windows 缩放导致 1280×720 被截成 853×480。

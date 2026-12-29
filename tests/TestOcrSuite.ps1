@@ -89,8 +89,79 @@ try {
         "REAL_CROP metrics: len=$($line.Length) letters=$letters confidence=$conf"
         if($conf -lt 85 -or $letters -lt 20){$fail++}
     }
+
+    # RapidOCR (ONNX deep-learning) synthetic regression when installed
+    $rapid=$asm.GetType('RapidOcr')
+    if([bool]$rapid.GetProperty('Installed').GetValue($null)){
+        try {
+            $rPass=0
+            foreach($c in $cases){
+                $bmp=[Drawing.Bitmap]::new(844,115)
+                $g=[Drawing.Graphics]::FromImage($bmp)
+                $g.TextRenderingHint=[Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+                if($c.Bg -eq [Drawing.Color]::Empty){
+                    $lg=[Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Point]::new(0,0),[Drawing.Point]::new(844,0),[Drawing.Color]::FromArgb(200,222,242),[Drawing.Color]::FromArgb(110,138,169))
+                    $g.FillRectangle($lg,0,0,844,115);$lg.Dispose()
+                } else { $g.Clear($c.Bg) }
+                if($c.Neon){
+                    $rb=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(255,35,45))
+                    $gb=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(30,225,55))
+                    $db=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(20,20,30))
+                    $g.FillRectangle($rb,520,10,90,95);$g.FillRectangle($db,610,10,40,95);$g.FillRectangle($gb,650,10,90,95)
+                    $rb.Dispose();$gb.Dispose();$db.Dispose()
+                }
+                if($c.Shadow){
+                    $sb=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(40,45,60))
+                    $g.FillRectangle($sb,0,0,844,68);$sb.Dispose()
+                }
+                if($c.Icon){
+                    $g.FillEllipse([Drawing.Brushes]::White,795,78,22,22)
+                    $g.DrawLine([Drawing.Pens]::White,0,2,844,2)
+                }
+                $fontName=if($c.Text -match '「'){'Microsoft YaHei'}else{'Arial'}
+                $font=[Drawing.Font]::new($fontName,[single]22,[Drawing.FontStyle]::Regular,[Drawing.GraphicsUnit]::Pixel)
+                if($c.Outline -ne [Drawing.Color]::Empty){
+                    $ob=[Drawing.SolidBrush]::new($c.Outline)
+                    foreach($dx in -1,0,1){foreach($dy in -1,0,1){if($dx -ne 0 -or $dy -ne 0){$g.DrawString($c.Text,$font,$ob,20+$dx,14+$dy)}}}
+                    $ob.Dispose()
+                }
+                $g.DrawString($c.Text,$font,$c.Fill,20,14)
+                $font.Dispose();$g.Dispose()
+                $got=[OutlinedText]::Normalize([GameCapture]::Clean($rapid.GetMethod('Read').Invoke($null,@($bmp.psobject.BaseObject,'en'))))
+                $conf=[int]$rapid.GetProperty('Confidence').GetValue($null)
+                $ms=[int]$rapid.GetProperty('LastMs').GetValue($null)
+                $bmp.Dispose()
+                $ok=($got -eq $c.Expect -and $conf -ge 80)
+                "RAPID [$($c.Name)] ok=$ok conf=$conf ${ms}ms got=[$got]"
+                if($ok){$rPass++}else{$fail++}
+            }
+            if([bool]$rapid.GetProperty('HasJapanese').GetValue($null)){
+                $bmp=[Drawing.Bitmap]::new(844,115)
+                $g=[Drawing.Graphics]::FromImage($bmp)
+                $g.TextRenderingHint=[Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+                $g.Clear([Drawing.Color]::FromArgb(140,175,205))
+                $g.FillEllipse([Drawing.Brushes]::White,795,78,22,22)
+                $font=[Drawing.Font]::new('Yu Gothic',[single]24,[Drawing.FontStyle]::Regular,[Drawing.GraphicsUnit]::Pixel)
+                $ob=[Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(25,30,38))
+                $jpExpect='「おはよう、みんな！」今日はいい天気だね。'
+                foreach($dx in -1,0,1){foreach($dy in -1,0,1){if($dx -ne 0 -or $dy -ne 0){$g.DrawString($jpExpect,$font,$ob,20+$dx,28+$dy)}}}
+                $g.DrawString($jpExpect,$font,[Drawing.Brushes]::White,20,28)
+                $ob.Dispose();$font.Dispose();$g.Dispose()
+                $got=$rapid.GetMethod('Read').Invoke($null,@($bmp.psobject.BaseObject,'ja'))
+                $conf=[int]$rapid.GetProperty('Confidence').GetValue($null)
+                $ms=[int]$rapid.GetProperty('LastMs').GetValue($null)
+                $bmp.Dispose()
+                $ok=($got -eq $jpExpect -and $conf -ge 90)
+                "RAPID [Japanese outlined + icon] ok=$ok conf=$conf ${ms}ms got=[$got]"
+                if(-not $ok){$fail++}
+            }
+            "RapidOCR summary: $rPass/$($cases.Count) English cases exact"
+        } finally {
+            $rapid.GetMethod('Close').Invoke($null,$null)
+        }
+    }
 } finally {
     $jp.GetMethod('Close').Invoke($null,$null)
 }
 if($fail -gt 0){throw "OCR suite failed: $fail case(s)"}
-'PASS: all 11 synthetic OCR edge cases, Normalize guardrails, and fuzzy metrics passed'
+'PASS: all synthetic OCR edge cases (Tesseract + RapidOCR), Normalize guardrails, and fuzzy metrics passed'

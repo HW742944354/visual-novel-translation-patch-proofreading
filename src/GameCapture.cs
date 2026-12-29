@@ -103,6 +103,12 @@ partial class App {
   Get<System.Windows.Controls.Image>("PreviewImage").Visibility=System.Windows.Visibility.Collapsed;
   Get<System.Windows.Controls.Image>("OcrPreviewImage").Visibility=System.Windows.Visibility.Collapsed;
  }
+ static bool IsRapid(string lang){return lang==RapidOcr.English||lang==RapidOcr.Japanese;}
+ static int CurrentOcrConfidence(string lang){
+  if(IsRapid(lang))return RapidOcr.Confidence;
+  if(lang==Japanese.English)return Japanese.Confidence;
+  return 80;
+ }
  static void BindGame(){
   if(fetching)return;
   if(Selected==null){LiveStatus("请先在游戏库选择游戏。");return;}
@@ -114,9 +120,10 @@ partial class App {
   Get<CheckBox>("Outlined").IsChecked=record.Outlined||isDefaultSaku;
   var langs=Get<ComboBox>("Languages");
   if(record.Ocr!=null&&langs.Items.Contains(record.Ocr))langs.SelectedItem=record.Ocr;
+  else if(IsSaku(boundGame)&&RapidOcr.Installed)langs.SelectedItem=RapidOcr.English;
   else if(IsSaku(boundGame)&&Japanese.HasEnglish)langs.SelectedItem=Japanese.English;
   Get<TextBlock>("StreamName").Text="目标窗口 · "+GameTitle(record)+"  /  不截取桌面";
-  LiveStatus("先点「本地预览」确认范围与黑白识别图，调整后再次预览。");
+  LiveStatus("先点「本地预览」确认范围"+(IsRapid(langs.SelectedItem as string)?"（RapidOCR 直读彩色原图）":"与黑白识别图")+"，调整后再次预览。");
  }
  static void ApplyCrop(){
   var parts=Box("Crop").Text.Split(',', '，');
@@ -142,6 +149,15 @@ partial class App {
   string path=boundGame;var box=crop;bool light=enhance,outlined=useOutlined;
   using(var raw=await Task.Run(()=>GameCapture.Grab(path,box))){
    if(preview)ShowBitmap("PreviewImage",raw);
+   if(IsRapid(lang)){
+    if(preview)Get<System.Windows.Controls.Image>("OcrPreviewImage").Visibility=System.Windows.Visibility.Collapsed;
+    string rapidText=GameCapture.Clean(await Recognize(raw,lang));
+    if(lang==RapidOcr.English)rapidText=OutlinedText.Normalize(rapidText);
+    int rConf=RapidOcr.Confidence;
+    if(!preview&&lang==RapidOcr.English&&(rConf<60||!Regex.IsMatch(rapidText,@"[a-zA-Z]{2}")))return "";
+    if(!preview&&lang==RapidOcr.Japanese&&(rConf<60||rapidText.Length==0))return "";
+    return rapidText;
+   }
    Bitmap chosen=outlined?OutlinedText.Prepare(raw):light?GameCapture.LightText(raw):new Bitmap(raw);
    try{
     string value=GameCapture.Clean(await Recognize(chosen,lang));
@@ -177,7 +193,10 @@ partial class App {
    try{
     ApplyCrop();Box("LiveTarget").Clear();Box("LiveSource").Clear();
     var value=await GameText(true);Box("LiveSource").Text=value;
-    LiveStatus(value==""?"没有识别到文字，请调整范围或切换「描边增强 / 白字增强」。":"本地预览（左原图 · 右识别图）· 未发送网络请求"+(Stats(boundGame).Ocr==Japanese.English?" · OCR 置信度 "+Japanese.Confidence:"")+" · "+value.Length+" 字");
+    string ocrLang=Stats(boundGame).Ocr;
+    string modeNote=IsRapid(ocrLang)?"本地预览（RapidOCR 直读彩色原图）":"本地预览（左原图 · 右识别图）";
+    string confNote=IsRapid(ocrLang)?(" · OCR 置信度 "+RapidOcr.Confidence+" · "+RapidOcr.LastMs+" ms"):(ocrLang==Japanese.English?(" · OCR 置信度 "+Japanese.Confidence):"");
+    LiveStatus(value==""?"没有识别到文字，请调整范围或切换识别语言。":modeNote+" · 未发送网络请求"+confNote+" · "+value.Length+" 字");
    }catch(Exception e){LiveStatus(e.Message);}
    finally{fetching=false;}
   };

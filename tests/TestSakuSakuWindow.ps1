@@ -1,7 +1,8 @@
-param(
+﻿param(
     [Parameter(Mandatory=$true)][string]$GameExe,
     [string]$Region='20,82,86,98',
     [int]$MinConfidence=60,
+    [ValidateSet('Auto','Rapid','Tesseract')][string]$Engine='Auto',
     [switch]$Online
 )
 $ErrorActionPreference='Stop'
@@ -16,19 +17,32 @@ $game.Dispose()
 $box=[int[]]($Region.Split(',') | ForEach-Object { [int]$_.Trim() })
 $raw=[GameCapture]::Grab($GameExe,$box)
 "Real window crop: $($raw.Width) x $($raw.Height) (region $Region)"
-$prepared=[OutlinedText]::Prepare($raw)
+$rapid=$asm.GetType('RapidOcr')
+$useRapid=($Engine -eq 'Rapid') -or ($Engine -eq 'Auto' -and [bool]$rapid.GetProperty('Installed').GetValue($null))
 $jp=$asm.GetType('Japanese')
 try {
-    $line=[OutlinedText]::Normalize([GameCapture]::Clean($jp.GetMethod('ReadEnglish').Invoke($null,@($prepared.psobject.BaseObject))))
-    $confidence=[int]$jp.GetProperty('Confidence').GetValue($null)
+    if($useRapid){
+        $line=[OutlinedText]::Normalize([GameCapture]::Clean($rapid.GetMethod('Read').Invoke($null,@($raw.psobject.BaseObject,'en'))))
+        $confidence=[int]$rapid.GetProperty('Confidence').GetValue($null)
+        $ms=[int]$rapid.GetProperty('LastMs').GetValue($null)
+        "Engine: RapidOCR (en, raw color, ${ms}ms)"
+    } else {
+        $prepared=[OutlinedText]::Prepare($raw)
+        try {
+            $line=[OutlinedText]::Normalize([GameCapture]::Clean($jp.GetMethod('ReadEnglish').Invoke($null,@($prepared.psobject.BaseObject))))
+            $confidence=[int]$jp.GetProperty('Confidence').GetValue($null)
+        } finally { $prepared.Dispose() }
+        "Engine: Tesseract (OutlinedText)"
+    }
 } finally {
+    $rapid.GetMethod('Close').Invoke($null,$null)
     $jp.GetMethod('Close').Invoke($null,$null)
-    $prepared.Dispose()
     $raw.Dispose()
 }
 # Do NOT print game dialogue text so copyrighted lines never enter logs/commits
 $letters=([regex]::Matches($line,'[A-Za-z]')).Count
-"OCR result stats: length=$($line.Length) letters=$letters confidence=$confidence"
+$weird=([regex]::Matches($line,'[^A-Za-z0-9\s.,''"!?:\;\-()「」…—éÉ]')).Count
+"OCR result stats: length=$($line.Length) letters=$letters weirdSymbols=$weird confidence=$confidence"
 if($confidence -lt $MinConfidence){throw "Low real-window OCR confidence: $confidence"}
 if($letters -lt 2){throw 'No English dialogue letters detected in real window'}
 if($Online){
@@ -39,4 +53,4 @@ if($Online){
     if([string]::IsNullOrWhiteSpace($translated)){throw 'Empty online translation'}
     "Online translation ok: targetLength=$($translated.Length) endpoint=$($p.Url)"
 }
-'PASS: real-window OutlinedText capture and English OCR verified (no game text emitted)'
+'PASS: real-window capture and English OCR verified (no game text emitted)'

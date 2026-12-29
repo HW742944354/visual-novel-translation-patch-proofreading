@@ -114,6 +114,30 @@ partial class App {
     var ja=Japanese.Read(image);File.AppendAllText(Path.Combine(root,"ocr.txt")," / "+ja);
     if(!ja.Contains("天気"))return 24;
    }
+   if(RapidOcr.Installed){
+    try{
+     using(var g=System.Drawing.Graphics.FromImage(image)){
+      g.Clear(System.Drawing.Color.FromArgb(140,175,205));
+      using(var font=new System.Drawing.Font("Arial",26)){
+       foreach(int dx in new[]{-1,0,1})foreach(int dy in new[]{-1,0,1})if(dx!=0||dy!=0)g.DrawString("Morning station.",font,System.Drawing.Brushes.Black,16+dx,30+dy);
+       g.DrawString("Morning station.",font,System.Drawing.Brushes.White,16,30);
+      }
+     }
+     var ren=RapidOcr.Read(image,"en");File.AppendAllText(Path.Combine(root,"ocr.txt")," / R-EN:"+ren+"("+RapidOcr.Confidence+","+RapidOcr.LastMs+"ms)");
+     if(!ren.Contains("Morning station")||RapidOcr.Confidence<80)return 40;
+     if(RapidOcr.HasJapanese){
+      using(var g=System.Drawing.Graphics.FromImage(image)){
+       g.Clear(System.Drawing.Color.FromArgb(140,175,205));
+       using(var font=new System.Drawing.Font("Yu Gothic",28)){
+        foreach(int dx in new[]{-1,0,1})foreach(int dy in new[]{-1,0,1})if(dx!=0||dy!=0)g.DrawString("「今日はいい天気です」",font,System.Drawing.Brushes.Black,16+dx,30+dy);
+        g.DrawString("「今日はいい天気です」",font,System.Drawing.Brushes.White,16,30);
+       }
+      }
+      var rja=RapidOcr.Read(image,"ja");File.AppendAllText(Path.Combine(root,"ocr.txt")," / R-JA:"+rja+"("+RapidOcr.Confidence+","+RapidOcr.LastMs+"ms)");
+      if(!rja.Contains("天気")||!rja.Contains("「")||RapidOcr.Confidence<85)return 41;
+     }
+    }finally{RapidOcr.Close();}
+   }
   }
   return 0;
  }

@@ -112,7 +112,7 @@ partial class App {
    if(e.Key==System.Windows.Input.Key.F8){var dual=Get<CheckBox>("Dual");dual.IsChecked=dual.IsChecked!=true;Display();e.Handled=true;}
    if(e.Key==System.Windows.Input.Key.F9){Page(5);Box("LiveTarget").Focus();e.Handled=true;}
   };
-  w.Closed+=delegate{StopLive();if(overlay!=null)overlay.Close();Japanese.Close();};lines.SelectedIndex=0;ListGames();Page(0);
+  w.Closed+=delegate{StopLive();if(overlay!=null)overlay.Close();Japanese.Close();RapidOcr.Close();};lines.SelectedIndex=0;ListGames();Page(0);
  }
  [STAThread] static int Main(string[] args){
   EnsureTls();

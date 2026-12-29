@@ -17,6 +17,8 @@ partial class App {
   return operation.GetResults();
  }
  static async Task<string> Recognize(Drawing.Bitmap image,string tag){
+  if(tag==RapidOcr.English)return await Task.Run(()=>RapidOcr.Read(image,"en"));
+  if(tag==RapidOcr.Japanese)return await Task.Run(()=>RapidOcr.Read(image,"ja"));
   if(tag==Japanese.English)return await Task.Run(()=>Japanese.ReadEnglish(image));
   if(tag==Japanese.Label)return await Task.Run(()=>Japanese.Read(image));
   var engine=OcrEngine.TryCreateFromLanguage(new Windows.Globalization.Language(tag));
@@ -44,10 +46,12 @@ partial class App {
  static void SetupOcr(){
   var langs=Get<ComboBox>("Languages");
   try{
+   if(RapidOcr.Installed)langs.Items.Add(RapidOcr.English);
+   if(RapidOcr.HasJapanese)langs.Items.Add(RapidOcr.Japanese);
    if(Japanese.HasEnglish)langs.Items.Add(Japanese.English);
    if(Japanese.Installed)langs.Items.Add(Japanese.Label);
    foreach(var lang in OcrEngine.AvailableRecognizerLanguages)langs.Items.Add(lang.LanguageTag);
-   langs.SelectedIndex=Japanese.Installed?langs.Items.IndexOf(Japanese.Label):0;
+   langs.SelectedIndex=RapidOcr.HasJapanese?langs.Items.IndexOf(RapidOcr.Japanese):Japanese.Installed?langs.Items.IndexOf(Japanese.Label):RapidOcr.Installed?langs.Items.IndexOf(RapidOcr.English):0;
   }catch{Btn("Region").IsEnabled=false;}
   Btn("Region").Click+=delegate{
    if(langs.SelectedItem==null){LiveStatus("请安装 Windows OCR 语言包。");return;}

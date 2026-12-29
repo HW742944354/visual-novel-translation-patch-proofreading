@@ -145,7 +145,7 @@ partial class App {
     if(id!=epoch)return;
     transientErrors=0;
     if(IsBound||streamPath=="OCR"){
-     int conf=Stats(boundGame)!=null&&IsBound&&Stats(boundGame).Ocr==Japanese.English?Japanese.Confidence:80;
+     int conf=Stats(boundGame)!=null&&IsBound?CurrentOcrConfidence(Stats(boundGame).Ocr):80;
      if(String.IsNullOrWhiteSpace(input)){
       if(!String.IsNullOrWhiteSpace(candidate)){candidate=null;candidateConf=0;LiveStatus("等待画面稳定…");return;}
       if(caption!=null)caption.Text="";last="";LiveStatus("等待对白…");return;
