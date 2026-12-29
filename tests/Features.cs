@@ -22,6 +22,21 @@ partial class App {
   Flush();var output=Path.Combine(Path.GetDirectoryName(file),"test.csv");WriteRows(output);
   Change(current.Rows[0],"临时");Change(current.Rows[1],"覆盖");
   if(Merge(output)!=1||current.Rows[1].Target!="A"||Issue(new Segment{Text="[a]",Target="b"})=="")return 13;
-  ShowProof();Page(4);return 0;
+  ShowProof();Page(4);
+  var root=Path.GetDirectoryName(file);
+  var model=Extraction.Scan(root);model.Rows[0].Target="再见";
+  var patch=Build(root,model);Install(root,patch,false);
+  var fixture=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Selected){WorkingDirectory=root,UseShellExecute=false});
+  if(!fixture.WaitForExit(6000)||!File.Exists(Path.Combine(root,"patched.txt")))return 14;
+  Install(root,patch,true);
+  if(Extraction.Scan(root).Rows[0].Text!="明天见")return 15;
+  var data=Directory.CreateDirectory(Path.Combine(root,"data")).FullName;
+  File.WriteAllText(Path.Combine(data,"System.json"),"{}");
+  File.WriteAllText(Path.Combine(data,"Map001.json"),"[{\"code\":401,\"parameters\":[\"hello\"]}]");
+  model=Extraction.Scan(root);model.Rows[0].Target="好";
+  patch=Build(root,model);Install(root,patch,false);
+  if(Extraction.Scan(root).Rows[0].Text!="好")return 16;
+  Install(root,patch,true);
+  return 0;
  }
 }

@@ -7,7 +7,7 @@
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#16233D" Width="190" Padding="18,32"><DockPanel>
 <TextBlock DockPanel.Dock="Top" Foreground="White" FontWeight="Bold" FontSize="21" Margin="0,0,0,40">VNTranslate</TextBlock>
-<TextBlock DockPanel.Dock="Bottom" Foreground="#A1B8E8" FontSize="13">LOCAL   /   v0.6.0</TextBlock>
+<TextBlock DockPanel.Dock="Bottom" Foreground="#A1B8E8" FontSize="13">LOCAL   /   v0.7.0</TextBlock>
 <StackPanel><Button Name="Library" Content="游戏库"/><Button Name="ExtractPage" Content="文本提取"/><Button Name="TranslatePage" Content="文本翻译"/><Button Name="Review" Content="校对工作台"/><Button Name="Settings" Content="翻译设置"/></StackPanel>
 </DockPanel></Border>
 <DockPanel Margin="32">
@@ -30,6 +30,7 @@
 <Button Name="Use" Content="送至文本翻译"/>
 <Button Name="Export" Content="导出 JSON" Background="#526681" IsEnabled="False"/>
 </StackPanel>
+<WrapPanel><Button Name="BuildPatch" Content="生成补丁"/><Button Name="ApplyPatch" Content="安装补丁"/><Button Name="Restore" Content="恢复原版"/></WrapPanel>
 <TextBlock Name="Summary" Text="尚未加载资源" TextWrapping="Wrap" Foreground="#365ACD" Margin="0,0,0,12"/>
 </StackPanel>
 <TextBox DockPanel.Dock="Bottom" IsReadOnly="True" Height="68" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Text="{Binding SelectedItem.Text, ElementName=Segments, Mode=OneWay}"/><DataGrid Name="Segments" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#EEF1FA" RowHeight="36" ColumnHeaderHeight="36" Background="White" BorderThickness="0">

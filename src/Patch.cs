@@ -1,0 +1,126 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Collections.Generic;
+using System.Security.Cryptography;
+
+public class PatchFile {
+ public string Name,Hash;
+ public Dictionary<string,string> Lines=new Dictionary<string,string>();
+}
+partial class App {
+ static string Hash(byte[] bytes){using(var h=SHA256.Create())return Convert.ToBase64String(h.ComputeHash(bytes));}
+ static string SafePath(string root,string name){
+  if(!Regex.IsMatch(name,@"\A(?:(?:www\\)?data\\(?:Map\d+|CommonEvents|Troops)\.json|game\\(?:[^<>:|?*""/\\]+\\)*[^<>:|?*""/\\]+\.rpy)\z",RegexOptions.IgnoreCase))throw new IOException("不支持的资源位置："+name);
+  foreach(var part in name.Split('\\')){
+   if(part.TrimEnd(' ','.')!=part||part=="")throw new IOException("路径无效");
+   root=Path.Combine(root,part);
+   if((File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)throw new IOException("跳过链接目录");
+  }
+  return root;
+ }
+ static List<PatchFile> Build(string root,Extraction project){
+  var fresh=Extraction.Scan(root);
+  var index=fresh.Rows.ToDictionary(r=>r.Location);
+  var result=new Dictionary<string,PatchFile>();
+  foreach(var row in project.Rows){
+   Segment original;
+   if(!index.TryGetValue(row.Location,out original)||original.Text!=row.Text)throw new Exception("版本或位置不符："+row.Location);
+   if(String.IsNullOrWhiteSpace(row.Target)||Tokens(row.Target)!=Tokens(row.Text))throw new Exception("空译文或控制符不符："+row.Location);
+   if(row.Text==row.Target)continue;
+   string name=row.Location.Substring(0,row.Location.LastIndexOf(fresh.Engine=="Ren'Py"?':':'#'));
+   if(!result.ContainsKey(name))result[name]=new PatchFile{Name=name,Hash=Hash(File.ReadAllBytes(SafePath(root,name)))};
+   result[name].Lines.Add(row.Location,row.Target);
+  }
+  if(result.Count==0)throw new Exception("没有可应用的改动。");
+  foreach(var item in result.Values)Render(root,item);
+  return result.Values.ToList();
+ }
+ static byte[] Render(string root,PatchFile item){
+  var path=SafePath(root,item.Name);
+  var bytes=File.ReadAllBytes(path);
+  if(Hash(bytes)!=item.Hash)throw new IOException("文件版本不符："+item.Name);
+  var json=Json();
+  bool script=path.EndsWith(".rpy",StringComparison.OrdinalIgnoreCase);
+  var valid=new Extraction();valid.Read(path,item.Name,!script);
+  var map=valid.Rows.ToDictionary(x=>x.Location);
+  bool bom=bytes.Length>=3&&bytes[0]==239&&bytes[1]==187&&bytes[2]==191;
+  var text=new UTF8Encoding(false,true).GetString(bytes,bom?3:0,bytes.Length-(bom?3:0));
+  var lines=script?Regex.Split(text,@"(\r\n|\r|\n)"):null;
+  var data=script?null:json.DeserializeObject(text);
+  foreach(var pair in item.Lines){
+   var row=map[pair.Key];var value=pair.Value;
+   if(String.IsNullOrWhiteSpace(value)||Tokens(row.Text)!=Tokens(value)||value.Contains("\0"))throw new IOException("格式不匹配："+pair.Key);
+   var pos=pair.Key.Substring(item.Name.Length+1);
+   if(script){
+    int i=(Int32.Parse(pos)-1)*2;
+    var m=Extraction.Speech.Match(lines[i]);var group=m.Groups["line"];
+    if(!m.Success||value.IndexOfAny(new[]{'\n','\r'})>=0||value.Contains(m.Groups["q"].Value)||value.EndsWith("\\")||
+       Regex.Replace(value,@"\[[^\]]+\]|\{[^}]+\}","").IndexOfAny(new[]{'[','{','}',']'})>=0)throw new Exception("脚本特殊字符需手动校对："+pair.Key);
+    lines[i]=lines[i].Remove(group.Index,group.Length).Insert(group.Index,value);
+    if(!Extraction.Speech.IsMatch(lines[i]))throw new IOException("无效脚本行");
+   }else{
+    var keys=pos.TrimStart('/').Split('/');
+    object node=data;
+    foreach(var key in keys.Take(keys.Length-1))node=node is object[]?((object[])node)[int.Parse(key)]:((Dictionary<string,object>)node)[key.Replace("~1","/").Replace("~0","~")];
+    ((object[])node)[int.Parse(keys.Last())]=value;
+   }
+  }
+  return Encoding.UTF8.GetBytes((bom?"\uFEFF":"")+(script?String.Concat(lines):json.Serialize(data)));
+ }
+ static void Install(string root,List<PatchFile> items,bool restore){
+  var changes=new Dictionary<string,byte[]>(StringComparer.OrdinalIgnoreCase);
+  foreach(var item in items){
+   string path=SafePath(root,item.Name),backup=path+".vn-original";
+   if(!restore&&File.Exists(backup))throw new IOException("已有备份，请先恢复原版。");
+   if(restore){
+    if((File.GetAttributes(backup)&FileAttributes.ReparsePoint)!=0||Hash(File.ReadAllBytes(backup))!=item.Hash)throw new IOException("备份校验失败。");
+    var copy=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+    var original=Path.Combine(copy,item.Name);
+    Directory.CreateDirectory(Path.GetDirectoryName(original));
+    File.Copy(backup,original);
+    try{if(Hash(Render(copy,item))!=Hash(File.ReadAllBytes(path)))throw new IOException("已安装文件再次发生变化，停止恢复。");}
+    finally{File.Delete(original);}
+    changes.Add(path,File.ReadAllBytes(backup));
+   }else changes.Add(path,Render(root,item));
+  }
+  var completed=new List<string>();
+  string suffix=restore?".vn-undo":".vn-original";
+  try{
+   foreach(var pair in changes){
+    string tmp=pair.Key+"."+Guid.NewGuid().ToString("N");
+    if(File.Exists(pair.Key+suffix))throw new IOException("备份冲突");
+    File.WriteAllBytes(tmp,pair.Value);
+    File.Replace(tmp,pair.Key,pair.Key+suffix);completed.Add(pair.Key);
+   }
+  }catch{foreach(var path in completed)File.Replace(path+suffix,path,null);throw;}
+  if(restore)foreach(var path in completed){File.Delete(path+".vn-undo");File.Delete(path+".vn-original");}
+ }
+ static void PatchAction(int action){
+  try{
+   if(busy||Selected==null||running.ContainsKey(Selected)){Say("请先在游戏库选择已关闭的游戏。");return;}
+   string root=Path.GetDirectoryName(Selected);
+   if(action==0){
+    if(!Ready())return;
+    var items=Build(root,current);
+    var save=new Microsoft.Win32.SaveFileDialog{Filter="差异补丁|*.vnpatch",FileName="translation.vnpatch"};
+    if(save.ShowDialog(w)!=true)return;
+    using(var output=new StreamWriter(new FileStream(save.FileName,FileMode.CreateNew)))output.Write(Json().Serialize(items));
+    Say("已生成 "+items.Count+" 个资源的差异补丁。");return;
+   }
+   var d=new Microsoft.Win32.OpenFileDialog{Filter="差异补丁|*.vnpatch"};
+   if(d.ShowDialog(w)!=true)return;
+   var patch=Json().Deserialize<List<PatchFile>>(File.ReadAllText(d.FileName));
+   if(MessageBox.Show((action==1?"安装并备份":"恢复原版")+" · "+patch.Count+" 个文件\n"+root+"\n请关闭游戏，仅使用可信补丁。","确认目标",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+   Install(root,patch,action==2);Say(action==1?"补丁已安装，请保留补丁文件以便恢复。":"已恢复原版。");
+  }catch(Exception e){Say(e.Message);}
+ }
+ static void SetupPatch(){
+  Btn("BuildPatch").Click+=delegate{PatchAction(0);};
+  Btn("ApplyPatch").Click+=delegate{PatchAction(1);};
+  Btn("Restore").Click+=delegate{PatchAction(2);};
+ }
+}

@@ -22,7 +22,7 @@ public class Extraction {
  public List<Segment> Rows=new List<Segment>();
  public List<string> Errors=new List<string>();
  static readonly Encoding Utf=new UTF8Encoding(false,true);
- static readonly Regex Speech=new Regex(@"^\s*(?:(?<who>[a-zA-Z_]\w*(?:\s+[\w.-]+)*|""(?:\\.|[^""\\])*"")\s+)?(?<q>[""'])(?<line>(?:\\.|(?!\k<q>)[^\\])*)\k<q>\s*(?<choice>(?:if\s+[^:]+)?:)?\s*(?:#.*)?$",RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
+ public static readonly Regex Speech=new Regex(@"^\s*(?:(?<who>[a-zA-Z_]\w*(?:\s+[\w.-]+)*|""(?:\\.|[^""\\])*"")\s+)?(?<q>[""'])(?<line>(?:\\.|(?!\k<q>)[^\\])*)\k<q>\s*(?<choice>(?:if\s+[^:]+)?:)?\s*(?:#.*)?$",RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
  static object Field(Obj o,string key){object v;return o!=null&&o.TryGetValue(key,out v)?v:null;}
  void Add(string id,string role,string text){
   if(String.IsNullOrWhiteSpace(text))return;

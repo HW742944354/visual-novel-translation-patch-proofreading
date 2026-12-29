@@ -8,6 +8,7 @@ class Fixture {
  static void Main(){
   if(System.Environment.CurrentDirectory==System.AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'))
    System.IO.File.WriteAllText("started.txt","ok");
+  if(System.IO.File.Exists("game/story.rpy")&&System.IO.File.ReadAllText("game/story.rpy").Contains("再见"))System.IO.File.WriteAllText("patched.txt","ok");
   System.Threading.Thread.Sleep(1250);
  }
 }

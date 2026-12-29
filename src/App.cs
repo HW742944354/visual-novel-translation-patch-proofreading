@@ -77,7 +77,7 @@ partial class App {
    lines.Items.Add(new ListBoxItem());
   }
   Btn("TranslatePage").Click+=delegate{Page(3);};Btn("Demo").Click+=delegate{Page(1);};
-  SetupProof();SetupExtraction();SetupLauncher();lines.SelectionChanged+=delegate{
+  SetupPatch();SetupProof();SetupExtraction();SetupLauncher();lines.SelectionChanged+=delegate{
    if(lines.SelectedIndex<0)return;
    if(row>=0){Capture();Save();}
    row=lines.SelectedIndex;
