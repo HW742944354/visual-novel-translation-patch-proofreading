@@ -184,11 +184,13 @@ partial class App {
    try{
     using(var s=typeof(App).Assembly.GetManifestResourceStream("xp3.py"))
     using(var f=new FileStream(script,FileMode.CreateNew))s.CopyTo(f);
-    string args="-3.12 -I \""+script+"\" "+(pack?"pack":"extract")+" \""+source+"\" \""+target+"\""+(!pack&&legacy!=null?" --legacy "+legacy:"");
+    var flatCb=Get<System.Windows.Controls.CheckBox>("XpFlat");
+    bool flat=pack&&flatCb!=null&&flatCb.IsChecked==true;
+    string args="-3.12 -I \""+script+"\" "+(pack?"pack":"extract")+" \""+source+"\" \""+target+"\""+(flat?" --flat":"")+(!pack&&legacy!=null?" --legacy "+legacy:"");
     var info=new System.Diagnostics.ProcessStartInfo("py.exe",args){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true};
     using(var proc=System.Diagnostics.Process.Start(info)){
      string err=proc.StandardError.ReadToEnd();proc.WaitForExit();
-     if(proc.ExitCode!=0)throw new IOException("支持标准未保护 UTF-8、带 BOM 的 UTF-16 或所选旧编码（cp932 / gbk）KS。请核对「旧编码回退」下拉选项。输出须为新文件。"+err.Trim().Split('\n').Last());
+     if(proc.ExitCode!=0)throw new IOException((pack?"导出 XP3 失败（若启用扁平覆盖包，请确认无同名脚本）。":"支持标准未保护 UTF-8、带 BOM 的 UTF-16 或所选旧编码（cp932 / gbk）KS。请核对「旧编码回退」下拉选项。输出须为新文件。")+err.Trim().Split('\n').Last());
     }
    }finally{File.Delete(script);}
    if(pack)Say("已导出覆盖包，请在测试副本验证加载顺序。");

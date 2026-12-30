@@ -66,3 +66,25 @@ if($rawAfter[0] -ne 0xFF -or $rawAfter[1] -ne 0xFE){throw 'utf16 bom lost'}
 $app.GetMethod('Install',$flags).Invoke($null,@([string]$encDir,$ep,$true))
 if((Get-FileHash "$encDir\scenario\u16.ks").Hash -ne $u16Hash){throw 'u16 rollback'}
 'PASS utf16-le-bom/cp932/denoise roundtrip'
+# Test --flat patch packing (for Kirikiri patchN.xp3) & duplicate basename rejection
+$flatSrc=Join-Path $root 'flat-work'
+New-Item -ItemType Directory -Path "$flatSrc\scenario\ch1" | Out-Null
+$fb=[Text.UTF8Encoding]::new($false).GetBytes("#Hero`r`nおはよう[p]`r`n")
+[IO.File]::WriteAllBytes("$flatSrc\scenario\ch1\a.ks",$fb)
+[IO.File]::WriteAllBytes("$flatSrc\scenario\ch1\a.ks.vn-original",$fb)
+[IO.File]::WriteAllText("$flatSrc\scenario-encodings.json",'{"version":1,"encodings":{"ch1/a.ks":"utf-16-le-bom"}}',[Text.UTF8Encoding]::new($false))
+py -3.12 -I -B scripts/xp3.py pack $flatSrc "$root\flat.xp3" --flat
+if($LASTEXITCODE){throw 'flat pack failed'}
+py -3.12 -I -B scripts/xp3.py extract "$root\flat.xp3" "$root\flat-check"
+if($LASTEXITCODE -or !(Test-Path "$root\flat-check\scenario\a.ks") -or (Test-Path "$root\flat-check\scenario\ch1\a.ks")){throw 'flat layout mismatch'}
+$fcMeta=Get-Content "$root\flat-check\scenario-encodings.json" -Raw | ConvertFrom-Json
+if($fcMeta.encodings.'a.ks' -ne 'utf-16-le-bom'){throw 'flat encoding lost'}
+New-Item -ItemType Directory -Path "$flatSrc\scenario\ch2" | Out-Null
+[IO.File]::WriteAllBytes("$flatSrc\scenario\ch2\a.ks",$fb)
+[IO.File]::WriteAllBytes("$flatSrc\scenario\ch2\a.ks.vn-original",$fb)
+$prevEap=$ErrorActionPreference;$ErrorActionPreference='Continue'
+$null=& py -3.12 -I -B scripts/xp3.py pack $flatSrc "$root\flat-dup.xp3" --flat 2>&1
+$dupCode=$LASTEXITCODE
+$ErrorActionPreference=$prevEap
+if($dupCode -eq 0){throw 'duplicate flat basename must fail'}
+'PASS flat patchN.xp3 pack + encoding preservation + duplicate rejection'

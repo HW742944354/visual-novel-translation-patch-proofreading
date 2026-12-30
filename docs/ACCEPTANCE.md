@@ -33,4 +33,10 @@
 
 ## v1.8.7 隔离验证
 
-46,403 处中写入 46,392 处，保留 8 处纯标点和 3 处经核对的相同内容。原缺口 1,039 处中，最终采用离线 191、在线 820、复核改写 17、保留 11。81 个脚本回读通过，149 个标签无多译，正文术语修订涉及基线 1,705 处。游 Gothic、MS Gothic、Noto Sans SC 对补丁 2,079 个字符均无缺字。隔离安装卸载后 371 个文件哈希一致，已重装启动。尚未完成逐句校对与游戏内显示、选项、存读档验收。
+46,403 处中写入 46,392 处，保留 8 处纯标点和 3 处经核对的相同内容。原缺口 1,039 处中，最终采用离线 191、在线 820、复核改写 17、保留 11。81 个脚本回读通过，149 个标签无多译，正文术语修订涉及基线 1,705 处。游 Gothic、MS Gothic、Noto Sans SC 对补丁 2,079 个字符均无缺字。隔离安装卸载后 371 个文件哈希一致。
+
+## v1.8.8 完整性审计、扁平封包修复与实机首帧验证
+
+- **结构审计**：`81/81` 脚本 Adler32/UTF-16LE BOM/行号/EOL/控制符/`【】`/无 PUA 全部通过（`ISSUES={}`）；`CHANGED_LINES=40,490`（`KANA_LINES=38,132` / `HAN_ONLY_LINES=694`，其中 `unchanged_body=6`、`short_kanji_le6=322`、`longer_han_gt6=366`）。
+- **修复致命加载缺陷**：定位 `main/Storages.tjs` + `system/Initialize.tjs` 要求 `patchN.xp3` 扁平化（`104/104` 裸文件名引用），原嵌套版 `patch5.xp3`（`35921102…`）不会覆盖 `data.xp3`。已新增 `xp3.py --flat`、`build-offline-patch.ps1 -FlatXp3` 与 `XpFlat` UI 选项，无损重打包 `patch5-flat.xp3`（`F43CD65D…`，81/81 字节一致）并覆盖至 `F:\VNTranslate_Sanse_Ja_187\TestGame\patch5.xp3`（旧包留存 `patch5-nested-bak.xp3`）。
+- **实机验证**：在 `TestGame` 启动 `TricolourLovestory_chs.exe` 点击 `START` 推进序章 `00a.ks`，**已实机截获清晰日文渲染 `に変わります。`**（无缺字方块、原生光标正常）。待继续人工走查后续章节、选项、新槽存读档与 `retry-flash.ps1` 离线对齐审计（鱼鱼），以及《Saku Saku》`TestRealHook.ps1`。

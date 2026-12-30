@@ -1,7 +1,16 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v1.8.7 · longlong/saku-flow
+# 当前基线 v1.8.8 · longlong/saku-flow
+
+## 2026-12-30 19:20 猫猫审计与修复（`patchN.xp3` 扁平封包缺陷）
+
+- **结构完整性审计通过**：`F:\VNTranslate_Sanse_Ja_187\patch5.xp3` 与 `mainline.vnpatch` 的 `81/81` 份 KS 文件通过 Adler32、段长、UTF-16LE BOM、字节往返、行号/EOL、控制符、`[iscript]`/`[macro]`/`[html]`、`;*@/#` 命令、`【】` 配对与 PUA/U+FFFD/`\0` 全量校验（`ISSUES={}`，`CHANGED_LINES=40,490`，`KANA_LINES=38,132`，`HAN_ONLY_LINES=694` 含 `unchanged_body=6` / `short_kanji_le6=322` / `longer_han_gt6=366`）。
+- **定位并修复致命加载缺陷**：原 `v1.8.5`–`v1.8.7` 生成的 `patch5.xp3` 内部带 `scenario/...` 目录层级，而《三色绘恋》`main/Storages.tjs`（L49–62）登记子路径、`system/Initialize.tjs`（L203–215）规定 `patchN.xp3` 必须平铺文件名且 `104/104` 脚本引用均为裸文件名，导致原 `patch5.xp3`（`35921102…`）无法覆盖 `data.xp3` 译文。
+- **修复与实机验证**：新增 `xp3.py --flat`、`build-offline-patch.ps1 -FlatXp3` 与 `XpFlat` UI 复选框；无损重打包 `F:\VNTranslate_Sanse_Ja_187\patch5.xp3`（SHA256 `F43CD65DCE6D94DD64375A3EC00E902ED570A023C34E9C404BB44F9D39DD2D16`，81/81 字节一致，旧嵌套包备份为 `patch5-nested-bak.xp3`）并安装至 `F:\VNTranslate_Sanse_Ja_187\TestGame\patch5.xp3`。实机启动 `TricolourLovestory_chs.exe` 推进至 `00a.ks`，已截获清晰日文正文 **`に変わります。`**（无缺字方块、原生光标正常）。
+- **仍待完成**：后续章节长句换行/说话人/选项/新槽存读档人工走查、纯汉字 `366` 条较长行的语义抽查（排查是否为未译漏网中文）、鱼鱼的 `retry-flash.ps1` 离线对齐审计、以及《Saku Saku》`TestRealHook.ps1`。
+
+# 上一基线 v1.8.7 · longlong/saku-flow
 
 ## 2026-12-30 19:08 龙龙交接
 

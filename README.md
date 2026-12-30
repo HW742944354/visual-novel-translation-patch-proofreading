@@ -1,6 +1,6 @@
 ﻿# 视觉小说翻译,补丁及校对整合软件开发
 
-VNTranslate 1.8.7（逐版本重新确认中；尚未达成 v2.0.0 门槛）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、**全可配独立翻译通道（DeepSeek 独立 / OpenAI 兼容 / Claude / Gemini / 在线翻译引擎 / Python 扩展 / Argos 双向离线）与语言方向（日↔中 / 英↔中 / 中→日 / 中→英等）**、可选 **HOOK 文本钩子（Textractor v5.2.0）**、可选 **RapidOCR（ONNX 离线深度学习）** 与本地/系统 OCR。
+VNTranslate 1.8.8（逐版本重新确认中；尚未达成 v2.0.0 门槛）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、**全可配独立翻译通道（DeepSeek 独立 / OpenAI 兼容 / Claude / Gemini / 在线翻译引擎 / Python 扩展 / Argos 双向离线）与语言方向（日↔中 / 英↔中 / 中→日 / 中→英等）**、可选 **HOOK 文本钩子（Textractor v5.2.0）**、可选 **RapidOCR（ONNX 离线深度学习）** 与本地/系统 OCR。
 
 ## 从这里开始
 

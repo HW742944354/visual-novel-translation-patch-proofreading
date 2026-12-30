@@ -7,7 +7,7 @@
  [Parameter(Mandatory)][string]$WorkDir, [string]$OutPatch,
  [Parameter(Mandatory)][string]$OutXp3, [Parameter(Mandatory)][string]$OutReport,
  [ValidateRange(1,256)][int]$BatchSize=64, [ValidateRange(0,2147483647)][int]$MaxRows=0,
- [ValidateRange(1,100)][int]$CheckpointEvery=4
+ [ValidateRange(1,100)][int]$CheckpointEvery=4, [switch]$FlatXp3
 )
 $ErrorActionPreference='Stop'
 $timer=[Diagnostics.Stopwatch]::StartNew()
@@ -189,7 +189,9 @@ if($translated){
  $install=$app.GetMethod('Install',$flags)
  $install.Invoke($null,@([string]$combined,$patch,$false))
  try{
-  & py.exe -3.12 -I -B $xp3 pack $combined $OutXp3
+  $packArgs=@('pack',$combined,$OutXp3)
+  if($FlatXp3){$packArgs+='--flat'}
+  & py.exe -3.12 -I -B $xp3 @packArgs
   if($LASTEXITCODE){throw 'XP3 pack failed'}
   $outputHashes.xp3=(Get-FileHash -LiteralPath $OutXp3 -Algorithm SHA256).Hash
  }finally{$install.Invoke($null,@([string]$combined,$patch,$true))}
@@ -200,6 +202,6 @@ Save-JsonFile $OutReport @{
  route=$Route;batchSize=$BatchSize;rows=$project.Rows.Count;selected=$selected.Count
  uniqueStrings=$keys.Count;translated=$translated;skipped=($selected.Count-$translated)
  locked=$locked;errors=$errors;elapsedSec=[Math]::Round($timer.Elapsed.TotalSeconds,2)
- inputSha256=$hashes;outputSha256=$outputHashes
+ inputSha256=$hashes;outputSha256=$outputHashes;flatXp3=[bool]$FlatXp3
 }
 if(!$translated){Write-Warning 'No changes. Only the report and checkpoint were written.'}

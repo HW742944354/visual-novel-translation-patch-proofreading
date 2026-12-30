@@ -1,4 +1,4 @@
-﻿param([Parameter(Mandatory)][string]$VnExe,[Parameter(Mandatory)][string]$Stage)
+﻿param([Parameter(Mandatory)][string]$VnExe,[Parameter(Mandatory)][string]$Stage,[switch]$FlatXp3)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Web.Extensions
 $asm=[Reflection.Assembly]::LoadFrom($VnExe)
@@ -10,7 +10,9 @@ $install=$app.GetMethod('Install',[Reflection.BindingFlags]'Static,NonPublic')
 $tree="$Stage\combined"
 $install.Invoke($null,@($tree,$items,$false))
 try{
- & py.exe -3.12 -I -B "$PSScriptRoot\xp3.py" pack $tree "$Stage\patch5.xp3"
+ $packArgs=@('pack',$tree,"$Stage\patch5.xp3")
+ if($FlatXp3){$packArgs+='--flat'}
+ & py.exe -3.12 -I -B "$PSScriptRoot\xp3.py" @packArgs
  if($LASTEXITCODE){throw 'Packing failed'}
  & py.exe -3.12 -I -B "$PSScriptRoot\xp3.py" extract "$Stage\patch5.xp3" "$Stage\readback" --legacy cp932
  if($LASTEXITCODE){throw 'Readback failed'}
@@ -19,9 +21,10 @@ try{
  $verified=0
  foreach($item in $items){
   $a=(Get-FileHash -LiteralPath (Join-Path $tree $item.Name)).Hash
-  $b=(Get-FileHash -LiteralPath (Join-Path "$Stage\readback" $item.Name)).Hash
+  $rbRel=if($FlatXp3){Join-Path 'scenario' ([IO.Path]::GetFileName($item.Name))}else{$item.Name}
+  $b=(Get-FileHash -LiteralPath (Join-Path "$Stage\readback" $rbRel)).Hash
   if($a -ne $b){throw 'Translated file digest mismatch'}
-  $lines=[IO.File]::ReadAllLines((Join-Path "$Stage\readback" $item.Name),[Text.UTF8Encoding]::new($false,$true))
+  $lines=[IO.File]::ReadAllLines((Join-Path "$Stage\readback" $rbRel),[Text.UTF8Encoding]::new($false,$true))
   foreach($pair in $item.Lines.GetEnumerator()){
    $coords=$pair.Key.Substring($item.Name.Length+1).Split('.')
    $i=[int]$coords[0]-1

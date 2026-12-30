@@ -3,6 +3,25 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
+## `v1.8.8`（当前 · 修复 Kirikiri `patchN.xp3` 扁平封包缺陷并打通《三色绘恋》实机加载）
+
+- **根因定位（`v1.8.5`–`v1.8.7` 补丁未在游戏内生效的真凶）**：
+  - 审查 `data.xp3` 内 `main/Storages.tjs`（L49–62）与 `system/Initialize.tjs`（L203–215）：游戏显式登记 `scenario/prologue`、`scenario/chapter1`–`chapter5m`、`append_animate/scenario` 等子路径，全部 `104/104` 条脚本引用均为裸文件名（如 `00a.ks`、`side_chapter_winter.ks`）；而 `patchN.xp3` 按 Kirikiri 约定仅挂载包根目录（`patch5.xp3>`），**严禁嵌套子文件夹**。
+  - 原 `patch5.xp3`（SHA256 `35921102…`）内为 `scenario/prologue/00a.ks` 等嵌套路径，导致游戏静音回落原版中文脚本，未加载任何译文。
+- **结构完整性审计（`v1.8.7` `patch5.xp3` 与 `mainline.vnpatch`）**：
+  - `81/81` 份 KS 文件 Adler32/段长/UTF-16LE BOM/字节往返 100% 通过；`CHANGED_LINES=40,490`（含假名 `38,132` / 纯汉字 `694` / 空说话人 `0`）；零行号/换行偏移、零 `[iscript]`/`[macro]`/`[html]` 误改、零 `;*@/#` 命令误改、零 KAG 标签不匹配、零方括号失衡、零 PUA/U+FFFD/`\0`、零 `【】` 失配。
+  - `81` 份脚本扁平化后 basename `100%` 唯一（`UNIQUE_BASENAMES=81`，与原库及非 KS 资源零冲突）。
+- **代码修复**：
+  - `scripts/xp3.py`：新增 `pack(..., flat=False)` 与 `--flat` 参数（按完整原路径查编码保留 `utf-16-le-bom`/`cp932`/`gbk`，写扁平文件名并在重名时严格抛错）。
+  - `scripts/build-offline-patch.ps1`：新增 `-FlatXp3` 开关并写入报告 `flatXp3`。
+  - `src/Shell.xaml` / `src/Patch.cs`：新增「扁平覆盖包」复选框（`XpFlat`，默认勾选），导出 XP3 时透传 `--flat`。
+  - `tests/TestPatchRoundtrip.ps1` 与 `tests/Features.cs`：新增 `--flat` 扁平路径、编码保留与同名冲突拒绝测试及 `XpFlat` UI 断言。
+- **实机验证与产物**：
+  - 将 `v1.8.7` 的 81 份脚本无损字节级重打包为 **`patch5-flat.xp3`**（`7,241,778` 字节，SHA256 `F43CD65DCE6D94DD64375A3EC00E902ED570A023C34E9C404BB44F9D39DD2D16`，81/81 内容 SHA256 与原包完全一致），旧嵌套包留存为 `patch5-nested-bak.xp3`。
+  - 写入 `F:\VNTranslate_Sanse_Ja_187\TestGame\patch5.xp3` 后实机启动 `TricolourLovestory_chs.exe` 并推进至序章 `00a.ks`：**成功直接渲染日文正文 `に変わります。`**（无乱码、无缺字方块、原生光标正常）。
+  - 回归测试：`scripts/package.ps1`（`Setup` `A07526DE…` / `exe` `7D68B295…` / `Portable` `1258AFD6…`）、`TestPatchRoundtrip.ps1 -Offline`、`TestExtraction.ps1`、`TestApi.ps1`、`TestLauncher.ps1`（`Warm cache ms: 0.855124`）全部 `PASS`。
+  - 边界提醒：完整章节、选项、新槽存读档与《Saku Saku》连续 HOOK 仍待用户实机走查。
+
 ## v1.8.7 · 日文补译与校对
 
 新增姓名核对、字体预检、离线重试、显式授权的在线补译和回读报告。支持按工程术语统一未锁定的姓名标签。实机显示待验收。

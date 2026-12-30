@@ -5,7 +5,7 @@ import json
 import re
 import struct
 import zlib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 MAGIC = b"XP3\r\n \n\x1a\x8bg\x01"
 LIMIT = 32 << 20
@@ -229,10 +229,11 @@ def scripts(path):
 def chunk(tag, data):
     return tag+struct.pack("<Q",len(data))+data
 
-def pack(files, target, encodings=None):
+def pack(files, target, encodings=None, flat=False):
     index = bytearray()
     body = bytearray()
     enc_map = {}
+    flat_seen = set()
     for key, label in (encodings or {}).items():
         norm = safe(key).casefold()
         if norm in enc_map or label not in UTF16_BOMS and label not in LEGACY:
@@ -240,7 +241,13 @@ def pack(files, target, encodings=None):
         enc_map[norm] = label
     for name, data in files:
         safe_name = safe(name)
-        encoded = safe_name.encode("utf-16le")
+        entry_name = PurePosixPath(safe_name).name if flat else safe_name
+        if flat:
+            flat_key = entry_name.casefold()
+            if flat_key in flat_seen:
+                raise ValueError("duplicate flat script name: " + entry_name)
+            flat_seen.add(flat_key)
+        encoded = entry_name.encode("utf-16le")
         data = encode_script(data, enc_map.get(safe_name.casefold()))
         n = len(data)
         if n>LIMIT or len(body)+n>128<<20:
@@ -262,6 +269,7 @@ if __name__=="__main__":
     parser.add_argument("source",type=Path)
     parser.add_argument("target",type=Path,nargs="?")
     parser.add_argument("--legacy", choices=sorted(LEGACY))
+    parser.add_argument("--flat", action="store_true", help="pack scripts flat at archive root (for Kirikiri patchN.xp3)")
     args=parser.parse_args()
     if args.action=="inspect":
         print(json.dumps(inventory(args.source)))
@@ -292,5 +300,5 @@ if __name__=="__main__":
             backup=path.with_name(path.name+".vn-original")
             if backup.exists():
                 files.append((path.relative_to(folder).as_posix(),path.read_bytes()))
-        pack(files,args.target,encodings)
+        pack(files,args.target,encodings,flat=args.flat)
     print("Scripts:",len(files))

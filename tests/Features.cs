@@ -328,7 +328,7 @@ partial class App {
   bool rejected=false;
   try{Build(encRoot,jpScan);}catch(IOException ex){rejected=ex.Message.Contains("无法表示");}
   if(!rejected)return 76;
-  if(Get<System.Windows.Controls.ComboBox>("XpLegacy")==null||Get<System.Windows.Controls.ComboBox>("XpLegacy").Items.Count!=3)return 76;
+  if(Get<System.Windows.Controls.ComboBox>("XpLegacy")==null||Get<System.Windows.Controls.ComboBox>("XpLegacy").Items.Count!=3||Get<System.Windows.Controls.CheckBox>("XpFlat")==null||Get<System.Windows.Controls.CheckBox>("XpFlat").IsChecked!=true)return 76;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

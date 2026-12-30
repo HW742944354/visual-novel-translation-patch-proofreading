@@ -1,6 +1,6 @@
 ﻿# 1.8 至 2.0 路线图与实施方案
 
-当前基线：**`v1.8.6`**（分支 `longlong/saku-flow`）。严格遵循 [AGENTS.md](../AGENTS.md) 版本号红线：完整游戏实时翻译 + 真实明文原生补丁两主线全部通过并经用户同意前，严禁使用 `v2.0.0` 或任何 `2.x` 预发布号。
+当前基线：**`v1.8.8`**（分支 `longlong/saku-flow`）。严格遵循 [AGENTS.md](../AGENTS.md) 版本号红线：完整游戏实时翻译 + 真实明文原生补丁两主线全部通过并经用户同意前，严禁使用 `v2.0.0` 或任何 `2.x` 预发布号。
 
 参考设计：[LunaTranslator](https://github.com/HIllya51/LunaTranslator)（输入与翻译引擎分离）与 [Argos Translate](https://github.com/argosopentech/argos-translate)（SentencePiece + CTranslate2 CPU 推理，不打包权重）。
 
@@ -40,6 +40,7 @@
 - **`v1.9.2–v1.9.3`**：《Saku Saku》全程覆盖与《三色绘恋》补丁全流程回归复测。
 - **`v2.0.0`**：全部验收记录经三方复核且用户明确确认后晋升。
 
-## v1.8.7 补译与姓名核对
+## v1.8.7–v1.8.8 补译核对与 `patchN.xp3` 扁平封包修复（已完成）
 
-已完成离线重试、在线补缺、字体与标签检查和独立副本回滚。下一步按 ACCEPTANCE.md 实机验收。
+- `v1.8.7` 完成离线重试、在线补缺、字体与标签检查和独立副本回滚（`46,392 / 46,403` 写入）。
+- `v1.8.8` 审查 `main/Storages.tjs` 与 `system/Initialize.tjs` 发现 `patch5.xp3` 嵌套子路径导致游戏无法命中译文，已补齐 `xp3.py --flat`、`build-offline-patch.ps1 -FlatXp3` 与 `XpFlat` UI 选项；重打包 `F:\VNTranslate_Sanse_Ja_187\patch5.xp3`（`F43CD65D…`）并在 `TestGame` 实机截获 `00a.ks` 日文正文 **`に変わります。`**。下一步由用户完整走查对话/选项/新槽存读档，并复核 `retry-flash.ps1` 与《Saku Saku》`TestRealHook.ps1`。
