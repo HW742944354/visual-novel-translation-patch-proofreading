@@ -49,6 +49,9 @@ partial class App {
   try{
    var cfg=Context(current.Rows.IndexOf(row));
    string local=await Offline.Run(3,row.Text,System.Threading.CancellationToken.None);
+   if(p.Protocol>=3||p.Protocol!=cfg.Protocol||p.Url!=cfg.Url||p.Model!=cfg.Model){
+    Say("协议或模型已切换，已取消在线候选请求。");return;
+   }
    string remote=null;
    try{remote=await Request(cfg,row.Text,false);}catch(Exception e){Say("在线失败："+e.Message);}
    if(row!=focus||row.Locked||before!=row.Target||Box("ProofText").Text!=(before??""))return;

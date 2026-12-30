@@ -5,13 +5,15 @@
 
 - **代码策略**：保留既有真实代码修复（显式来源选择、离线隔离、XP3 索引清点、双候选校对等），仅将产品/界面/安装包/文档版本号从 `2.0.0-preview.4` 回调至 **`1.7.1`**，并将 `scripts/install-mt.ps1` 补入 `VNTranslate-Portable.zip`。
 - **关键环境修复**：已将 `Argos` 离线翻译组件 `mt\`（533.2 MB，`ctranslate2 4.6.0` / `sentencepiece 0.2.1`，双模型 SHA256 校验通过）从 Codex MSIX `LocalCache` 同步至用户真实 `%LOCALAPPDATA%\VNTranslate\mt\`。
-- **`v1.7.1` 已验证（2026-12-30，本机隔离目录构建）**：
-  - `scripts/package.ps1`：`PASS`（SHA256：`Setup` `43B35356…` / `exe` `6F3F1A45…` / `Portable` `39264255…`）
-  - `tests/TestOffline.ps1`：`PASS`（`mode=3` 英中、`mode=4` 日→英→中均输出中文，退出无残留 `mt_worker` 进程）
-  - `tests/TestSakuPair.ps1`（0 在线请求）：`Total 150 / Chinese 150 / Review 0 / ElapsedMs 9352`
-  - `tests/TestApi.ps1`、`tests/TestExtraction.ps1`、`tests/TestLauncher.ps1`（断言 1–67 + OCR）、`tests/TestPatchRoundtrip.ps1 -Offline`（合成）：全部 `PASS`
+- **`v1.7.1` 已验证（2026-12-30，本机隔离目录构建 · 含首轮 Codex CLI 复核整改）**：
+  - 已修复：C1/C2 离线切换硬隔离（`Configure` 自动停监听 + `Request`/`RequestStream` 双重拦截 + `CompareLine` 复核）、A1–A3 `taskkill /T` 进程树清理 + 写入/读取全程 60s 超时 + 结构化错误码 + ASCII JSON/UTF-8 编码 + `U+E000..U+F8FF`/`U+FFFD` 乱码拦截、B2 安装预检与原子解包、E1/E2 严格断言。
+  - `scripts/package.ps1`：`PASS`（SHA256：`Setup` `92561D38…` / `exe` `7CAEE7A9…` / `Portable` `32886CAF…`）
+  - `tests/TestOffline.ps1`（7 项含空输入/非法模式/超长恢复/取消恢复/3 路并发/零残留）：`PASS`
+  - `tests/TestSakuPair.ps1`（严格零容忍，0 在线请求）：`Total 150 / Expected 150 / Skipped 0 / Chinese 150 / Review 0 / ElapsedMs 9440`
+  - `tests/TestApi.ps1`、`tests/TestExtraction.ps1`、`tests/TestLauncher.ps1`（断言 1–68 + OCR）、`tests/TestPatchRoundtrip.ps1 -Offline`（合成）：全部 `PASS`
+  - 已知模型局限：Argos `en_zh-1_9` 会把 `Good evening.` / `Good night.` 误输出为含 `U+E6DD` 的乱码，现已由 `INVALID_OUTPUT` 主动拦截提示复核（未命中 Saku 150 行）。
 - **待按顺序逐步确认（未完成不得跳号）**：
-  1. `v1.7.1` 收口：在真实用户桌面手动确认离线模式冷启、断网推理、缺包提示（以及是否需要 `taskkill /T` 清理 `Offline.cs` 子进程）。
+  1. `v1.7.1` 收口：已在代码侧完成 C1/C2/A1-A3/B2/E1-E2 整改与 `taskkill /T` 清理；尚待在真实用户桌面手动确认离线模式冷启、断网推理与缺包提示。
   2. `v1.7.2`：《Saku Saku》实机 OCR 与 HOOK 分别跑通连续正文、姓名、切换、暂停与重启（`tests/TestRealHook.ps1` 推进 3–5 句，不拿旧工程/OCR 冒充 HOOK）。
   3. `v1.7.3`：多场景逐句对照译质与延迟统计，修复后复测同一段。
   4. `v1.8.x`：清点受保护资源 + 获授权明文真实游戏完成完整回填、安装、关键流程运行与哈希回滚。
@@ -26,15 +28,15 @@
 - 历史工程三句助手复核产物仅在工作区上一级的 Saku本地校对成果。不是原生文本替换，不得公开。下一步优先审核翻译对齐与无正文原因，再用真实明文副本验证安装。不要绕过保护或修改原版。
 - Windows PowerShell 若把 D 盘判为网络位置，复制本次自行编译的 dist 和测试到本地隔离目录测试；不更改安全策略。鱼鱼的 CLI 缺少可核实额度，避免长时间反复调用。五小时额度低于 10% 须交接。
 
-# 龙龙交接 · 2.0.0-preview.3
+# 龙龙交接 · 2.0.0-preview.3（历史归档）
 
 DeepSeek Flash 本机连接通过，TestSakuPair.ps1 -OnlineSamples 2 返回两条中文。密钥只保留在用户本机受保护配置中。TestRealGame.ps1 -GameExe <路径> -JournalOnly 已验证 8 个包、597 个候选条目带标记、7 条保护声明、可直接打开 150 条记录。下一步优先实测 HOOK 连续正文和双候选校对，保留全剧情与原生包验收门槛。按 AGENTS.md 执行 40% 指挥和 10% 交接规则。
 
-# 龙龙交接 · 2.0.0-preview.2
+# 龙龙交接 · 2.0.0-preview.2（历史归档）
 
 先看 [次版本分工和实测](ACCEPTANCE.md)。用户明确要求龙龙、猫猫、鱼鱼协作互审。两轮 CLI 审查已落实。Saku 原工程 150 条、锁定 1 条，隔离副本验证保护原记录。窗口 OCR 和来源选择已测，HOOK 进程连接成功，未验证连续正文。DeepSeek 再次返回 401，模型 CLI 可用不等于 API 认证通过。未验证的次版本不打标签。
 
-# 龙龙交接 · 2.0.0-preview.1 · 2026-12-30
+# 龙龙交接 · 2.0.0-preview.1 · 2026-12-30（历史归档）
 
 猫猫 1c14508 基线上，1.7.0 0190193，1.8.0 63a3fa1，1.9.0 84e7d5b，预览 c54f590。Antigravity CLI 新会话复核同意仅作预览。原对话未列出。后续请以本段及 ROADMAP-2.md 为准，旧交接仅供历史参考。
 

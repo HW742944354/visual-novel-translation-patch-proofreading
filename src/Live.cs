@@ -150,12 +150,14 @@ partial class App {
  }
  static async void TranslateSpeakerAsync(string name,int id){
   try{
-   var prof=liveProfile.TranslationProfile("将以下视觉小说角色姓名译为固定、自然的简体中文译名（只输出中文姓名本身，如 Yuma=悠马、Yuri=由梨，不要标点、符号、解释或括号）。");
+   if(liveProfile==null||id!=epoch||(p.Protocol>=3&&liveProfile.Protocol<3))return;
+   var snap=liveProfile;
+   var prof=snap.TranslationProfile("将以下视觉小说角色姓名译为固定、自然的简体中文译名（只输出中文姓名本身，如 Yuma=悠马、Yuri=由梨，不要标点、符号、解释或括号）。");
    string zh=await Request(prof,name,false,CancellationToken.None);
-   if(id!=epoch||String.IsNullOrWhiteSpace(zh))return;
+   if(id!=epoch||liveProfile!=snap||String.IsNullOrWhiteSpace(zh))return;
    zh=NormalizeSpeakerKey(zh);
    if(zh.Length==0||zh.Length>20)return;
-   Memory.Access(Database,liveProfile,"NAME::"+name.ToLowerInvariant(),zh);
+   Memory.Access(Database,snap,"NAME::"+name.ToLowerInvariant(),zh);
    speakerMemory[name]=zh;
    SaveSessionTerm(name,zh);
    if(String.Equals(lastSpokenSrc,name,StringComparison.OrdinalIgnoreCase))lastSpokenTarget=zh;
@@ -284,7 +286,7 @@ partial class App {
   Box("LiveTarget").Text=value;Display();LiveStatus("正在监听 · "+(liveProfile.Protocol>=3?"离线 Argos":liveProfile.Model)+(fuzzyHit?" · 相似复用":""));
  }
  static async void DispatchFastTranslate(string text,int id,CancellationToken ct){
-  if(p.Protocol>=3||liveProfile.Protocol>=3)return;
+  if(p.Protocol>=3||liveProfile==null||liveProfile.Protocol>=3)return;
   if(!p.FastMtEnabled&&fastOverlay==null)return;
   string cached;
   if(fastMemory.TryGetValue(text,out cached)){DisplayFast(cached);return;}

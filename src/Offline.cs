@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,9 +11,22 @@ static class Offline {
  static readonly string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"VNTranslate\mt");
  static Process worker;
  static void Stop(){
-  if(worker==null)return;
-  try{worker.StandardInput.Close();if(!worker.WaitForExit(500))worker.Kill();}catch{}
-  worker.Dispose();worker=null;
+  var p=worker;worker=null;
+  if(p==null)return;
+  int pid=0;try{pid=p.Id;}catch{}
+  try{p.StandardInput.Close();}catch{}
+  bool exited=false;
+  try{exited=p.WaitForExit(500);}catch{}
+  if(!exited&&pid>0){
+   try{
+    using(var tk=Process.Start(new ProcessStartInfo("taskkill","/PID "+pid+" /T /F"){CreateNoWindow=true,UseShellExecute=false})){
+     if(tk!=null)tk.WaitForExit(2000);
+    }
+   }catch{}
+   try{if(!p.HasExited)p.Kill();}catch{}
+   try{p.WaitForExit(500);}catch{}
+  }
+  try{p.Dispose();}catch{}
  }
  static Offline(){AppDomain.CurrentDomain.ProcessExit+=delegate{Stop();};}
  static string Extract(string name){
@@ -22,10 +36,28 @@ static class Offline {
   using(var f=File.Create(path))s.CopyTo(f);
   return path;
  }
+ static string FriendlyError(string code){
+  if(String.IsNullOrEmpty(code))return "离线翻译失败，请检查语言包。";
+  if(code=="MISSING_DEPS")return "离线依赖缺失（ctranslate2 / sentencepiece），请在翻译设置重新安装离线翻译包。";
+  if(code.StartsWith("MISSING_MODEL:"))return "缺少离线模型目录（"+code.Substring(14)+"），请重新运行安装脚本（日语需勾选/加 -Japanese）。";
+  if(code.StartsWith("CORRUPT_MODEL:"))return "离线模型已损坏或无法加载（"+code.Substring(14)+"），请删除对应模型目录后重新安装。";
+  if(code=="INPUT_TOO_LONG")return "原文（或日语转译中间句）过长（超过 400 分词），请分句后重试。";
+  if(code=="INVALID_OUTPUT")return "离线模型输出异常（含未知词或被截断），建议缩短原文或改用在线模型复核。";
+  if(code=="EMPTY_INPUT")return "原文不能为空。";
+  if(code=="BAD_REQUEST")return "离线翻译请求格式无效。";
+  return "离线翻译运行异常（"+code+"），请重试或重新安装离线组件。";
+ }
+ static async Task<string> WriteAndReadAsync(Process p,string data){
+  await p.StandardInput.WriteLineAsync(data).ConfigureAwait(false);
+  await p.StandardInput.FlushAsync().ConfigureAwait(false);
+  return await p.StandardOutput.ReadLineAsync().ConfigureAwait(false);
+ }
  public static void Install(bool japanese){
   Process.Start(new ProcessStartInfo("powershell.exe","-NoProfile -ExecutionPolicy Bypass -NoExit -File \""+Extract("install-mt.ps1")+"\""+(japanese?" -Japanese":"")){WorkingDirectory=root});
  }
  public static async Task<string> Run(int mode,string text,CancellationToken ct){
+  if(mode!=3&&mode!=4)throw new ArgumentOutOfRangeException("mode","不支持的离线翻译模式。");
+  if(String.IsNullOrWhiteSpace(text))throw new ArgumentException("原文不能为空。");
   await gate.WaitAsync(ct).ConfigureAwait(false);
   try{
    var json=new JavaScriptSerializer();
@@ -34,17 +66,32 @@ static class Offline {
     var exe=Path.Combine(root,@"runtime\Scripts\python.exe");
     if(!File.Exists(exe))throw new Exception("请先在模型页安装离线翻译包。");
     Extract("mt_worker.py");
-    worker=Process.Start(new ProcessStartInfo(exe,"-I -X utf8 -u mt_worker.py"){WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true});
+    worker=Process.Start(new ProcessStartInfo(exe,"-I -X utf8 -u mt_worker.py"){WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=new System.Text.UTF8Encoding(false)});
+    if(worker==null)throw new IOException("无法启动离线翻译进程。");
    }
    var data=Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(json.Serialize(new object[]{mode,text})));
-   await worker.StandardInput.WriteLineAsync(data).ConfigureAwait(false);
-   var read=worker.StandardOutput.ReadLineAsync();
-   if(await Task.WhenAny(read,Task.Delay(60000,ct)).ConfigureAwait(false)!=read){
-    ct.ThrowIfCancellationRequested();throw new TimeoutException("离线翻译超时");
+   using(var linked=CancellationTokenSource.CreateLinkedTokenSource(ct)){
+    linked.CancelAfter(60000);
+    var ioTask=WriteAndReadAsync(worker,data);
+    var waitTask=Task.Delay(Timeout.Infinite,linked.Token);
+    if(await Task.WhenAny(ioTask,waitTask).ConfigureAwait(false)!=ioTask){
+     Stop();
+     if(ct.IsCancellationRequested)throw new OperationCanceledException(ct);
+     throw new TimeoutException("离线翻译超时（已重置引擎）。");
+    }
+    string line=await ioTask.ConfigureAwait(false);
+    if(line==null)throw new Exception("离线翻译进程意外退出，请检查依赖或模型。");
+    object parsed=json.DeserializeObject(line);
+    var errMap=parsed as Dictionary<string,object>;
+    if(errMap!=null&&errMap.ContainsKey("error")){
+     string code=Convert.ToString(errMap["error"]);
+     if(code=="MISSING_DEPS")Stop();
+     throw new Exception(FriendlyError(code));
+    }
+    var result=parsed as string;
+    if(String.IsNullOrWhiteSpace(result))throw new Exception(FriendlyError(null));
+    return result;
    }
-   var result=json.Deserialize<string>(await read.ConfigureAwait(false)??"null");
-   if(String.IsNullOrWhiteSpace(result))throw new Exception("离线翻译失败，请检查语言包或缩短原文。");
-   return result;
   }catch{Stop();throw;}finally{gate.Release();}
  }
 }

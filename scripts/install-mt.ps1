@@ -3,21 +3,69 @@ $ErrorActionPreference='Stop'
 $root="$env:LOCALAPPDATA\VNTranslate\mt"
 New-Item -ItemType Directory -Force -Path $root | Out-Null
 Set-Location -LiteralPath $root
-if(!(Test-Path runtime\Scripts\python.exe)){
- py -3.12 -m venv runtime
- if($LASTEXITCODE){throw '需要 Python 3.12 x64 和 py 启动器'}
+
+# Tool prechecks with clear Chinese errors
+if(!(Get-Command curl.exe -ErrorAction SilentlyContinue)){throw '缺少系统工具 curl.exe（请确认 Windows 10/11 环境完整）。'}
+if(!(Get-Command tar.exe -ErrorAction SilentlyContinue)){throw '缺少系统工具 tar.exe（请确认 Windows 10/11 环境完整）。'}
+
+$pyExe=$null
+$pyArgs=@()
+if(Get-Command py -ErrorAction SilentlyContinue){
+ & py -3.12 -c "import struct,sys; assert sys.version_info[:2]==(3,12) and struct.calcsize('P')*8==64" 2>$null
+ if($LASTEXITCODE -eq 0){$pyExe='py';$pyArgs=@('-3.12')}
 }
-.\runtime\Scripts\python.exe -m pip install --no-cache-dir --only-binary=:all: setuptools==80.9.0 ctranslate2==4.6.0 sentencepiece==0.2.1
-if($LASTEXITCODE){throw '依赖安装失败'}
+if(!$pyExe){
+ $fallback=Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'
+ if(Test-Path -LiteralPath $fallback){
+  & $fallback -c "import struct,sys; assert sys.version_info[:2]==(3,12) and struct.calcsize('P')*8==64" 2>$null
+  if($LASTEXITCODE -eq 0){$pyExe=$fallback}
+ }
+}
+if(!$pyExe){throw '未找到 64 位 Python 3.12（请从 python.org 安装 Python 3.12 x64）。'}
+
+$vpy=Join-Path $root 'runtime\Scripts\python.exe'
+$venvOk=$false
+if(Test-Path -LiteralPath $vpy){
+ & $vpy -c "import sys; assert sys.version_info[:2]==(3,12)" 2>$null
+ if($LASTEXITCODE -eq 0){$venvOk=$true}
+}
+if(!$venvOk){
+ if(Test-Path -LiteralPath (Join-Path $root 'runtime')){
+  Write-Warning '检测到损坏的离线虚拟环境 runtime，正在重建…'
+  Remove-Item -LiteralPath (Join-Path $root 'runtime') -Recurse -Force
+ }
+ & $pyExe @pyArgs -m venv runtime
+ if($LASTEXITCODE){throw '创建 Python 3.12 虚拟环境失败。'}
+}
+
+& $vpy -m pip install --no-cache-dir --only-binary=:all: setuptools==80.9.0 ctranslate2==4.6.0 sentencepiece==0.2.1
+if($LASTEXITCODE){throw '依赖安装失败，请检查网络连接或 Python 3.12 环境。'}
+& $vpy -c "import ctranslate2, sentencepiece; print('deps ok:', ctranslate2.__version__, sentencepiece.__version__)"
+if($LASTEXITCODE){throw '依赖自检失败。'}
+
 function Install-TranslationModel($id,$folder,$sha){
  $file="$id.zip"
- if(!(Test-Path $file) -or (Get-FileHash $file).Hash -ne $sha){
-  curl.exe -fL --retry 2 -o $file "https://argos-net.com/v1/translate-$id.argosmodel"
-  if($LASTEXITCODE){throw '下载失败'}
+ if(!(Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file).Hash -ne $sha){
+  & curl.exe -fL --retry 2 -o "$file.part" "https://argos-net.com/v1/translate-$id.argosmodel"
+  if($LASTEXITCODE){Remove-Item -LiteralPath "$file.part" -Force -ErrorAction SilentlyContinue;throw "下载失败：$id"}
+  Move-Item -LiteralPath "$file.part" -Destination $file -Force
  }
- if((Get-FileHash $file).Hash -ne $sha){throw '模型校验失败'}
- tar.exe -xf $file "$folder/model" "$folder/sentencepiece.model"
- if($LASTEXITCODE){throw '解包失败'}
+ if((Get-FileHash -LiteralPath $file).Hash -ne $sha){throw "模型校验失败：$id"}
+ $stage=Join-Path $root ('.stage-'+$id)
+ if(Test-Path -LiteralPath $stage){Remove-Item -LiteralPath $stage -Recurse -Force}
+ New-Item -ItemType Directory -Force -Path $stage | Out-Null
+ try{
+  & tar.exe -xf $file -C $stage "$folder/model" "$folder/sentencepiece.model"
+  if($LASTEXITCODE){throw "解包失败：$id"}
+  $srcDir=Join-Path $stage $folder
+  if(!(Test-Path -LiteralPath (Join-Path $srcDir 'sentencepiece.model')) -or !(Test-Path -LiteralPath (Join-Path $srcDir 'model'))){
+   throw "模型目录结构不完整：$id"
+  }
+  if(Test-Path -LiteralPath $folder){Remove-Item -LiteralPath $folder -Recurse -Force}
+  Move-Item -LiteralPath $srcDir -Destination $folder
+ }finally{
+  Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+ }
 }
 Install-TranslationModel en_zh-1_9 translate-en_zh-1_9 433E7C4F034D87FBE2353161E05F18646D7999452F801A4E1F0378522B9850AB
 if($Japanese){Install-TranslationModel ja_en-1_1 ja_en 623E3477959A815EB0A5EF53E09079AE8F1F9D3BBCD230473BAF28C03FB83335}

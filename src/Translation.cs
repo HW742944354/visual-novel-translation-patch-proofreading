@@ -75,7 +75,8 @@ partial class App {
   return value==null?"":value.Trim();
  }
  static async Task<string> RequestStream(Profile config,string input,Action<string> onDelta,CancellationToken ct){
-  if(config.Protocol!=0)return await Request(config,input,false,ct);
+  if(config.Protocol>=3)return await Request(config,input,false,ct);
+  if(p.Protocol>=3)throw new OperationCanceledException("已切换至离线模式，已拦截旧在线请求。");
   EnsureTls();
   Uri address;
   if(!Uri.TryCreate(config.Url,UriKind.Absolute,out address)||address.UserInfo!=""||address.Query!=""||address.Fragment!=""||
@@ -160,6 +161,7 @@ partial class App {
  }
  static async Task<string> Request(Profile config,string input,bool test,CancellationToken ct){
   if(config.Protocol>=3)return await Offline.Run(config.Protocol,test?(config.Protocol==4?"今日はいい天気ですね。":"Good morning."):input,ct);
+  if(p.Protocol>=3)throw new OperationCanceledException("已切换至离线模式，已拦截旧在线请求。");
   EnsureTls();
   Uri address;
   if(!Uri.TryCreate(config.Url,UriKind.Absolute,out address)||address.UserInfo!=""||address.Query!=""||address.Fragment!=""||
@@ -222,12 +224,20 @@ partial class App {
   try{
    string entered=key.Password.Trim();
    string secret=entered.Length>0?Protect(entered,url):Get<CheckBox>("ClearKey").IsChecked==true?"":url==p.Url?p.Secret:"";
-   if(p.Protocol!=Get<ComboBox>("Protocol").SelectedIndex||url!=p.Url||p.Model!=Box("Model").Text.Trim()||p.Prompt!=Box("Prompt").Text)Box("Output").Clear();
-   p.Protocol=Get<ComboBox>("Protocol").SelectedIndex;p.BackupModel=Box("Backup").Text.Trim();
-   p.Url=url;p.Secret=secret;p.Model=Box("Model").Text.Trim();p.Prompt=Box("Prompt").Text;UpdateModelBadge();
+   int nextProto=Get<ComboBox>("Protocol").SelectedIndex;
+   string nextModel=Box("Model").Text.Trim();
+   bool endpointChanged=p.Protocol!=nextProto||url!=p.Url||p.Model!=nextModel;
+   if(endpointChanged||p.Prompt!=Box("Prompt").Text)Box("Output").Clear();
+   p.Protocol=nextProto;p.BackupModel=Box("Backup").Text.Trim();
+   p.Url=url;p.Secret=secret;p.Model=nextModel;p.Prompt=Box("Prompt").Text;
+   bool stoppedLive=false;
+   if(endpointChanged&&(IsListening||liveProfile!=null)){
+    StopLive();liveProfile=null;fastMemory.Clear();DisplayFast("");stoppedLive=true;
+   }
+   UpdateModelBadge();
    Capture();if(!Save())return false;
    key.Clear();Get<CheckBox>("ClearKey").IsChecked=false;
-   Say(secret==""?"已保存 · 未配置密钥":"已保存 · 密钥由 Windows 当前用户保护");
+   Say((stoppedLive?"已停止旧监听并失效旧配置 · ":"")+(secret==""?"已保存 · 未配置密钥":"已保存 · 密钥由 Windows 当前用户保护"));
    return true;
   }catch(Exception){Say("密钥保存失败，请检查 Windows 用户环境。");return false;}
  }

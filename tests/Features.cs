@@ -191,6 +191,16 @@ partial class App {
   var chkTb=new System.Windows.Controls.TextBlock{Text=new String('a',53)+"\n"+new String('测',18),FontFamily=ff,FontWeight=FontWeights.Medium,TextWrapping=TextWrapping.Wrap,FontSize=fsWrap,LineHeight=fsWrap*1.25};
   chkTb.Measure(new Size(836,Double.PositiveInfinity));
   if(fsBigShort<=40.0||fsBigShort<=fsBigMed||chkTb.DesiredSize.Height>95.2)return 67;
+  // Verify v1.7.1 offline guard blocks stale online Request/RequestStream snapshots once global Protocol >= 3
+  int savedProto=p.Protocol;
+  try{
+   p.Protocol=3;
+   var stale=new Profile{Url="https://127.0.0.1:1",Protocol=0,Model="stale",Secret=""};
+   bool blockedReq=false,blockedStream=false;
+   try{Request(stale,"hello",false,System.Threading.CancellationToken.None).GetAwaiter().GetResult();}catch(OperationCanceledException){blockedReq=true;}
+   try{RequestStream(stale,"hello",null,System.Threading.CancellationToken.None).GetAwaiter().GetResult();}catch(OperationCanceledException){blockedStream=true;}
+   if(!blockedReq||!blockedStream)return 68;
+  }finally{p.Protocol=savedProto;}
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){
