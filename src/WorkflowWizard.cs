@@ -193,6 +193,7 @@ partial class App {
    throw new IOException("工程格式无效。");
   if(sessionFile!=null&&String.Equals(path,sessionFile,StringComparison.OrdinalIgnoreCase))ClearSession();
   focus=null;proof.ItemsSource=null;
+  ResetBatchState();ClearLoadedCandidates();
   current=model;projectFile=path;grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=true;
   TryRestoreWorkbench(path);
   ProgressInfo(String.IsNullOrEmpty(xpFolder)?"已打开":"已打开（补丁工作台）");
@@ -282,7 +283,7 @@ partial class App {
     if(xpDlg.ShowDialog(w)!=true||xpDlg.FileNames.Length==0)return;
     picks=xpDlg.FileNames;
    }
-   string sigNote=WorkflowWizard.HasSigProtection(picks)?"\n注意：检测到同名 .sig 文件，可能为加密/保护封包；若解包失败请改走「实时翻译」。":"";
+   string sigNote=WorkflowWizard.HasSigProtection(picks)?"\n注意：检测到同名 .sig 签名保护文件，本软件不会破解或绕过文件保护；仅支持导入无保护封包或已授权明文脚本。受保护游戏请改用「实时翻译」。":"";
    var msg=MessageBox.Show("将只读解包以下源 XP3 到全新隔离目录（绝不修改原游戏）：\n"+String.Join("\n",picks.Select(Path.GetFileName))+sigNote+"\n\n点击「是」立即开始解包，点击「否」手动重新选择 XP3 包。","新建 XP3 补丁工程",MessageBoxButton.YesNoCancel);
    if(msg==MessageBoxResult.Cancel)return;
    if(msg==MessageBoxResult.No){
@@ -305,13 +306,14 @@ partial class App {
      Version=1,ProjectId=model.Id,XpFolder=workDir,SourceArchives=picks,BasePatch="",LegacyEncoding=legacy??"auto",CreatedUtc=DateTime.UtcNow.ToString("o")
     });
     focus=null;proof.ItemsSource=null;ClearSession();
+    ResetBatchState();ClearLoadedCandidates();
     current=model;projectFile=projPath;xpFolder=workDir;
     grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=current.Rows.Count>0;
     UpdateWorkflowBanner();
     Say("已生成新工程："+arcCount+" 个 XP3 / "+model.FilesScanned+" 份脚本 / "+model.Rows.Count+" 条。");
     created=true;
    }catch(Exception ex){
-    Say("解包失败（如提示编码不明确请切换「旧编码回退」cp932/gbk；若为加密包请改走「实时翻译」）："+ex.Message);
+    Say("解包失败：本软件仅支持标准无保护封包（UTF-8 / UTF-16 BOM / 所选 cp932 或 gbk 编码）。如提示编码不明确请切换「旧编码回退」；若为受保护/加密封包，请改用「实时翻译」。详情："+ex.Message);
    }finally{busy=false;}
    if(created)RunDraftStepDialog(gameExe);
    return;
@@ -348,7 +350,7 @@ partial class App {
   var sp=new StackPanel{Margin=new Thickness(18)};
   sp.Children.Add(new TextBlock{Text="已检测到 "+found.Count+" 个可用工程 / 实时记录",FontSize=17,FontWeight=FontWeights.Bold,Foreground=Brushes.White});
   sp.Children.Add(new TextBlock{
-   Text="当前游戏："+(String.IsNullOrEmpty(gameExe)?"未选定":Path.GetFileNameWithoutExtension(gameExe))+" · 类型："+gameType+(autoXp3s.Length>0?"（脚本包："+String.Join(", ",autoXp3s.Select(Path.GetFileName))+"）":""),
+   Text="当前游戏："+(String.IsNullOrEmpty(gameExe)?"未选定":Path.GetFileNameWithoutExtension(gameExe))+" · 类型："+gameType+(autoXp3s.Length>0?"（脚本包："+String.Join(", ",autoXp3s.Select(Path.GetFileName))+"）":"")+(WorkflowWizard.HasSigProtection(autoXp3s)?" · ⚠ 检测到 .sig 保护（不支持破解，仅支持无保护包或实时翻译）":""),
    Foreground=new SolidColorBrush(Color.FromRgb(135,212,245)),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,10)
   });
   var lb=new ListBox{Height=190,Background=new SolidColorBrush(Color.FromRgb(20,33,51)),Foreground=Brushes.White,Margin=new Thickness(0,0,0,12)};

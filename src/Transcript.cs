@@ -86,6 +86,7 @@ partial class App {
    Flush();
    if(!Checkpoint())throw new IOException("工程尚未保存。");
    focus=null;proof.ItemsSource=null;
+   ResetBatchState();ClearLoadedCandidates();
    current=null;projectFile=null;grid.ItemsSource=null;
    Btn("Export").IsEnabled=false;Get<TextBlock>("Summary").Text="结束监听后，点击「校对游戏记录」查看。";
   }
@@ -157,6 +158,7 @@ partial class App {
    var saved=Json().Deserialize<Extraction>(File.ReadAllText(path));
    if(saved==null||saved.Rows==null||saved.Rows.Any(x=>x==null||x.History==null||x.Text==null||x.Location==null))throw new IOException("记录格式无效。");
    focus=null;proof.ItemsSource=null;
+   ResetBatchState();ClearLoadedCandidates();
    ClearSession();xpFolder=null;current=saved;projectFile=path;grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=true;
    ProgressInfo("游戏记录");Box("Query").Clear();Get<CheckBox>("OnlyOpen").IsChecked=false;
    Page(1);UpdateWorkflowBanner();

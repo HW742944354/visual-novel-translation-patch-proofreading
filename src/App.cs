@@ -153,7 +153,7 @@ partial class App {
    else FilterProof();
   }
   if(n==2)RefreshEngineStatus();
-  if(n==1||n==4){SyncQuickSelectors();UpdateProofBatchSummary();UpdateWorkflowBanner();}
+  if(n==1||n==4){SyncQuickSelectors();RefreshBatchScopes();UpdateProofBatchSummary();UpdateWorkflowBanner();}
   Get<TextBlock>("Heading").Text=Btn(nav[n]).Tag.ToString();UpdateModelBadge();
   string trHint=IsOfflineProtocol(p.Protocol)?("离线翻译 · Argos（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"）"):
    IsOnlineMtProtocol(p.Protocol)?("在线翻译引擎 · "+ProtocolShortLabel(p.Protocol)):

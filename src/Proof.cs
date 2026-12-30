@@ -26,6 +26,7 @@ partial class App {
   Box("ProofText").IsReadOnly=focus==null||focus.Locked;
   Btn("ProofLock").Content=focus!=null&&focus.Locked?"解锁":"保存并锁定";
   changing=false;
+  RefreshDualCandidatePanel();
  }
  static void FilterProof(){
   if(current==null)return;
@@ -90,6 +91,26 @@ partial class App {
   Btn("ImportPatchWork").Click+=delegate{ImportPatchWorkbench();};
   Btn("RebuildPatch").Click+=delegate{RebuildPatchWorkbench();};
   var pb=w.FindName("ProofBatch") as Button;if(pb!=null)pb.Click+=delegate{StartBatchTranslate();};
+  var prf=w.FindName("ProofRetryFailed") as Button;if(prf!=null)prf.Click+=delegate{StartBatchTranslateEx(true);};
+  var pfl=w.FindName("ProofFailedList") as Button;if(pfl!=null)pfl.Click+=delegate{
+   if(current==null||batchFailed.Count==0){Say("当前没有记录的批量失败行。");return;}
+   Flush();focus=null;
+   var list=current.Rows.Where(r=>r.Location!=null&&batchFailed.ContainsKey(r.Location)).ToList();
+   proof.ItemsSource=list;
+   var cnt=Get<TextBlock>("ProofCount");
+   if(cnt!=null)cnt.Text="失败行 "+list.Count+" / "+current.Rows.Count;
+   proof.SelectedIndex=list.Count>0?0:-1;ShowProof();
+   Say("已筛出 "+list.Count+" 条失败行，可在上方选引擎后点「重试失败」或逐条修正。");
+  };
+  var ps=w.FindName("ProofScope") as ComboBox;if(ps!=null)ps.SelectionChanged+=delegate{
+   if(refreshingScopes)return;
+   var sc=ps.SelectedItem as BatchScope;
+   batchScopePrefix=sc!=null?(sc.Prefix??""):"";
+   UpdateProofBatchSummary();
+  };
+  var gdc=w.FindName("GenDualCand") as Button;if(gdc!=null)gdc.Click+=delegate{CompareLine();};
+  var ao=w.FindName("AdoptOffline") as Button;if(ao!=null)ao.Click+=delegate{AdoptFromPanel(true);};
+  var an=w.FindName("AdoptOnline") as Button;if(an!=null)an.Click+=delegate{AdoptFromPanel(false);};
   var pf=Get<ComboBox>("ProofFilter");if(pf!=null)pf.SelectionChanged+=delegate{if(current!=null)FilterProof();};
   Btn("ExportLockedMap").Click+=delegate{ExportLockedMap();};
   Btn("LoadAlignedCandidates").Click+=delegate{LoadAlignedCandidates();};

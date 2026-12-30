@@ -477,6 +477,102 @@ partial class App {
    UpdateProofBatchSummary();
    if(!Get<System.Windows.Controls.TextBlock>("ProofBatchStatus").Text.Contains("待译空行：2 / 4"))return 82;
   }finally{current=svCur82;UpdateProofBatchSummary();}
+  // Verify v1.9.3: KAG nested/case-insensitive blocks & # reset, URL filter, recursive scopes, FastMt SQLite cache safety, dual-candidate adopt & batch failure retry
+  string kag83=Path.Combine(wzRoot,"kag83.ks");
+  File.WriteAllText(kag83,"#Hero\r\n[ISCRIPT]\r\n[iscript]\r\nvar x = 1;\r\n[endscript]\r\nstill_script\r\n[ENDSCRIPT]\r\n[iscript]a=1;[endscript]\r\nFirst line\r\n#\r\nNarrator line\r\nhttps://example.com/ignored\r\n",new System.Text.UTF8Encoding(false));
+  var ex83=new Extraction();ex83.Read(kag83,"scenario\\kag83.ks",false);
+  if(ex83.Rows.Count!=2||ex83.Rows[0].Role!="Hero"||ex83.Rows[0].Text!="First line"||ex83.Rows[1].Role!="旁白"||ex83.Rows[1].Text!="Narrator line")return 83;
+  var scProj=new Extraction{Engine="KAG"};
+  scProj.Rows.Add(new Segment{Location="scenario\\ch1\\00a.ks:1.0",Text="Hello",Target="",History=new System.Collections.Generic.List<string>()});
+  scProj.Rows.Add(new Segment{Location="scenario\\ch1\\00a.ks2:1.0",Text="World",Target="",History=new System.Collections.Generic.List<string>()});
+  scProj.Rows.Add(new Segment{Location="scenario\\ch2\\01a.ks:1.0",Text="Done",Target="完成",History=new System.Collections.Generic.List<string>()});
+  scProj.Rows.Add(new Segment{Location="My Route.csv R1C1",Text="CsvRow",Target="",History=new System.Collections.Generic.List<string>()});
+  var scFail=new System.Collections.Generic.Dictionary<string,string>{{"scenario\\ch1\\00a.ks:1.0","timeout"},{"scenario\\ch2\\01a.ks:1.0","stale"}};
+  var scopes83=PatchWorkbench.CollectScopes(scProj,scFail);
+  if(scopes83.Count<6||scopes83[0].Total!=4||scopes83[0].Empty!=3)return 83;
+  if(!scopes83.Exists(s=>s.Prefix=="scenario\\"&&s.Total==3&&s.Empty==2))return 83;
+  if(!scopes83.Exists(s=>s.Prefix=="My Route.csv"&&s.Total==1&&s.Empty==1))return 83;
+  var dsExact=PatchWorkbench.CountDraftSummary(scProj,"scenario\\ch1\\00a.ks",scFail);
+  if(dsExact.Total!=1||dsExact.Empty!=1||dsExact.Failed!=1||dsExact.EstChars!=5)return 83;
+  var dsFilledFail=PatchWorkbench.CountDraftSummary(scProj,"scenario\\ch2\\01a.ks",scFail);
+  if(dsFilledFail.Failed!=0)return 83;
+  var dsDir=PatchWorkbench.CountDraftSummary(scProj,"scenario\\",scFail);
+  if(dsDir.Total!=3||dsDir.Empty!=2||dsDir.EstChars!=10)return 83;
+  string fmDb=Path.Combine(wzRoot,"fastmt-cache.db");
+  int fmCalls=0,svP83=p.Protocol;
+  try{
+   p.Protocol=10;
+   Func<string,System.Threading.CancellationToken,Task<string>> fakeFetch=(url,ct)=>{
+    fmCalls++;
+    if(url.Contains("translate.googleapis.com"))return Task.FromResult("[[[\"你好\",\"Hello\"]]]");
+    return Task.FromResult("{\"responseData\":{\"translatedText\":\"你好(MM)\"},\"responseStatus\":200}");
+   };
+   string fm1=FastMt.TranslateWithCache("Hello",0,2,0,fmDb,fakeFetch,System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+   string fm2=FastMt.TranslateWithCache("Hello",0,2,0,fmDb,fakeFetch,System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+   if(fm1!="你好"||fm2!="你好"||fmCalls!=1)return 83;
+   string fmAuto=FastMt.TranslateWithCache("Hello",0,0,0,fmDb,fakeFetch,System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+   if(fmAuto!="你好"||fmCalls!=2)return 83;
+   string fmMm=FastMt.TranslateWithCache("Hello",1,2,0,fmDb,fakeFetch,System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+   if(fmMm!="你好(MM)"||fmCalls!=3)return 83;
+   Func<string,System.Threading.CancellationToken,Task<string>> errMmFetch=(url,ct)=>{fmCalls++;return Task.FromResult("{\"responseData\":{\"translatedText\":\"MYMEMORY WARNING: QUOTA EXCEEDED\"},\"responseStatus\":429}");};
+   string fmErr=FastMt.TranslateWithCache("QuotaCheck",1,2,0,fmDb,errMmFetch,System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+   if(fmErr!=""||Memory.AccessRaw(fmDb,"mt://fast-mymemory","en-zh","fastmt","QuotaCheck",null)!=null)return 83;
+   var cts83=new System.Threading.CancellationTokenSource();cts83.Cancel();
+   bool canceled83=false;
+   try{FastMt.TranslateWithCache("Hello",0,2,0,fmDb,fakeFetch,cts83.Token).GetAwaiter().GetResult();}
+   catch(OperationCanceledException){canceled83=true;}
+   if(!canceled83)return 83;
+  }finally{p.Protocol=svP83;}
+  var adRow=new Segment{Location="s:1",Text="Hi [r]",Target="旧",Locked=false,History=new System.Collections.Generic.List<string>()};
+  string adErr;
+  if(TryAdoptCandidate(adRow,"旧","坏控制符",out adErr)||adRow.Target!="旧")return 83;
+  if(TryAdoptCandidate(adRow,"过期","你好 [r]",out adErr)||adRow.Target!="旧")return 83;
+  if(!TryAdoptCandidate(adRow,"旧","你好 [r]",out adErr)||adRow.Target!="你好 [r]"||adRow.Locked||adRow.History.Count!=1||adRow.History[0]!="旧")return 83;
+  adRow.Locked=true;
+  if(TryAdoptCandidate(adRow,"你好 [r]","新 [r]",out adErr))return 83;
+  var svCur83=current;bool svStop83=stop;
+  try{
+   p.Protocol=10;stop=false;
+   ResetBatchState();
+   current=new Extraction{Engine="KAG"};
+   current.Rows.Add(new Segment{Location="a.ks:1",Text="One",Target="",History=new System.Collections.Generic.List<string>()});
+   current.Rows.Add(new Segment{Location="a.ks:2",Text="Two [r]",Target="",History=new System.Collections.Generic.List<string>()});
+   current.Rows.Add(new Segment{Location="a.ks:3",Text="Three",Target="",History=new System.Collections.Generic.List<string>()});
+   current.Rows.Add(new Segment{Location="a.ks:4",Text="Four",Target="",History=new System.Collections.Generic.List<string>()});
+   int pass83=0;
+   Func<Profile,string,bool,Task<string>> req83=(cfg,txt,test)=>{
+    if(txt=="One")return Task.FromResult("一");
+    if(txt=="Two [r]")return Task.FromResult(pass83==0?"二缺符":"二 [r]");
+    if(txt=="Three"&&pass83==0)throw new Exception("HTTP 500 transient");
+    if(txt=="Three")return Task.FromResult("三");
+    if(txt=="Four")return Task.FromResult(pass83==0?"":"四");
+    return Task.FromResult(txt);
+   };
+   int d1=RunBatchEx(req83,"",false).GetAwaiter().GetResult();
+   if(d1!=1||batchFailed.Count!=3||current.Rows[0].Target!="一"||!String.IsNullOrEmpty(current.Rows[1].Target))return 83;
+   pass83=1;
+   int d2=RunBatchEx(req83,"",true).GetAwaiter().GetResult();
+   if(d2!=3||batchFailed.Count!=0||current.Rows[1].Target!="二 [r]"||current.Rows[2].Target!="三"||current.Rows[3].Target!="四")return 83;
+   // Retry with no eligible failed rows must NOT translate unrelated empty rows
+   current.Rows.Add(new Segment{Location="a.ks:5",Text="Unapproved",Target="",History=new System.Collections.Generic.List<string>()});
+   batchFailed["a.ks:1"]="stale";
+   int dStale=RunBatchEx((cfg,txt,test)=>Task.FromResult("不应该"),"",true).GetAwaiter().GetResult();
+   if(dStale!=0||!String.IsNullOrEmpty(current.Rows[4].Target))return 83;
+   // Fatal HTTP 401 aborts immediately
+   batchFailed.Clear();
+   bool saw401=false;
+   try{RunBatchEx((cfg,txt,test)=>{throw new Exception("HTTP 401 unauthorized");},"",false).GetAwaiter().GetResult();}
+   catch(Exception ex){saw401=ex.Message.Contains("401");}
+   if(!saw401||!batchFailed.ContainsKey("a.ks:5"))return 83;
+   // Cross-project candidate isolation
+   loadedCandidates[AlignedPatch.AlignmentKey(1,"Unapproved","")]=new AlignedEntry{Order=1,Text="Unapproved",OnlineCandidate="串工程"};
+   loadedCandidatesProject="other.vnproj";
+   loadedCandidatesProjRef=new Extraction();
+   if(CandidatesMatchCurrent())return 83;
+  }finally{p.Protocol=svP83;current=svCur83;stop=svStop83;ResetBatchState();ClearLoadedCandidates();}
+  if(Get<System.Windows.Controls.ComboBox>("ProofScope")==null||Btn("ProofRetryFailed")==null||Btn("ProofFailedList")==null)return 83;
+  if(Get<System.Windows.Controls.Expander>("DualCandExpander")==null||Btn("GenDualCand")==null||Btn("AdoptOffline")==null||Btn("AdoptOnline")==null)return 83;
+  if(Get<System.Windows.Controls.ComboBox>("ProofFilter").Items.Count!=10)return 83;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

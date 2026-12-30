@@ -31,6 +31,18 @@ public class RebuildResult {
  public bool Flat;
 }
 
+public class BatchScope {
+ public string Label {get;set;}
+ public string Prefix {get;set;}
+ public int Total {get;set;}
+ public int Empty {get;set;}
+ public override string ToString(){return Label??"";}
+}
+
+public class DraftSummary {
+ public int Total,Filled,Empty,Locked,Failed,EstChars;
+}
+
 public static class PatchWorkbench {
  public const string MetaSuffix=".workbench.json";
  // 249 verified common Simplified-Chinese-only characters absent from JIS X 0208 (avoids false positives on JP kanji/names like 芷/縐).
@@ -48,6 +60,86 @@ public static class PatchWorkbench {
  static JavaScriptSerializer Json(){return new JavaScriptSerializer{MaxJsonLength=int.MaxValue};}
  public static string MetaPath(string projectPath){return Path.GetFullPath(projectPath)+MetaSuffix;}
  public static string DataRoot{get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"VNTranslate");}}
+
+ static readonly Regex CsvLocRx=new Regex(@"\sR\d+C\d+$",RegexOptions.CultureInvariant);
+ static string ExtractLocationFile(string loc){
+  if(String.IsNullOrEmpty(loc))return "";
+  int hash=loc.IndexOf("#/",StringComparison.Ordinal);
+  if(hash>0)return loc.Substring(0,hash);
+  var csvMatch=CsvLocRx.Match(loc);
+  if(csvMatch.Success&&csvMatch.Index>0)return loc.Substring(0,csvMatch.Index);
+  int colon=loc.LastIndexOf(':');
+  if(colon>0&&(colon!=1||loc[0]!='\\'))return loc.Substring(0,colon);
+  return loc;
+ }
+ public static bool InScope(Segment r,string prefix){
+  if(r==null)return false;
+  if(String.IsNullOrEmpty(prefix))return true;
+  if(String.IsNullOrEmpty(r.Location))return false;
+  if(prefix.EndsWith("\\",StringComparison.Ordinal)||prefix.EndsWith("/",StringComparison.Ordinal))
+   return r.Location.StartsWith(prefix,StringComparison.OrdinalIgnoreCase);
+  return String.Equals(ExtractLocationFile(r.Location),prefix,StringComparison.OrdinalIgnoreCase);
+ }
+ public static DraftSummary CountDraftSummary(Extraction project,string scopePrefix,Dictionary<string,string> failed){
+  var ds=new DraftSummary();
+  if(project==null||project.Rows==null)return ds;
+  foreach(var r in project.Rows){
+   if(!InScope(r,scopePrefix))continue;
+   ds.Total++;
+   if(r.Locked)ds.Locked++;
+   if(!String.IsNullOrWhiteSpace(r.Target))ds.Filled++;
+   else if(!r.Locked){
+    ds.Empty++;
+    if(r.Text!=null)ds.EstChars+=r.Text.Length;
+   }
+   if(failed!=null&&!r.Locked&&String.IsNullOrWhiteSpace(r.Target)&&r.Location!=null&&failed.ContainsKey(r.Location))ds.Failed++;
+  }
+  return ds;
+ }
+ public static List<BatchScope> CollectScopes(Extraction project,Dictionary<string,string> failed){
+  var all=CountDraftSummary(project,"",failed);
+  var scopes=new List<BatchScope>{
+   new BatchScope{
+    Prefix="",Total=all.Total,Empty=all.Empty,
+    Label="全部章节 ("+all.Total+" · 待译 "+all.Empty+")"
+   }
+  };
+  if(project==null||project.Rows==null||project.Rows.Count==0)return scopes;
+  var files=new SortedDictionary<string,int[]>(StringComparer.OrdinalIgnoreCase);
+  var dirs=new SortedDictionary<string,int[]>(StringComparer.OrdinalIgnoreCase);
+  foreach(var r in project.Rows){
+   if(r==null||String.IsNullOrEmpty(r.Location))continue;
+   string f=ExtractLocationFile(r.Location);
+   if(String.IsNullOrEmpty(f))continue;
+   bool isEmpty=!r.Locked&&String.IsNullOrWhiteSpace(r.Target);
+   int[] fc;if(!files.TryGetValue(f,out fc)){fc=new int[2];files[f]=fc;}
+   fc[0]++;if(isEmpty)fc[1]++;
+   int slash=Math.Max(f.LastIndexOf('\\'),f.LastIndexOf('/'));
+   while(slash>0){
+    string d=f.Substring(0,slash+1);
+    int[] dc;if(!dirs.TryGetValue(d,out dc)){dc=new int[2];dirs[d]=dc;}
+    dc[0]++;if(isEmpty)dc[1]++;
+    int prevSlash=slash-1;
+    slash=Math.Max(f.LastIndexOf('\\',prevSlash),f.LastIndexOf('/',prevSlash));
+   }
+  }
+  if(dirs.Count>1){
+   int dn=0;
+   foreach(var kv in dirs){
+    if(++dn>30)break;
+    scopes.Add(new BatchScope{Prefix=kv.Key,Total=kv.Value[0],Empty=kv.Value[1],Label="[目录] "+kv.Key+" ("+kv.Value[0]+" · 待译 "+kv.Value[1]+")"});
+   }
+  }
+  if(files.Count>1){
+   int fn=0;
+   foreach(var kv in files){
+    if(++fn>90)break;
+    string shortName=kv.Key.Length>28?Path.GetFileName(kv.Key):kv.Key;
+    scopes.Add(new BatchScope{Prefix=kv.Key,Total=kv.Value[0],Empty=kv.Value[1],Label=shortName+" ("+kv.Value[0]+" · 待译 "+kv.Value[1]+")"});
+   }
+  }
+  return scopes;
+ }
 
  public static bool ContainsScOnly(string s){
   if(String.IsNullOrEmpty(s))return false;
@@ -429,6 +521,7 @@ partial class App {
     LegacyEncoding=legacy??"auto",CreatedUtc=DateTime.UtcNow.ToString("o")
    });
    focus=null;proof.ItemsSource=null;
+   ResetBatchState();ClearLoadedCandidates();
    ClearSession();
    current=model;projectFile=projPath;xpFolder=workDir;
    grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=current.Rows.Count>0;

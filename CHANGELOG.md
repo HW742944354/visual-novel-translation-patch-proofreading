@@ -3,7 +3,22 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.9.2`（当前 · 校对工作台整合「成片直翻」与 XP3 脚本包精确过滤）
+## `v1.9.3`（当前 · 无保护补丁闭环优化：范围试翻/失败重试、内嵌并排双候选、`FastMt` 持久化与 KAG 加固）
+
+- **范围试翻、预估与失败行重试（`src/Batch.cs`、`src/PatchWorkbench.cs`、`src/Proof.cs`、`src/Shell.xaml`、`src/App.cs`）**：
+  - 在「校对工作台」`成片直翻` 工具条新增 **`ProofScope`**（按递归目录或精确脚本文件筛选试翻，含待译数与预估字符数）、**`重试失败`**（`ProofRetryFailed`）与 **`查看失败`**（`ProofFailedList`）。
+  - `RunBatchEx` / `RunOfflineBatch` 改为单行容错并记录失败原因（校验控制符与空译文；遇到 `HTTP 401/402/403`、密钥/缺包/请求上限立即中止，瞬态错误连续 5 条自动暂停防浪费）。仅重试失败行时绕过损坏缓存，且当无合规未锁定空失败行时直接返回 `0`，**绝不静默扩大为全量翻译**。
+- **内嵌并排双候选对比面板（`src/ReviewPatch.cs`、`src/Shell.xaml`、`src/Transcript.cs`、`src/ExtractPage.cs`）**：
+  - 在 `ProofSource` 与 `ProofText` 之间新增可折叠 **`DualCandExpander`**（左离线 Argos / 右在线或已有候选），支持一键 `采纳离线` / `采纳在线`（经 `TryAdoptCandidate` 校验锁定状态、控制符与当前编辑文本，保留撤销历史，**绝不自动覆盖或自动锁定**）。
+  - `LoadAlignedCandidates` 与 `CompareLine` 统一写入面板并按 `AlignmentKey` + 工程引用/路径 + `candGenSeq` 严格隔离；切工程（含 `OpenRecordedLines` / `LoadJournal`）同步清理失败表与候选状态；移除无条件 `en-zh` 错方向离线回退，改用归一化 `TranslationProfile` 校验协议/地址/模型/方向变化。
+- **`FastMt` SQLite 持久化缓存（`src/FastMt.cs`、`src/Translation.cs`）**：
+  - 新增 `Memory.AccessRaw` 与 `FastMt.TranslateWithCache`，将 `Google gtx` / `MyMemory` 快译结果持久化至 `translations.db`（`mt://fast-google` / `mt://fast-mymemory`），校验 MyMemory `responseStatus==200` 与警告词防缓存污染，区分 `auto` 与显式源语言缓存键，并在缓存命中与写入前严格检查取消令牌。
+- **KAG 剧本解析加固与合规保护提示（`src/Extraction.cs`、`src/WorkflowWizard.cs`）**：
+  - KAG `[iscript]/[html]/[macro]` 改为大小写无关嵌套深度计数并兼容同行开闭；空 `#` 复位说话人为「旁白」；过滤独立 `http(s)://` URL。
+  - 在向导与解包提示中明确 `.sig` 签名保护状态，声明仅支持标准无保护封包或已授权明文脚本，不会破解或绕过保护。
+- **协同审查与测试**：经龙龙（`gpt-6.3-astra`）只读代码审查并修复 **5 项阻断**与 **7 项次要意见**；`tests/Features.cs` 新增断言 **83**（保持 `ProofFilter` 10 项、`JournalFile` 与 `Build` 单签名不变）。
+
+## `v1.9.2`（校对工作台整合「成片直翻」与 XP3 脚本包精确过滤）
 
 - **「成片直翻」整合进校对工作台（`src/Shell.xaml`、`src/SettingsUi.cs`、`src/Batch.cs`、`src/Proof.cs`、`src/App.cs`、`src/WorkflowWizard.cs`）**：
   - 在「校对工作台」顶部 4 步引导条下方新增紧凑 **`成片直翻`** 工具条：`ProofEngineQuick`（10 种引擎：DeepSeek / OpenAI / Claude / Gemini / Google / MyMemory / DeepL / LibreTranslate / Python 扩展 / 离线 Argos）+ `ProofDirQuick`（7 种常用语言方向，与设置页及实时翻译双向同步）+ **`批量翻译初稿`**（`ProofBatch`）+ 实时待译/进度提示 **`ProofBatchStatus`**。

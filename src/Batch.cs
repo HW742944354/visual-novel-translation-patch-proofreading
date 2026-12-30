@@ -32,20 +32,77 @@ partial class App {
   }
   return Checkpoint();
  }
+ static Dictionary<string,string> batchFailed=new Dictionary<string,string>(StringComparer.Ordinal);
+ static string batchScopePrefix="";
+ static bool refreshingScopes;
+ static void ResetBatchState(){
+  batchFailed.Clear();batchScopePrefix="";batchSkipped=0;
+  RefreshBatchScopes();
+ }
+ static void RefreshBatchScopes(){
+  var cb=w!=null?w.FindName("ProofScope") as ComboBox:null;
+  if(cb==null)return;
+  bool prev=refreshingScopes;
+  refreshingScopes=true;
+  try{
+   var scopes=PatchWorkbench.CollectScopes(current,batchFailed);
+   cb.ItemsSource=scopes;
+   int sel=0;
+   if(!String.IsNullOrEmpty(batchScopePrefix)){
+    for(int i=0;i<scopes.Count;i++){
+     if(String.Equals(scopes[i].Prefix,batchScopePrefix,StringComparison.OrdinalIgnoreCase)){sel=i;break;}
+    }
+    if(sel==0)batchScopePrefix="";
+   }
+   cb.SelectedIndex=scopes.Count>0?sel:-1;
+  }finally{refreshingScopes=prev;}
+ }
+ static string ShortBatchError(Exception ex){
+  string msg=(ex!=null&&ex.GetBaseException()!=null?ex.GetBaseException().Message:"未知错误")??"未知错误";
+  msg=msg.Replace("\r"," ").Replace("\n"," ").Trim();
+  return msg.Length>72?msg.Substring(0,72)+"…":msg;
+ }
+ static bool IsFatalBatchError(string msg){
+  if(String.IsNullOrEmpty(msg))return false;
+  return msg.Contains("HTTP 401")||msg.Contains("HTTP 402")||msg.Contains("HTTP 403")||
+   msg.Contains("请求上限")||msg.Contains("密钥")||msg.Contains("服务根地址")||
+   msg.Contains("模型名称")||msg.Contains("离线运行环境未安装")||msg.Contains("缺少离线模型包");
+ }
  static void UpdateProofBatchSummary(){
   var lbl=Get<TextBlock>("ProofBatchStatus");
+  var retryBtn=w!=null?w.FindName("ProofRetryFailed") as Button:null;
+  var failBtn=w!=null?w.FindName("ProofFailedList") as Button:null;
   if(lbl==null)return;
-  if(current==null||current.Rows==null||current.Rows.Count==0){lbl.Text="待译空行：—";return;}
-  int empty=current.Rows.Count(r=>!r.Locked&&String.IsNullOrWhiteSpace(r.Target));
-  int done=current.Rows.Count-empty;
-  lbl.Text=empty==0?("全部已译（"+current.Rows.Count+" 条）"):("待译空行："+empty+" / "+current.Rows.Count+"（已填 "+done+"）");
+  if(current==null||current.Rows==null||current.Rows.Count==0){
+   lbl.Text="待译空行：—";lbl.ToolTip=null;
+   if(retryBtn!=null){retryBtn.Content="重试失败";retryBtn.IsEnabled=false;}
+   if(failBtn!=null){failBtn.Content="查看失败";failBtn.IsEnabled=false;}
+   return;
+  }
+  var ds=PatchWorkbench.CountDraftSummary(current,batchScopePrefix,batchFailed);
+  string scopeTag=String.IsNullOrEmpty(batchScopePrefix)?"":"[范围] ";
+  string failTag=ds.Failed>0?(" · 失败 "+ds.Failed+" 条"):(batchFailed.Count>0?(" · 其他范围失败 "+batchFailed.Count+" 条"):"");
+  lbl.Text=ds.Empty==0
+   ?(scopeTag+"全部已译（"+ds.Total+" 条）"+failTag)
+   :(scopeTag+"待译空行："+ds.Empty+" / "+ds.Total+"（已填 "+ds.Filled+" · 约 "+ds.EstChars+" 字）"+failTag);
+  if(batchFailed.Count>0){
+   lbl.ToolTip=String.Join("\n",batchFailed.Take(6).Select(kv=>kv.Key+"："+kv.Value))+(batchFailed.Count>6?"\n…共 "+batchFailed.Count+" 条":"");
+  }else lbl.ToolTip=null;
+  if(retryBtn!=null){
+   retryBtn.Content=ds.Failed>0?("重试失败 ("+ds.Failed+")"):"补译空行";
+   retryBtn.IsEnabled=!busy&&(ds.Failed>0||ds.Empty>0);
+  }
+  if(failBtn!=null){
+   failBtn.Content=batchFailed.Count>0?("查看失败 ("+batchFailed.Count+")"):"查看失败";
+   failBtn.IsEnabled=!busy&&batchFailed.Count>0;
+  }
  }
  static void SetBatchControlsEnabled(bool enabled){
   foreach(var n in nav)Btn(n).IsEnabled=enabled;
-  foreach(var n in new[]{"Use","ImportPatchWork","RebuildPatch","ProofNext","ProofLock","Undo","Replace","Exchange","CompareLine","SetSub","UnsetSub","ResetList","WizS1Ex","WizS2Ex","WizS3Ex","WizS4Ex","WizS1Pr","WizS2Pr","WizS3Pr","WizS4Pr"}){
+  foreach(var n in new[]{"Use","ImportPatchWork","RebuildPatch","ProofNext","ProofLock","Undo","Replace","Exchange","CompareLine","LoadAlignedCandidates","GenDualCand","AdoptOffline","AdoptOnline","ProofRetryFailed","ProofFailedList","SetSub","UnsetSub","ResetList","WizS1Ex","WizS2Ex","WizS3Ex","WizS4Ex","WizS1Pr","WizS2Pr","WizS3Pr","WizS4Pr"}){
    var b=w.FindName(n) as Button;if(b!=null)b.IsEnabled=enabled;
   }
-  foreach(var n in new[]{"ProofEngineQuick","ProofDirQuick","ProofFilter"}){
+  foreach(var n in new[]{"ProofEngineQuick","ProofDirQuick","ProofScope","ProofFilter"}){
    var cb=w.FindName(n) as ComboBox;if(cb!=null)cb.IsEnabled=enabled;
   }
   var oo=w.FindName("OnlyOpen") as CheckBox;if(oo!=null)oo.IsEnabled=enabled;
@@ -82,9 +139,9 @@ partial class App {
  }
  static int batchSkipped;
  static string BatchStatus(string label){
-  return batchSkipped==0?label:label+"（跳过 "+batchSkipped+" 条）";
+  return batchSkipped==0?label:label+"（跳过/失败 "+batchSkipped+" 条）";
  }
- static async Task<int> RunOfflineBatch(){
+ static async Task<int> RunOfflineBatch(string scopePrefix,HashSet<string> retryKeys){
   var terms=SpeakerTerms(p.GlobalTerms,current.Terms);
   int done=0,i=0;
   while(i<current.Rows.Count&&!stop){
@@ -94,22 +151,32 @@ partial class App {
    int examined=0;
    while(i<current.Rows.Count&&examined<64){
     var row=current.Rows[i];
-    if(row.Locked||!String.IsNullOrWhiteSpace(row.Target)){i++;continue;}
+    if(row.Locked||!String.IsNullOrWhiteSpace(row.Target)||!PatchWorkbench.InScope(row,scopePrefix)||(retryKeys!=null&&!retryKeys.Contains(row.Location))){i++;continue;}
     var config=Context(i);
     string next=Lang.ArgosRoute(config.SourceLang,config.TargetLang,row.Text);
     if(route!=null&&route!=next)break;
     i++;examined++;
     config.Prompt+="\n"+current.Id+" "+row.Location;
-    var cached=Memory.Access(Database,config,row.Text,null);
-    if(!String.IsNullOrWhiteSpace(cached)){row.Target=SpeakerTarget(row,cached,terms);done++;continue;}
+    var cached=retryKeys!=null?null:Memory.Access(Database,config,row.Text,null);
+    if(!String.IsNullOrWhiteSpace(cached)){
+     string cand=SpeakerTarget(row,cached,terms);
+     if(Tokens(row.Text)!=Tokens(cand)){batchFailed[row.Location]="缓存控制符不一致";batchSkipped++;continue;}
+     row.Target=cand;batchFailed.Remove(row.Location);done++;continue;
+    }
     route=next;pending.Add(row);configs.Add(config);
    }
    if(pending.Count>0){
     var items=await Offline.RunBatchRoute(route,pending.Select(x=>x.Text).ToArray(),System.Threading.CancellationToken.None);
     for(int j=0;j<items.Length;j++){
-     if(items[j].Error!=null||String.IsNullOrWhiteSpace(items[j].Text)){batchSkipped++;continue;}
+     if(items[j].Error!=null||String.IsNullOrWhiteSpace(items[j].Text)){
+      batchFailed[pending[j].Location]=items[j].Error??"离线返回空译文";batchSkipped++;continue;
+     }
+     string cand=SpeakerTarget(pending[j],items[j].Text,terms);
+     if(Tokens(pending[j].Text)!=Tokens(cand)){
+      batchFailed[pending[j].Location]="控制符不一致";batchSkipped++;continue;
+     }
      Memory.Access(Database,configs[j],pending[j].Text,items[j].Text);
-     pending[j].Target=SpeakerTarget(pending[j],items[j].Text,terms);done++;
+     pending[j].Target=cand;batchFailed.Remove(pending[j].Location);done++;
     }
    }
    if(!Checkpoint()){stop=true;break;}
@@ -118,46 +185,96 @@ partial class App {
   }
   return done;
  }
- static async Task<int> RunBatch(Func<Profile,string,bool,Task<string>> request){
+ static Task<int> RunBatch(Func<Profile,string,bool,Task<string>> request){
+  return RunBatchEx(request,"",false);
+ }
+ static async Task<int> RunBatchEx(Func<Profile,string,bool,Task<string>> request,string scopePrefix,bool onlyFailed){
   batchSkipped=0;
-  if(IsOfflineProtocol(p.Protocol))return await RunOfflineBatch();
-  int done=0;
+  HashSet<string> retryKeys=null;
+  if(onlyFailed){
+   retryKeys=new HashSet<string>(StringComparer.Ordinal);
+   foreach(var r in current.Rows){
+    if(r!=null&&r.Location!=null&&batchFailed.ContainsKey(r.Location)&&PatchWorkbench.InScope(r,scopePrefix)&&!r.Locked&&String.IsNullOrWhiteSpace(r.Target))
+     retryKeys.Add(r.Location);
+   }
+   if(retryKeys.Count==0)return 0;
+  }
+  if(IsOfflineProtocol(p.Protocol))return await RunOfflineBatch(scopePrefix,retryKeys);
+  int done=0,consecutiveFail=0;
   for(int i=0;i<current.Rows.Count&&!stop;i++){
    var row=current.Rows[i];
    if(row.Locked||!String.IsNullOrWhiteSpace(row.Target))continue;
+   if(!PatchWorkbench.InScope(row,scopePrefix))continue;
+   if(retryKeys!=null&&!retryKeys.Contains(row.Location))continue;
    var config=Context(i);
    string prompt=config.Prompt;
    config.Prompt+="\n"+current.Id+" "+row.Location;
-   var data=Memory.Access(Database,config,row.Text,null);
+   var data=retryKeys!=null?null:Memory.Access(Database,config,row.Text,null);
    if(data==null){
     var cacheKey=config.Prompt;config.Prompt=prompt;
-    data=await request(config,row.Text,false);
-    config.Prompt=cacheKey;Memory.Access(Database,config,row.Text,data);
+    try{
+     data=await request(config,row.Text,false);
+    }catch(OperationCanceledException){if(stop)break;throw;}
+    catch(Exception ex){
+     string reason=ShortBatchError(ex);
+     batchFailed[row.Location]=reason;batchSkipped++;consecutiveFail++;
+     if(IsFatalBatchError(reason))throw;
+     if(consecutiveFail>=5)throw new IOException("连续失败 5 条，已自动暂停；最新原因："+reason);
+     ProgressInfo(BatchStatus("翻译中（跳过异常）"));
+     continue;
+    }
+    config.Prompt=cacheKey;
+    if(String.IsNullOrWhiteSpace(data)){
+     batchFailed[row.Location]="返回空译文";batchSkipped++;consecutiveFail++;
+     if(consecutiveFail>=5)throw new IOException("连续 5 条返回空译文，已自动暂停。");
+     continue;
+    }
+    if(Tokens(row.Text)!=Tokens(data)){
+     batchFailed[row.Location]="控制符不一致";batchSkipped++;consecutiveFail=0;continue;
+    }
+    Memory.Access(Database,config,row.Text,data);
+   }else if(Tokens(row.Text)!=Tokens(data)){
+    batchFailed[row.Location]="缓存控制符不一致";batchSkipped++;continue;
    }
-   row.Target=data;done++;
-   if(done%10==0){if(!Checkpoint()){stop=true;break;}ProgressInfo("翻译中");await Task.Yield();}
+   row.Target=data;batchFailed.Remove(row.Location);done++;consecutiveFail=0;
+   if(done%10==0){if(!Checkpoint()){stop=true;break;}ProgressInfo(BatchStatus("翻译中"));await Task.Yield();}
    else{
-    string msg="正在翻译  "+(i+1)+" / "+current.Rows.Count;
+    string msg="正在翻译  "+(i+1)+" / "+current.Rows.Count+(batchSkipped>0?"（跳过/失败 "+batchSkipped+"）":"");
     Get<TextBlock>("Summary").Text=msg;
     var pl=Get<TextBlock>("ProofBatchStatus");if(pl!=null)pl.Text=msg;
    }
   }
   return done;
  }
- static async void StartBatchTranslate(){
+ static void StartBatchTranslate(){StartBatchTranslateEx(false);}
+ static async void StartBatchTranslateEx(bool retryFailedOnly){
   if(IsListening||fetching){Say("请先停止实时监听，再启动批量翻译。");return;}
   if(busy){stop=true;SetBatchButtonText("正在暂停","正在暂停");return;}
   Flush();
   if(!Ready())return;
-  int count=current.Rows.Count(x=>!x.Locked&&String.IsNullOrWhiteSpace(x.Target));
-  if(count==0){ProgressInfo("无待译行");UpdateProofBatchSummary();UpdateWorkflowBanner();return;}
-  if(MessageBox.Show(IsOfflineProtocol(p.Protocol)?"本机离线翻译 "+count+" 条（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），不发送至云端。继续？":IsOnlineMtProtocol(p.Protocol)?"使用 "+ProtocolShortLabel(p.Protocol)+" 批量翻译 "+count+" 条。继续？":"最多 "+(count*(String.IsNullOrEmpty(p.Protocol==10?p.DsBackupModel:p.BackupModel)?1:2))+" 次请求，发送原文、角色、前两句和匹配术语到 "+(p.Protocol==10?(p.DsUrl+"（"+p.DsModel):(p.Url+"（"+p.Model))+" · "+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），可能计费。继续？","批量生成初稿",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+  var ds=PatchWorkbench.CountDraftSummary(current,batchScopePrefix,batchFailed);
+  if(retryFailedOnly&&ds.Failed==0&&batchFailed.Count>0){
+   ProgressInfo("当前范围无待重试的未锁定空失败行");UpdateProofBatchSummary();UpdateWorkflowBanner();return;
+  }
+  bool useRetry=retryFailedOnly&&ds.Failed>0;
+  int count=useRetry?ds.Failed:ds.Empty;
+  if(count==0){ProgressInfo("当前范围无待译行");UpdateProofBatchSummary();UpdateWorkflowBanner();return;}
+  string scopeName=String.IsNullOrEmpty(batchScopePrefix)?"全部章节":batchScopePrefix;
+  string modeDesc=useRetry?"仅重试失败行":"待译空行";
+  string estDesc=useRetry?(count+" 条"):(count+" 条（约 "+ds.EstChars+" 字符）");
+  string promptMsg=IsOfflineProtocol(p.Protocol)
+   ?"本机离线翻译 ["+scopeName+"] "+modeDesc+" "+estDesc+"（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），不发送至云端。继续？"
+   :IsOnlineMtProtocol(p.Protocol)
+    ?"使用 "+ProtocolShortLabel(p.Protocol)+" 批量翻译 ["+scopeName+"] "+modeDesc+" "+estDesc+"。继续？"
+    :"["+scopeName+"] "+modeDesc+" "+estDesc+"，最多 "+(count*(String.IsNullOrEmpty(p.Protocol==10?p.DsBackupModel:p.BackupModel)?1:2))+" 次请求，发送原文、角色、前两句和匹配术语到 "+(p.Protocol==10?(p.DsUrl+"（"+p.DsModel):(p.Url+"（"+p.Model))+" · "+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），可能计费。继续？";
+  if(MessageBox.Show(promptMsg,"批量生成初稿",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
   busy=true;stop=false;SetBatchButtonText("暂停翻译","暂停初稿");SetBatchControlsEnabled(false);
-  try{await RunBatch(Request);ProgressInfo(BatchStatus(stop?"已暂停":"完成"));}
+  try{await RunBatchEx(Request,batchScopePrefix,useRetry);ProgressInfo(BatchStatus(stop?"已暂停":"完成"));}
   catch(Exception e){ProgressInfo(BatchStatus("中断："+e.Message));}
   finally{
    try{Checkpoint();}catch{}
    busy=false;SetBatchButtonText("批量续翻","批量翻译初稿");SetBatchControlsEnabled(true);
+   RefreshBatchScopes();
    try{if(proof!=null){proof.Items.Refresh();ShowProof();}}catch{}
    UpdateProofBatchSummary();UpdateWorkflowBanner();
   }
@@ -180,6 +297,7 @@ partial class App {
     if(model==null||model.Rows==null||model.Rows.Any(x=>x==null||x.Text==null||x.Location==null||x.History==null))throw new Exception("工程格式无效");
     if(sessionFile!=null&&String.Equals(d.FileName,sessionFile,StringComparison.OrdinalIgnoreCase))ClearSession();
     focus=null;proof.ItemsSource=null;
+    ResetBatchState();ClearLoadedCandidates();
     current=model;projectFile=d.FileName;grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=true;
     TryRestoreWorkbench(d.FileName);
     ProgressInfo(String.IsNullOrEmpty(xpFolder)?"已打开":"已打开（补丁工作台）");

@@ -42,6 +42,16 @@ static class Memory {
    return Run(db,"INSERT OR REPLACE INTO translations VALUES(?,?,?,?,?)",p.Url,p.MemoryScope+(p.CacheKeyPrefix??"")+(p.Protocol==0||p.Protocol==10?"":p.Protocol+"|")+p.Model,p.Prompt,input,output);
   }finally{if(db!=IntPtr.Zero)sqlite3_close(db);}
  }
+ public static string AccessRaw(string path,string endpoint,string model,string prompt,string input,string output){
+  IntPtr db;
+  int result=sqlite3_open16(path,out db);
+  try{
+   Check(result);
+   Run(db,"CREATE TABLE IF NOT EXISTS translations(endpoint TEXT,model TEXT,prompt TEXT,source TEXT,target TEXT,PRIMARY KEY(endpoint,model,prompt,source))");
+   if(output==null)return Run(db,"SELECT target FROM translations WHERE endpoint=? AND model=? AND prompt=? AND source=?",endpoint,model,prompt,input);
+   return Run(db,"INSERT OR REPLACE INTO translations VALUES(?,?,?,?,?)",endpoint,model,prompt,input,output);
+  }finally{if(db!=IntPtr.Zero)sqlite3_close(db);}
+ }
  public static bool IsMtCached(string path,string source,string target){
   if(!File.Exists(path)||String.IsNullOrEmpty(source)||String.IsNullOrEmpty(target))return false;
   IntPtr db;
@@ -62,6 +72,7 @@ partial class App {
   System.Net.ServicePointManager.Expect100Continue=false;
  }
  static string Database {get{return Path.Combine(Path.GetDirectoryName(file),"translations.db");}}
+ internal static string FastMtCacheDb {get{return String.IsNullOrEmpty(file)?null:Database;}}
  static string Protect(string key,string url){
   if(key=="")return "";
   return Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(key),Encoding.UTF8.GetBytes(url),DataProtectionScope.CurrentUser));

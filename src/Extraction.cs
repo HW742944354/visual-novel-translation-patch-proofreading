@@ -81,6 +81,7 @@ public class Extraction {
   string s=seg.Trim();
   if(s.IndexOfAny(new[]{'[',']'})>=0)return false;
   if(s.StartsWith("//"))return false;
+  if(Regex.IsMatch(s,@"^https?://\S+$",RegexOptions.IgnoreCase))return false;
   if(Regex.IsMatch(s,@"^(?:\./|\.\./)?[\w/\\-]+\.(?:png|jpg|jpeg|bmp|tlg|ogg|wav|mp3|mpg|wmv|ks|tjs|csv|txt|ttf|otf)$",RegexOptions.IgnoreCase))return false;
   if(Regex.IsMatch(s,@"^[a-zA-Z_][\w.]*\s*=\s*.+"))return false;
   if(Regex.IsMatch(s,@"\b(?:var|function|return|if|else|for|while|tf\.|f\.|sf\.|kag\.|mp\.)")&&Regex.IsMatch(s,@"[{}=;]"))return false;
@@ -145,14 +146,18 @@ public class Extraction {
    }else if(ext==".ks"){
     string enc;string text=DecodeText(File.ReadAllBytes(path),legacy,out enc);
     FileEncodings[name]=enc;
-    string speaker="旁白";int n=0;bool script=false;
+    string speaker="旁白";int n=0;int scriptDepth=0;
     foreach(var raw in SplitLines(text)){
      n++;var line=raw.Trim();
-     if(Regex.IsMatch(line,@"^(\[|@)(iscript|html|macro)\b"))script=true;
-     if(Regex.IsMatch(line,@"^(\[|@)(endscript|endhtml|endmacro)\b")){script=false;continue;}
-     if(script||line==""||";*@".IndexOf(line[0])>=0)continue;
-     if(line.StartsWith("#")){speaker=line.Substring(1).Split(':')[0];continue;}
-     if(Regex.IsMatch(raw,@"\[(?:iscript|macro|html)\b",RegexOptions.IgnoreCase))continue;
+     if(line==""||";*".IndexOf(line[0])>=0)continue;
+     int openCount=Regex.Matches(line,@"(^@|\[)(iscript|html|macro)\b",RegexOptions.IgnoreCase).Count;
+     int closeCount=Regex.Matches(line,@"(^@|\[)(endscript|endhtml|endmacro)\b",RegexOptions.IgnoreCase).Count;
+     if(openCount>0||closeCount>0){
+      scriptDepth=Math.Max(0,scriptDepth+openCount-closeCount);
+      continue;
+     }
+     if(scriptDepth>0||line[0]=='@')continue;
+     if(line.StartsWith("#")){string sp=line.Substring(1).Split(':')[0].Trim();speaker=sp==""?"旁白":sp;continue;}
      var parts=SplitKagParts(raw);
      for(int i=0;i<parts.Length;i+=2){
       if(parts[i].IndexOfAny(new[]{'[',']'})>=0)continue;

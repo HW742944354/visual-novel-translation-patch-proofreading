@@ -22,6 +22,7 @@ partial class App {
   if(IsListening||fetching){Say("请先停止实时翻译。");return;}
   Flush();
   if(busy||!Checkpoint())return;Page(4);focus=null;proof.ItemsSource=null;projectFile=null;
+  ResetBatchState();ClearLoadedCandidates();
   Btn("OpenProject").IsEnabled=Btn("Scan").IsEnabled=Btn("Import").IsEnabled=Btn("Export").IsEnabled=false;
   xpFolder=folder;
   grid.ItemsSource=null;current=null;

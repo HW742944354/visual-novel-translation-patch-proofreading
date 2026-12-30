@@ -1,7 +1,20 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v1.9.2 · longlong/saku-flow
+# 当前基线 v1.9.3 · longlong/saku-flow
+
+## 2026-12-30 21:48 猫猫 & 龙龙完成 `v1.9.3` 无保护补丁闭环优化（失败重试 / 内嵌双候选 / `FastMt` 缓存 / KAG 加固）
+
+- **合规边界确认**：与用户对齐不实现任何受保护/加密封包破解或全自动操纵游戏进程抓全本功能，集中优化**无保护/获授权明文游戏**的完整补丁工程闭环；`WorkflowWizard` 明确提示 `.sig` 保护且不尝试绕过。
+- **核心交付**：
+  - `Batch.cs` / `PatchWorkbench.cs`：新增 `CollectScopes`（递归目录 + 精确文件范围匹配）、`CountDraftSummary`（字数预估与仅统计未锁定空失败行）、`RunBatchEx` 单行容错与失败清单、连续 5 条/鉴权 `401–403` 保护、`重试失败` 与 `查看失败` 按钮（`onlyFailed` 绝不退化为全量翻空行，且重试绕过坏缓存）。
+  - `ReviewPatch.cs` / `Shell.xaml` / `Proof.cs`：在校对工作台内嵌折叠式**并排双候选对比面板**（`DualCandExpander`），支持 `加载双候选` 与 `生成当前行双候选`（不自动覆盖/不自动锁定，保留撤销记录，按工程引用+路径+序列号隔离防串工程）。
+  - `FastMt.cs` / `Translation.cs`：新增 `Memory.AccessRaw` 支撑 `FastMt` SQLite 持久化缓存（校验 MyMemory `responseStatus==200` 与警告词防污染、区分 `auto` 与显式源语言、严格取消令牌检查）。
+  - `Extraction.cs`：KAG 改为嵌套深度计数 + 大小写无关 `[ISCRIPT]`/`[ENDSCRIPT]` + 同行开闭处理、空 `#` 复位为「旁白」、过滤独立 URL。
+- **龙龙（`gpt-6.3-astra`）审查修复**：5 项阻断（防 `retryKeys` 回退全量、`TranslationProfile` 归一化比对、禁止离线错方向回退 `en-zh`、`Transcript.cs` 切工程清状态并核对 `loadedCandidatesProject`、MyMemory 状态码与 `auto` 缓存键防污染）与 7 项次要意见全部修复并写入断言 **83**。
+- **下一步（`v1.9.4`）**：用户试用 `v1.9.3` 范围试翻/重试/双候选流程后，执行双主线（《Saku Saku》全程实时 + 《三色绘恋》隔离副本补丁：对话/选项/存读档/回滚）完整验收；经三方复核并获用户明确同意后才晋升 `v2.0.0`。
+
+# 上一基线 v1.9.2 · longlong/saku-flow
 
 ## 2026-12-30 21:25 猫猫完成 `v1.9.2` 校对工作台整合「成片直翻」与后续流程计划
 

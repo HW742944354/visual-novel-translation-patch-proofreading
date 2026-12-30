@@ -13,7 +13,7 @@
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#0C1522" Width="186" Padding="12,26"><DockPanel>
 <StackPanel DockPanel.Dock="Top" Margin="12,0,0,30"><TextBlock FontSize="22" FontWeight="Bold"><Run Foreground="#5CD6F3">VN</Run>Translate</TextBlock><TextBlock Foreground="#738CA8" Margin="0,6" FontSize="12">视觉小说翻译助手</TextBlock></StackPanel>
-<TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.9.2</TextBlock>
+<TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.9.3</TextBlock>
 <StackPanel><Button Name="Library" Tag="游戏库" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE80F;</TextBlock><TextBlock>游戏库</TextBlock></StackPanel></Button><Button Name="ExtractPage" Tag="文本提取" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE8B7;</TextBlock><TextBlock>文本提取</TextBlock></StackPanel></Button><Button Name="TranslatePage" Tag="文本翻译" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE8C1;</TextBlock><TextBlock>文本翻译</TextBlock></StackPanel></Button><Button Name="Review" Tag="校对工作台" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE70F;</TextBlock><TextBlock>校对工作台</TextBlock></StackPanel></Button><Button Name="LivePage" Tag="实时翻译" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE7F4;</TextBlock><TextBlock>实时翻译</TextBlock></StackPanel></Button><Button Name="Settings" Tag="翻译设置" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE713;</TextBlock><TextBlock>翻译设置</TextBlock></StackPanel></Button></StackPanel></DockPanel></Border>
 <DockPanel Margin="26,20,26,16">
 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,15"><TextBlock Name="ModelLabel" DockPanel.Dock="Right" FontSize="13" Foreground="#91BFDB" VerticalAlignment="Center"/><TextBlock Name="Heading" FontSize="24" FontWeight="Bold"/></DockPanel>
@@ -111,7 +111,10 @@
 <ComboBox Name="ProofDirQuick" Width="118" Margin="0,2,8,2" ToolTip="选择翻译语言方向（与设置页和实时翻译同步）">
 <ComboBoxItem Tag="auto-zh">自动 → 简中</ComboBoxItem><ComboBoxItem Tag="ja-zh">日语 → 简中</ComboBoxItem><ComboBoxItem Tag="en-zh">英语 → 简中</ComboBoxItem><ComboBoxItem Tag="zh-ja">简中 → 日语</ComboBoxItem><ComboBoxItem Tag="zh-en">简中 → 英语</ComboBoxItem><ComboBoxItem Tag="ja-en">日语 → 英语</ComboBoxItem><ComboBoxItem Tag="en-ja">英语 → 日语</ComboBoxItem>
 </ComboBox>
-<Button Name="ProofBatch" Content="批量翻译初稿" Padding="12,5" Margin="0,2,8,2" Background="#137F70" ToolTip="在本页直接对全部未锁定空行生成初版译文（支持暂停、断点续跑并实时刷新表格）"/>
+<ComboBox Name="ProofScope" Width="190" Margin="0,2,6,2" ToolTip="可选按目录或单个脚本范围试翻（如先翻序章看质量），默认「全部章节」"/>
+<Button Name="ProofBatch" Content="批量翻译初稿" Padding="12,5" Margin="0,2,6,2" Background="#137F70" ToolTip="在本页直接对所选范围内的未锁定空行生成初版译文（支持暂停、断点续跑并实时刷新表格）"/>
+<Button Name="ProofRetryFailed" Content="重试失败" Padding="10,5" Margin="0,2,6,2" Background="#8A5A19" ToolTip="仅重试本轮失败/控制符异常的空行，无失败记录时改为补译当前范围空行"/>
+<Button Name="ProofFailedList" Content="查看失败" Padding="10,5" Margin="0,2,8,2" Background="#324860" ToolTip="在下方表格中仅筛选出本轮批量失败的行"/>
 <TextBlock Name="ProofBatchStatus" VerticalAlignment="Center" Foreground="#87D4F5" FontSize="12" Text="待译空行：—"/>
 </WrapPanel></Border>
 <WrapPanel DockPanel.Dock="Top">
@@ -131,17 +134,35 @@
 <CheckBox Name="OnlyOpen" VerticalAlignment="Center" Margin="6" Content="未锁定" ToolTip="勾选后仅显示未锁定行"/>
 <Button Name="ResetList" Content="全部" ToolTip="清空搜索和筛选条件"/><Button Name="Replace" Content="替换译文" ToolTip="把搜索框关键字批量替换到全部未锁定译文中"/>
 <Button Name="Exchange" Content="导入校对" ToolTip="从外部 CSV/Excel 校对表合并更新未锁定译文"/>
-<Button Name="CompareLine" Content="英中对照翻译" ToolTip="对比当前行的本地离线译文与在线译文并手动选择"/>
+<Button Name="CompareLine" Content="双候选对照" ToolTip="生成当前行的离线与在线候选并填入下方并排对比面板（不自动覆盖或锁定）"/>
 <Button Name="SetSub" Content="应用锁定字幕" ToolTip="实时记录专用：仅在监听时用锁定行覆盖字幕，不改游戏文件"/>
 <Button Name="UnsetSub" Content="停用字幕补丁" ToolTip="停用当前游戏的实时锁定字幕覆盖"/>
 <Button Name="Share" Content="导出校对" ToolTip="导出当前工程为 Excel (.xlsx) 或 CSV 方便外部审校"/>
 <Button Name="ExportLockedMap" Content="导出锁定条目" ToolTip="导出锁定译文为纯映射 JSON；只创建新文件，绝不覆盖"/>
-<Button Name="LoadAlignedCandidates" Content="加载双候选" ToolTip="从当前工程旁的 .candidates.json 按对齐校验加载当前行双候选；不联网、不自动锁定"/>
+<Button Name="LoadAlignedCandidates" Content="加载双候选" ToolTip="从当前工程旁的 .candidates.json 校验并载入全部双候选到下方并排对比面板；不联网、不自动锁定"/>
 <TextBlock Name="ProofCount" VerticalAlignment="Center" Foreground="#87D4F5" FontSize="12" Margin="6,0,0,0"/>
 </WrapPanel>
 <StackPanel DockPanel.Dock="Bottom">
-<TextBox Name="ProofSource" IsReadOnly="True" Height="56" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" ToolTip="当前选中行原文（只读）"/>
-<TextBox Name="ProofText" Height="76" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" ToolTip="编辑当前行译文，切换行或点「保存并下一条」自动保存"/>
+<TextBox Name="ProofSource" IsReadOnly="True" Height="52" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" ToolTip="当前选中行原文（只读）"/>
+<Expander Name="DualCandExpander" Header="双候选并排对比（手动采纳 · 不自动覆盖或锁定）" IsExpanded="False" Margin="0,0,0,4" Padding="2">
+<StackPanel>
+<WrapPanel Margin="0,0,0,4" VerticalAlignment="Center">
+<Button Name="GenDualCand" Content="生成当前行双候选" Padding="10,4" Margin="0,2,8,2" Background="#246CB4" ToolTip="用离线 Argos 与当前在线引擎分别为选中行生成候选（不自动覆盖或锁定）"/>
+<TextBlock Name="CandStatus" VerticalAlignment="Center" Foreground="#9BB3CE" FontSize="12" Text="未加载候选，可点「生成当前行双候选」或「加载双候选」"/>
+</WrapPanel>
+<Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
+<DockPanel Grid.Column="0">
+<DockPanel DockPanel.Dock="Top" Margin="0,0,0,2"><Button Name="AdoptOffline" DockPanel.Dock="Right" Content="采纳离线" Padding="8,2" Margin="4,0,0,0" Background="#137F70" IsEnabled="False"/><TextBlock VerticalAlignment="Center" Foreground="#9EDBFF" FontSize="12" Text="离线候选 (Argos)"/></DockPanel>
+<TextBox Name="CandOfflineText" IsReadOnly="True" Height="48" Margin="0,0,0,2" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+</DockPanel>
+<DockPanel Grid.Column="2">
+<DockPanel DockPanel.Dock="Top" Margin="0,0,0,2"><Button Name="AdoptOnline" DockPanel.Dock="Right" Content="采纳在线" Padding="8,2" Margin="4,0,0,0" Background="#8A5A19" IsEnabled="False"/><TextBlock VerticalAlignment="Center" Foreground="#FFD59A" FontSize="12" Text="在线 / 已有候选"/></DockPanel>
+<TextBox Name="CandOnlineText" IsReadOnly="True" Height="48" Margin="0,0,0,2" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+</DockPanel>
+</Grid>
+</StackPanel>
+</Expander>
+<TextBox Name="ProofText" Height="70" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" ToolTip="编辑当前行译文，切换行或点「保存并下一条」自动保存"/>
 <WrapPanel><Button Name="ProofNext" Content="保存并下一条" ToolTip="保存修改并跳到下一行"/><Button Name="ProofLock" Content="锁定" ToolTip="锁定已确认译文，避免后续批量操作误改"/><Button Name="Undo" Content="撤销记录" ToolTip="回退当前未锁定行的上一次修改"/><Button Name="Check" Content="质量检查" ToolTip="筛选空译文、控制符不符、数字变化、疑似重复等异常行"/><Button Name="AuditSpeakers" Content="姓名核对" ToolTip="检查并按术语统一【角色名】标签"/><Button Name="AuditFonts" Content="字体预检" ToolTip="检查本机常用字体对工程字符是否缺字（不改游戏字体）"/><Button Name="ImportPatchWork" Content="导入补丁工作台" Background="#137F70" ToolTip="手动多选源 XP3 与可选已有 .vnpatch，在隔离目录建立补丁工程"/><Button Name="RebuildPatch" Content="导出更新补丁" Background="#8A5A19" ToolTip="基于完整工程严格校验、隔离安装、打包扁平 patchN.xp3 并回读 SHA256 验证"/></WrapPanel>
 </StackPanel>
 <DataGrid Name="ProofGrid" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single" HeadersVisibility="Column" RowHeight="32" Background="#142133">
