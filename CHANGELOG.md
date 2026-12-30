@@ -3,7 +3,24 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.8.0`（当前 · 全可配翻译引擎、双向语言方向与快捷热切条）
+## `v1.8.1`（当前 · DeepSeek 独立分离、多通道配置槽隔离与在线扩展报错修复）
+
+- **诊断实测出的 3 类问题**：
+  1. **`deep-translator 1.11.4`（`Protocol=9`）报错**：实测 `google` 触发网页限流（`TooManyRequests`）、`pons` 因第三方网页改版损坏（`AttributeError`）、公共 `libretranslate` 强制 API Key（`ApiKeyException`），且默认 `OnlineMtSub=0`（Google）开箱易撞限流。
+  2. **多通道配置串槽与密钥相互覆盖**：`DeepSeek` 与 `OpenAI 兼容` 共用同一组 `Url/Model/BackupModel/Secret`，`DeepL`/`LibreTranslate`/Python `libre` 也共用同一字段，切换即可能覆盖配置或把 DeepSeek Key 发往第三方。
+  3. **已确认正常**：本机 DeepSeek API（`HTTP 200`，支持 `deepseek-flash`/`deepseek-v4-pro`）、内置 Google gtx（`Protocol=5`）、MyMemory（`Protocol=6`）、`deep-translator` MyMemory（`Protocol=9 sub=1`）及双向 Argos 离线全部正常。
+- **核心修复与架构升级**：
+  - **DeepSeek 彻底从 OpenAI 分离（`Protocol=10`）**：在 `Profile` 中新增独立 `DsUrl`、`DsModel`、`DsBackupModel`、`DsSecret` 槽位（`src/App.cs`、`src/SettingsUi.cs`、`src/Translation.cs`、`src/Shell.xaml`、`src/Live.cs`、`src/Batch.cs`），启动时凭 `DsSeparated==0` 自动将历史 `api.deepseek.com` 配置无损迁出；`Memory.Access` 对 `Protocol=10` 保持零前缀，**100% 兼容既有 `Saku` 缓存**；`RequestStream` 支持 DeepSeek SSE 流式输出。
+  - **DeepL / LibreTranslate 专属槽位隔离**：新增 `DeepLUrl`/`DeepLSecret`、`LibreUrl`/`LibreSecret`，切换通道绝不互相覆盖或串发 DeepSeek 密钥；UI 新增 `KeyStatusHint` 实时显示当前通道独立密钥状态。
+  - **在线扩展错误处理优化（`src/online_mt_worker.py`、`src/OnlineMt.cs`）**：默认 `OnlineMtSub=1`（`MyMemory` 稳定免密钥），精准捕获 `TooManyRequests` / `ApiKeyException` 并拦截已知改版失效的 `PONS`，返回清晰中文引导提示；`ApiPreset` 移除 DeepSeek（改由顶级独立通道 `10` 承担）。
+- **验证通过（`v1.8.1`，隔离构建目录）**：
+  - `scripts/package.ps1`：`PASS`（`Setup` `32ADFFB0…` / `exe` `3A8864E9…` / `Portable` `48D9D64D…`）
+  - `tests/TestApi.ps1`：`PASS`
+  - `tests/TestOffline.ps1`（9 项含双向路由与零残留回收）：`PASS`
+  - `tests/TestLauncher.ps1`（断言 **1–74** + Tesseract + RapidOCR EN `99`/JA `100`）：`PASS`（`Warm cache ms: 0.840491`）
+  - `tests/TestSakuPair.ps1 -MinExpected 150`：`Total 190 Expected 190 Skipped 0 Chinese 190 Review 0 PriorPairs 190 Identical 13 NewDeepSeek 0 ElapsedMs 12821`
+
+## `v1.8.0`（全可配翻译引擎、双向语言方向与快捷热切条）
 
 - **全可配翻译引擎通道（`src/App.cs`、`src/Translation.cs`、`src/OnlineMt.cs`、`src/SettingsUi.cs`、`src/Shell.xaml`）**：
   - 将原单一 `Protocol` 扩展为清晰分类的 **9 个可选通道**（保留 `Protocol=0..4` 向后兼容与 `IsOfflineProtocol` / `IsOnlineMtProtocol` / `IsLlmProtocol` 严格分流）：

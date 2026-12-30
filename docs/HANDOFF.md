@@ -1,7 +1,12 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线：`v1.8.0`（`longlong/saku-flow`）
+# 当前基线：`v1.8.1`（`longlong/saku-flow`）
+
+- **DeepSeek 独立分离、多通道配置槽隔离与在线扩展报错修复（2026-12-30，`v1.8.1`）**：
+  - 实测诊断 `v1.8.0` 报错：`deep-translator 1.11.4` 的 `google`（`TooManyRequests`）、`pons`（`AttributeError` 网页改版）、`libre`（`ApiKeyException` 公共站需密钥）报错；且 `DeepSeek` 与 `OpenAI`/`DeepL`/`Libre` 共用 `Url/Model/Secret` 槽位。
+  - 修复：DeepSeek 拆为顶级独立通道 **`Protocol=10`**（`DsUrl`/`DsModel`/`DsBackupModel`/`DsSecret`，`Memory.Access` 零前缀无缝继承历史 `Saku` 缓存，自动迁移 `DsSeparated==0` 并保留 `profile.xml.before-ds-split`）；`DeepL` 与 `LibreTranslate` 亦拆分专属槽位；默认 `OnlineMtSub=1`（MyMemory）并映射全部友好中文错误码；UI 新增 `KeyStatusHint`。
+  - 回归验证：`package.ps1`（`Setup` `32ADFFB0…` / `exe` `3A8864E9…` / `Portable` `48D9D64D…`）、`TestApi.ps1`、`TestOffline.ps1`（9 项）、`TestLauncher.ps1`（断言 1–74）、`TestSakuPair.ps1` `190/190 Review 0`。已直接关闭旧进程并重启 `v1.8.1`。
 
 - **全可配翻译引擎、双向语言方向与快捷热切条（2026-12-30，`v1.8.0`）**：
   - 9 种引擎通道：`0..2`（OpenAI 兼容含 DeepSeek/OpenAI/Claude/Gemini/Ollama/llama.cpp/硅基流动预设、Claude、Gemini）、`5..9`（Google gtx / MyMemory 含 HTML 解码 / DeepL API / LibreTranslate / 可选安装 Python `deep-translator==1.11.4` 扩展至 `online_runtime\`）、`3`（Argos 双向离线，已补齐并固化 `zh_en-1_9`、`en_ja-1_1` 官方 SHA256，`System32\curl.exe` 防 MSYS2 CA 冲突）。

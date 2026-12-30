@@ -103,7 +103,7 @@ partial class App {
    if(!Ready())return;
    int count=current.Rows.Count(x=>!x.Locked&&String.IsNullOrWhiteSpace(x.Target));
    if(count==0){ProgressInfo("无待译行");return;}
-   if(MessageBox.Show(IsOfflineProtocol(p.Protocol)?"本机离线翻译 "+count+" 条（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），不发送至云端。继续？":IsOnlineMtProtocol(p.Protocol)?"使用 "+ProtocolShortLabel(p.Protocol)+" 批量翻译 "+count+" 条。继续？":"最多 "+(count*(String.IsNullOrEmpty(p.BackupModel)?1:2))+" 次请求，发送原文、角色、前两句和匹配术语到 "+p.Url+"（"+p.Model+" · "+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），可能计费。继续？","批量续翻",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+   if(MessageBox.Show(IsOfflineProtocol(p.Protocol)?"本机离线翻译 "+count+" 条（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），不发送至云端。继续？":IsOnlineMtProtocol(p.Protocol)?"使用 "+ProtocolShortLabel(p.Protocol)+" 批量翻译 "+count+" 条。继续？":"最多 "+(count*(String.IsNullOrEmpty(p.Protocol==10?p.DsBackupModel:p.BackupModel)?1:2))+" 次请求，发送原文、角色、前两句和匹配术语到 "+(p.Protocol==10?(p.DsUrl+"（"+p.DsModel):(p.Url+"（"+p.Model))+" · "+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），可能计费。继续？","批量续翻",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
    busy=true;stop=false;Btn("Use").IsEnabled=false;Btn("Batch").Content="暂停翻译";
    foreach(var n in nav)Btn(n).IsEnabled=false;
    try{await RunBatch(Request);ProgressInfo(stop?"已暂停":"完成");}

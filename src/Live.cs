@@ -401,7 +401,7 @@ partial class App {
    try{HookEngine.Attach(boundGame);}catch(Exception e){LiveStatus(e.Message);return;}
   }
   if(streamPath==null){LiveStatus("请先选择来源。");return;}
-  if(!p.SkipLiveConfirm&&MessageBox.Show(IsOfflineProtocol(p.Protocol)?"仅用本机离线模型（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），已禁用在线快译。":IsOnlineMtProtocol(p.Protocol)?"启动后，新识别且未缓存的对白会自动通过 "+ProtocolShortLabel(p.Protocol)+" 翻译。\n"+(IsBound?boundGame+" "+Box("Crop").Text:streamPath):"启动后，新识别且未缓存的对白会自动发送给 "+p.Url+" / "+p.Model+"（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），可能持续计费。只选择可信的游戏对白来源。\n"+(IsBound?boundGame+" "+Box("Crop").Text:streamPath),"实时翻译",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+  if(!p.SkipLiveConfirm&&MessageBox.Show(IsOfflineProtocol(p.Protocol)?"仅用本机离线模型（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），已禁用在线快译。":IsOnlineMtProtocol(p.Protocol)?"启动后，新识别且未缓存的对白会自动通过 "+ProtocolShortLabel(p.Protocol)+" 翻译。\n"+(IsBound?boundGame+" "+Box("Crop").Text:streamPath):"启动后，新识别且未缓存的对白会自动发送给 "+(p.Protocol==10?(p.DsUrl+" / "+p.DsModel):(p.Url+" / "+p.Model))+"（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），可能持续计费。只选择可信的游戏对白来源。\n"+(IsBound?boundGame+" "+Box("Crop").Text:streamPath),"实时翻译",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
   sessionGame=launch?Selected:null;
   if(launch&&!running.ContainsKey(Selected)){Launch();if(!running.ContainsKey(Selected))return;}
   try{PrepareLive();}catch(Exception e){LiveStatus(e.Message);return;}

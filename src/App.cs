@@ -10,7 +10,7 @@ using System.Runtime.InteropServices;
 
 public class Profile {
  public bool OverlayClickThrough,SkipLiveConfirm,OverlayAutoFont=true,FastMtEnabled,SmartRole=true,UseStream=true;
- public int FastMtEngine,SourceLang,TargetLang,LangConfigured,OnlineMtSub,RequestTimeoutSec=60;
+ public int FastMtEngine,SourceLang,TargetLang,LangConfigured,OnlineMtSub=1,RequestTimeoutSec=60,DsSeparated;
  public double Temperature=0.2;
  public double OverlayFontSize=21,OverlayOpacity=0.80,OverlayLeft=double.NaN,OverlayTop=double.NaN,OverlayWidth=760,OverlayHeight=155;
  public double FastLeft=double.NaN,FastTop=double.NaN,FastWidth=660,FastHeight=115;
@@ -28,19 +28,27 @@ public class Profile {
   bool mt=Protocol>=5&&Protocol<=9;
   string pairPrefix=Lang.IsDefaultToZh(sl,dl)?"":(Lang.PairKey(sl,dl)+"|");
   string outUrl=Url,outModel=Model,outSecret=Secret,outBackup=BackupModel,outCachePrefix=pairPrefix;
-  if(off){
+  if(Protocol==10){
+   outUrl=String.IsNullOrWhiteSpace(DsUrl)?"https://api.deepseek.com":DsUrl;
+   outModel=String.IsNullOrWhiteSpace(DsModel)?"deepseek-flash":DsModel;
+   outSecret=DsSecret;outBackup=DsBackupModel;
+  }else if(off){
    outUrl="offline://argos";outSecret="";outBackup="";outCachePrefix="";
    if(Lang.IsDefaultToZh(sl,dl))outModel=Protocol==4?"ja-en-zh":(effSrc==1?"ja-en-zh":"en-zh");
    else outModel=Lang.PairKey(effSrc,dl);
   }else if(mt){
    string tag=Protocol==5?"google":Protocol==6?"mymemory":Protocol==7?"deepl":Protocol==8?"libre":("pymt:"+OnlineMt.SubEngineId(OnlineMtSub));
-   outUrl=(Protocol==7||Protocol==8||Protocol==9)?Url:("mt://"+tag);
-   outSecret=(Protocol==7||Protocol==8||Protocol==9)?Secret:"";
+   if(Protocol==7){outUrl=DeepLUrl??"";outSecret=DeepLSecret??"";}
+   else if(Protocol==8){outUrl=String.IsNullOrWhiteSpace(LibreUrl)?"http://127.0.0.1:5000":LibreUrl;outSecret=LibreSecret??"";}
+   else if(Protocol==9&&OnlineMt.SubEngineId(OnlineMtSub)=="libre"){outUrl=LibreUrl??"";outSecret=LibreSecret??"";}
+   else{outUrl="mt://"+tag;outSecret="";}
    outBackup="";outCachePrefix=Lang.PairKey(sl,dl)+"|";
    outModel=tag;
   }
   return new Profile{
    Url=outUrl,Protocol=Protocol,BackupModel=outBackup,Model=outModel,Secret=outSecret,
+   DsUrl=DsUrl,DsModel=DsModel,DsBackupModel=DsBackupModel,DsSecret=DsSecret,
+   DeepLUrl=DeepLUrl,DeepLSecret=DeepLSecret,LibreUrl=LibreUrl,LibreSecret=LibreSecret,DsSeparated=1,
    MemoryScope=MemoryScope,CacheKeyPrefix=outCachePrefix,Prompt=prompt,SourceLang=effSrc,TargetLang=dl,LangConfigured=1,
    OnlineMtSub=OnlineMtSub,Temperature=Temperature,RequestTimeoutSec=RequestTimeoutSec,UseStream=UseStream
   };
@@ -49,14 +57,17 @@ public class Profile {
  public string GlobalTerms="";
  public int RequestLimit=0;
  public string Secret="",Url="",Model="",Prompt="译为自然的简体中文，保留变量和控制符。";
+ public string DsUrl="https://api.deepseek.com",DsModel="deepseek-flash",DsBackupModel="",DsSecret="";
+ public string DeepLUrl="",DeepLSecret="",LibreUrl="http://127.0.0.1:5000",LibreSecret="";
  public string[] Draft={"雨停了。","赶得上末班车吗？","我们跑过去吧。"};
  public bool[] Locked=new bool[3];
 }
 partial class App {
  internal static bool IsOfflineProtocol(int proto){return proto==3||proto==4;}
  internal static bool IsOnlineMtProtocol(int proto){return proto>=5&&proto<=9;}
- internal static bool IsLlmProtocol(int proto){return proto>=0&&proto<=2;}
+ internal static bool IsLlmProtocol(int proto){return proto==0||proto==1||proto==2||proto==10;}
  internal static string ProtocolShortLabel(int proto){
+  if(proto==10)return "DeepSeek · "+(String.IsNullOrWhiteSpace(p.DsModel)?"deepseek-flash":p.DsModel);
   if(proto==3||proto==4)return "离线 · Argos "+Lang.PairLabel(p.SourceLang,p.TargetLang);
   if(proto==5)return "Google 翻译 · "+Lang.PairLabel(p.SourceLang,p.TargetLang);
   if(proto==6)return "MyMemory · "+Lang.PairLabel(p.SourceLang,p.TargetLang);
@@ -93,9 +104,24 @@ partial class App {
    else if(p.Protocol==4){p.Protocol=3;p.SourceLang=1;p.TargetLang=0;}
   }
   if(p.Protocol==4){p.Protocol=3;p.SourceLang=1;p.TargetLang=0;}
+  if(p.DsSeparated==0){
+   if((p.Url??"").IndexOf("deepseek",StringComparison.OrdinalIgnoreCase)>=0){
+    p.DsUrl=p.Url;
+    if(!String.IsNullOrWhiteSpace(p.Model))p.DsModel=p.Model;
+    p.DsBackupModel=p.BackupModel??"";
+    p.DsSecret=p.Secret??"";
+    if(p.Protocol==0)p.Protocol=10;
+    p.Url="";p.Model="";p.BackupModel="";p.Secret="";
+   }
+   p.DsSeparated=1;
+  }
+  if(String.IsNullOrWhiteSpace(p.DsUrl))p.DsUrl="https://api.deepseek.com";
+  if(String.IsNullOrWhiteSpace(p.DsModel))p.DsModel="deepseek-flash";
+  if(p.LibreUrl==null)p.LibreUrl="http://127.0.0.1:5000";
+  if(p.DeepLUrl==null)p.DeepLUrl="";
   p.SourceLang=Lang.ClampSrc(p.SourceLang);
   p.TargetLang=Lang.ClampDst(p.TargetLang);
-  if(p.OnlineMtSub<0||p.OnlineMtSub>=OnlineMt.SubEngines.Length)p.OnlineMtSub=0;
+  if(p.OnlineMtSub<0||p.OnlineMtSub>=OnlineMt.SubEngines.Length)p.OnlineMtSub=1;
   if(p.FastMtEngine<0||p.FastMtEngine>2)p.FastMtEngine=0;
   if(p.RequestTimeoutSec<5||p.RequestTimeoutSec>180)p.RequestTimeoutSec=60;
   if(Double.IsNaN(p.Temperature)||p.Temperature<0||p.Temperature>1.5)p.Temperature=0.2;
@@ -130,8 +156,10 @@ partial class App {
   Get<TextBlock>("Heading").Text=Btn(nav[n]).Tag.ToString();UpdateModelBadge();
   string trHint=IsOfflineProtocol(p.Protocol)?("离线翻译 · Argos（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"）"):
    IsOnlineMtProtocol(p.Protocol)?("在线翻译引擎 · "+ProtocolShortLabel(p.Protocol)):
+   p.Protocol==10?("缓存未命中时将发送至 DeepSeek · "+p.DsUrl+" · "+p.DsModel):
    ("缓存未命中时将发送原文和翻译偏好至 "+(p.Url==""?"尚未配置的服务，请先保存设置":p.Url+" · "+p.Model));
-  Say(new[]{"双击启动游戏。移出列表会保留历史时长，不删除游戏文件。","切换行或关闭窗口时自动保存译文。",p.Secret==""?"尚未保存密钥":"已保存密钥",trHint,"仅本地读取。导出结果包含原文及来源，请留意隐私。","仅在开始监听后读取所选来源。"}[n]);
+  string curSec=p.Protocol==10?p.DsSecret:p.Protocol==7?p.DeepLSecret:p.Protocol==8?p.LibreSecret:p.Secret;
+  Say(new[]{"双击启动游戏。移出列表会保留历史时长，不删除游戏文件。","切换行或关闭窗口时自动保存译文。",String.IsNullOrEmpty(curSec)?"当前通道尚未保存密钥":"当前通道已保存密钥",trHint,"仅本地读取。导出结果包含原文及来源，请留意隐私。","仅在开始监听后读取所选来源。"}[n]);
  }
  static void Init(){
   using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("Shell.xaml"))w=(Window)XamlReader.Load(s);

@@ -4,9 +4,57 @@ using System.Windows.Controls;
 
 partial class App {
  static bool syncingSettings;
+ static void ReadActiveSlot(Profile prof,int proto,out string url,out string model,out string backup,out string secret){
+  if(proto==10){
+   url=String.IsNullOrWhiteSpace(prof.DsUrl)?"https://api.deepseek.com":prof.DsUrl;
+   model=String.IsNullOrWhiteSpace(prof.DsModel)?"deepseek-flash":prof.DsModel;
+   backup=prof.DsBackupModel??"";
+   secret=prof.DsSecret??"";
+  }else if(proto==7){
+   url=prof.DeepLUrl??"";model="";backup="";secret=prof.DeepLSecret??"";
+  }else if(proto==8||proto==9){
+   url=prof.LibreUrl??"http://127.0.0.1:5000";model="";backup="";secret=prof.LibreSecret??"";
+  }else{
+   url=prof.Url??"";model=prof.Model??"";backup=prof.BackupModel??"";secret=prof.Secret??"";
+  }
+ }
+ static void WriteActiveSlot(Profile prof,int proto,string url,string model,string backup,string secret){
+  if(proto==10){
+   prof.DsUrl=url;prof.DsModel=model;prof.DsBackupModel=backup;prof.DsSecret=secret;
+  }else if(proto==7){
+   prof.DeepLUrl=url;prof.DeepLSecret=secret;
+  }else if(proto==8||proto==9){
+   prof.LibreUrl=url;prof.LibreSecret=secret;
+  }else{
+   prof.Url=url;prof.Model=model;prof.BackupModel=backup;prof.Secret=secret;
+  }
+ }
+ static void LoadActiveSlotToUi(int proto){
+  if(w==null)return;
+  string url,model,backup,secret;
+  ReadActiveSlot(p,proto,out url,out model,out backup,out secret);
+  bool showSlot=IsLlmProtocol(proto)||proto==7||proto==8||(proto==9&&OnlineMt.SubEngineId(Get<ComboBox>("OnlineMtSub").SelectedIndex)=="libre");
+  if(showSlot){
+   Box("Url").Text=url;
+   Box("Model").Text=model;
+   Box("Backup").Text=backup;
+  }
+  Get<PasswordBox>("Key").Clear();
+  Get<CheckBox>("ClearKey").IsChecked=false;
+  var kh=Get<TextBlock>("KeyStatusHint");
+  if(kh!=null){
+   if(IsOfflineProtocol(proto))kh.Text="离线模式无需密钥";
+   else if(proto==5||proto==6)kh.Text="免密钥直连，无需填写 API Key";
+   else if(proto==9&&OnlineMt.SubEngineId(Get<ComboBox>("OnlineMtSub").SelectedIndex)!="libre")kh.Text="当前 Python 子引擎免密钥";
+   else if(proto==10)kh.Text=String.IsNullOrEmpty(secret)?"DeepSeek 独立槽位：⬜ 尚未保存密钥":"DeepSeek 独立槽位：✅ 已保存密钥（与 OpenAI 互不干扰）";
+   else if(proto==7)kh.Text=String.IsNullOrEmpty(secret)?"DeepL 独立槽位：⬜ 尚未保存 Auth Key":"DeepL 独立槽位：✅ 已保存 Auth Key";
+   else if(proto==8||proto==9)kh.Text=String.IsNullOrEmpty(secret)?"LibreTranslate 独立槽位：免密钥（本机）或可选填 Key":"LibreTranslate 独立槽位：✅ 已保存密钥";
+   else kh.Text=String.IsNullOrEmpty(secret)?"当前通用通道：⬜ 尚未保存密钥":"当前通用通道：✅ 已保存密钥";
+  }
+ }
  static int SelectedProtocolId(){
   var cb=Get<ComboBox>("Protocol");
-  if(cb==null)return 0;
+  if(cb==null)return 10;
   var item=cb.SelectedItem as ComboBoxItem;
   int id;
   if(item!=null&&item.Tag!=null&&int.TryParse(item.Tag.ToString(),out id))return id;
@@ -24,15 +72,16 @@ partial class App {
   cb.SelectedIndex=0;
  }
  static string EndpointHintFor(int proto){
-  if(proto==0)return "OpenAI 兼容根地址示例：https://api.deepseek.com / https://api.openai.com/v1 / http://127.0.0.1:11434/v1";
+  if(proto==10)return "DeepSeek 官方独立通道（默认 https://api.deepseek.com，可选模型 deepseek-flash / deepseek-v4-pro，与 OpenAI 配置完全分离）";
+  if(proto==0)return "OpenAI 兼容根地址示例：https://api.openai.com/v1 / http://127.0.0.1:11434/v1 / https://api.siliconflow.cn/v1";
   if(proto==1)return "Claude 根地址示例：https://api.anthropic.com/v1";
   if(proto==2)return "Gemini 根地址示例：https://generativelanguage.googleapis.com/v1beta";
   if(proto==3)return "离线模式（Argos 本地模型）· 无需网络与密钥，自动忽略云端配置";
-  if(proto==5)return "Google 翻译（gtx）· 免密钥直连，无需填写服务地址";
+  if(proto==5)return "Google 翻译（gtx）· 免密钥直连，无需填写服务地址（偶发 429 可切 MyMemory 或 DeepSeek）";
   if(proto==6)return "MyMemory 翻译 · 免密钥直连，无需填写服务地址";
-  if(proto==7)return "DeepL API 端点（留空自动按密钥识别 api-free / api.deepl.com），请在下方填写 Auth Key";
-  if(proto==8)return "LibreTranslate 根地址示例：http://127.0.0.1:5000 或自建 HTTPS 地址（密钥可选）";
-  if(proto==9)return "Python 翻译扩展（需安装 deep-translator），子引擎在上方选择；仅 LibreTranslate 可填自定义地址/密钥";
+  if(proto==7)return "DeepL API 独立端点（留空自动按密钥识别 api-free / api.deepl.com），绝不会混用 DeepSeek 密钥";
+  if(proto==8)return "LibreTranslate 独立端点（默认 http://127.0.0.1:5000，公共站需自备 API Key）";
+  if(proto==9)return "Python 翻译扩展（推荐子引擎：MyMemory）；PONS 网页已改版不可用，LibreTranslate 需自建地址或 Key";
   return "";
  }
  static void RefreshEngineStatus(){
@@ -69,7 +118,11 @@ partial class App {
      else rs.Text="当前方向："+pair+" · "+(Offline.RouteInstalled(r)?"✅ 本地模型已就绪（"+String.Join(" → ",Lang.RequiredArgosFolders(r))+"）":"⬜ 缺少模型包（"+String.Join(" + ",Lang.RequiredArgosFolders(r))+"），请在下方安装");
     }
    }else if(mode==9){
-    rs.Text="当前方向："+pair+" · "+(OnlineMt.PyInstalled?"✅ Python 扩展已就绪":"⬜ 需先点击下方「安装在线翻译扩展」");
+    int sub=Get<ComboBox>("OnlineMtSub").SelectedIndex;
+    if(!OnlineMt.PyInstalled)rs.Text="当前方向："+pair+" · ⬜ 需先点击下方「安装在线翻译扩展」";
+    else if(sub==2)rs.Text="当前方向："+pair+" · ⚠ PONS 第三方网页改版暂不可用，请切换 MyMemory";
+    else if(sub==0)rs.Text="当前方向："+pair+" · ⚠ Google 网页版偶发 429 限流，建议选 MyMemory 或内置 Google gtx";
+    else rs.Text="当前方向："+pair+" · ✅ Python 扩展已就绪";
    }else{
     rs.Text="当前方向："+pair+" · ✅ 当前引擎直接支持";
    }
@@ -77,29 +130,29 @@ partial class App {
  }
  static void ApplyApiPreset(int idx){
   if(idx<=0)return;
-  // 1=DeepSeek 2=OpenAI 3=Claude 4=Gemini 5=Ollama 6=llama.cpp 7=SiliconFlow 8=DeepL Free 9=DeepL Pro 10=LibreTranslate
+  // 1=OpenAI 2=Claude 3=Gemini 4=Ollama 5=llama.cpp 6=SiliconFlow 7=DeepL Free 8=DeepL Pro 9=LibreTranslate
   int proto=0;string url="",model="";
-  if(idx==1){proto=0;url="https://api.deepseek.com";model="deepseek-flash";}
-  else if(idx==2){proto=0;url="https://api.openai.com/v1";model="gpt-4o-mini";}
-  else if(idx==3){proto=1;url="https://api.anthropic.com/v1";model="claude-3-5-sonnet-latest";}
-  else if(idx==4){proto=2;url="https://generativelanguage.googleapis.com/v1beta";model="gemini-2.5-flash";}
-  else if(idx==5){proto=0;url="http://127.0.0.1:11434/v1";model="sakura-14b-qwen2.5-v1.0";}
-  else if(idx==6){proto=0;url="http://127.0.0.1:8080/v1";model="local-model";}
-  else if(idx==7){proto=0;url="https://api.siliconflow.cn/v1";model="Qwen/Qwen2.5-7B-Instruct";}
-  else if(idx==8){proto=7;url="https://api-free.deepl.com";model="";}
-  else if(idx==9){proto=7;url="https://api.deepl.com";model="";}
-  else if(idx==10){proto=8;url="http://127.0.0.1:5000";model="";}
+  if(idx==1){proto=0;url="https://api.openai.com/v1";model="gpt-4o-mini";}
+  else if(idx==2){proto=1;url="https://api.anthropic.com/v1";model="claude-3-5-sonnet-latest";}
+  else if(idx==3){proto=2;url="https://generativelanguage.googleapis.com/v1beta";model="gemini-2.5-flash";}
+  else if(idx==4){proto=0;url="http://127.0.0.1:11434/v1";model="sakura-14b-qwen2.5-v1.0";}
+  else if(idx==5){proto=0;url="http://127.0.0.1:8080/v1";model="local-model";}
+  else if(idx==6){proto=0;url="https://api.siliconflow.cn/v1";model="Qwen/Qwen2.5-7B-Instruct";}
+  else if(idx==7){proto=7;url="https://api-free.deepl.com";model="";}
+  else if(idx==8){proto=7;url="https://api.deepl.com";model="";}
+  else if(idx==9){proto=8;url="http://127.0.0.1:5000";model="";}
   syncingSettings=true;
   SelectProtocolId(proto);
   Box("Url").Text=url;
   if(model!="")Box("Model").Text=model;
   syncingSettings=false;
-  UpdateSettingsVisibility();
-  Say("已填入预设："+((ComboBoxItem)Get<ComboBox>("ApiPreset").SelectedItem).Content+"（请补充密钥或点击保存）");
+  UpdateSettingsVisibility(false);
+  Say("已填入预设："+((ComboBoxItem)Get<ComboBox>("ApiPreset").SelectedItem).Content+"（DeepSeek 独立配置不受影响，请补充密钥后保存）");
  }
- static void UpdateSettingsVisibility(){
+ static void UpdateSettingsVisibility(bool loadSlot){
   int mode=SelectedProtocolId();
-  bool needCloud=IsLlmProtocol(mode)||mode==7||mode==8;
+  int sub=Get<ComboBox>("OnlineMtSub").SelectedIndex;
+  bool needCloud=IsLlmProtocol(mode)||mode==7||mode==8||(mode==9&&OnlineMt.SubEngineId(sub)=="libre");
   bool needPkg=IsOfflineProtocol(mode)||mode==9;
   var cloud=Get<Expander>("CloudSettings");
   if(cloud!=null)cloud.IsExpanded=needCloud;
@@ -110,7 +163,8 @@ partial class App {
   var subPanel=Get<FrameworkElement>("OnlineMtSubPanel");
   if(subPanel!=null)subPanel.Visibility=mode==9?Visibility.Visible:Visibility.Collapsed;
   var streamChk=Get<CheckBox>("UseStream");
-  if(streamChk!=null)streamChk.IsEnabled=(mode==0);
+  if(streamChk!=null)streamChk.IsEnabled=(mode==0||mode==10);
+  if(loadSlot)LoadActiveSlotToUi(mode);
   RefreshEngineStatus();
  }
  static void SyncQuickSelectors(){
@@ -155,7 +209,7 @@ partial class App {
   Get<ComboBox>("SrcLang").SelectedIndex=p.SourceLang;
   Get<ComboBox>("DstLang").SelectedIndex=p.TargetLang;
   syncingSettings=false;
-  UpdateSettingsVisibility();
+  UpdateSettingsVisibility(true);
   if(IsListening||liveProfile!=null)HotSwitchLiveProfile();
   else{
    if(!IsOfflineProtocol(p.Protocol)&&IsOfflineProtocol(oldProto))Offline.ReleaseIdle();
@@ -169,7 +223,8 @@ partial class App {
   Btn("MtJa").Click+=delegate{try{Offline.Install("-Japanese");}catch(Exception e){Say(e.Message);}};
   Btn("MtRev").Click+=delegate{try{Offline.Install("-Reverse");}catch(Exception e){Say(e.Message);}};
   Btn("InstallOnlineMt").Click+=delegate{try{OnlineMt.Install();}catch(Exception e){Say(e.Message);}};
-  Get<ComboBox>("Protocol").SelectionChanged+=delegate{if(!syncingSettings)UpdateSettingsVisibility();};
+  Get<ComboBox>("Protocol").SelectionChanged+=delegate{if(!syncingSettings)UpdateSettingsVisibility(true);};
+  Get<ComboBox>("OnlineMtSub").SelectionChanged+=delegate{if(!syncingSettings)UpdateSettingsVisibility(true);};
   Get<ComboBox>("SrcLang").SelectionChanged+=delegate{if(!syncingSettings)RefreshEngineStatus();};
   Get<ComboBox>("DstLang").SelectionChanged+=delegate{if(!syncingSettings)RefreshEngineStatus();};
   Btn("SwapLang").Click+=delegate{
@@ -198,13 +253,10 @@ partial class App {
   Get<CheckBox>("UseStream").IsChecked=p.UseStream;
   Box("Temperature").Text=p.Temperature.ToString("0.0#",System.Globalization.CultureInfo.InvariantCulture);
   Box("TimeoutSec").Text=p.RequestTimeoutSec.ToString();
-  Box("Backup").Text=p.BackupModel;
   Box("Limit").Text=p.RequestLimit.ToString();
-  Box("Url").Text=p.Url;
-  Box("Model").Text=p.Model;
   Box("Prompt").Text=p.Prompt;
   syncingSettings=false;
-  UpdateSettingsVisibility();
+  UpdateSettingsVisibility(true);
   SyncQuickSelectors();
   Get<ComboBox>("LiveEngineQuick").SelectionChanged+=delegate{
    if(syncingSettings)return;

@@ -118,7 +118,10 @@ static class OnlineMt {
  static string FriendlyPyError(string code){
   if(String.IsNullOrEmpty(code))return "Python 在线翻译扩展返回空响应。";
   if(code.StartsWith("MISSING_DEPS"))return "未检测到 deep-translator 依赖，请在翻译设置点击「安装在线翻译扩展」。";
-  if(code=="LANG_UNSUPPORTED")return "当前子引擎不支持此语言方向（或不支持自动检测），请改用 Google / MyMemory 或明确源语言。";
+  if(code.StartsWith("RATE_LIMITED:"))return "Python 子引擎（"+code.Substring(13)+"）触发网站限流（429），建议改用内置「Google 翻译（gtx）」、「MyMemory」或离线 Argos。";
+  if(code.StartsWith("NEED_API_KEY:"))return "当前在线引擎（"+code.Substring(13)+"）需要 API Key，请填入密钥或改用本地自建 LibreTranslate（http://127.0.0.1:5000）。";
+  if(code.StartsWith("ENGINE_UNAVAILABLE:"))return "第三方库中 "+code.Substring(19)+" 网页结构已改版暂不可用，请改选 MyMemory、内置 Google gtx 或离线 Argos。";
+  if(code=="LANG_UNSUPPORTED")return "当前子引擎不支持此语言方向（或不支持自动检测），请改用 MyMemory / Google 或明确源语言。";
   if(code=="BAD_ENGINE")return "不支持的在线翻译子引擎。";
   if(code=="EMPTY_INPUT")return "原文不能为空。";
   if(code=="EMPTY_OUTPUT")return "在线翻译引擎返回空译文。";

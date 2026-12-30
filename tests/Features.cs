@@ -262,8 +262,41 @@ partial class App {
    if(Get<System.Windows.Controls.ComboBox>("SrcLang").SelectedIndex!=3||Get<System.Windows.Controls.ComboBox>("DstLang").SelectedIndex!=2)return 73;
    Btn("SwapLang").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
    if(Get<System.Windows.Controls.ComboBox>("SrcLang").SelectedIndex!=1||Get<System.Windows.Controls.ComboBox>("DstLang").SelectedIndex!=0)return 73;
-   if(Get<System.Windows.Controls.ComboBox>("Protocol").Items.Count!=9||Get<System.Windows.Controls.ComboBox>("FastEngine").Items.Count!=3)return 73;
+   if(Get<System.Windows.Controls.ComboBox>("Protocol").Items.Count!=10||Get<System.Windows.Controls.ComboBox>("FastEngine").Items.Count!=3)return 73;
   }finally{p.Protocol=savedP8;p.SourceLang=savedS8;p.TargetLang=savedD8;SyncQuickSelectors();SetDirection(savedS8,savedD8);}
+  // Verify v1.8.1 DeepSeek (Protocol=10) separation from OpenAI (Protocol=0) & DeepL/Libre secret isolation
+  if(!IsLlmProtocol(10)||IsOfflineProtocol(10)||IsOnlineMtProtocol(10))return 74;
+  var sep=new Profile{
+   Protocol=10,DsUrl="https://api.deepseek.com",DsModel="deepseek-flash",DsSecret="DS_SECRET",
+   Url="https://api.openai.com/v1",Model="gpt-4o-mini",Secret="OAI_SECRET",
+   DeepLUrl="",DeepLSecret="",LibreUrl="http://127.0.0.1:5000",LibreSecret="",
+   SourceLang=2,TargetLang=0,LangConfigured=1,DsSeparated=1
+  };
+  var dsProf=sep.TranslationProfile("p");
+  if(dsProf.Url!="https://api.deepseek.com"||dsProf.Model!="deepseek-flash"||dsProf.Secret!="DS_SECRET"||dsProf.CacheKeyPrefix!="")return 74;
+  sep.Protocol=0;var oaiProf=sep.TranslationProfile("p");
+  if(oaiProf.Url!="https://api.openai.com/v1"||oaiProf.Model!="gpt-4o-mini"||oaiProf.Secret!="OAI_SECRET")return 74;
+  sep.Protocol=7;var dlProf=sep.TranslationProfile("p");
+  if(dlProf.Secret!=""||dlProf.Url!="")return 74;
+  sep.Protocol=8;var lbProf=sep.TranslationProfile("p");
+  if(lbProf.Secret!=""||lbProf.Url!="http://127.0.0.1:5000")return 74;
+  sep.Protocol=9;sep.OnlineMtSub=1;var pyProf=sep.TranslationProfile("p");
+  if(pyProf.Secret!=""||pyProf.Url!="mt://pymt:mymemory")return 74;
+  // Verify Memory.Access keeps Protocol=10 cache key free of "10|" prefix so legacy Saku DeepSeek cache stays intact
+  string mDb=Path.Combine(Path.GetDirectoryName(file),"ds-compat.db");
+  var oldKeyProf=new Profile{Protocol=0,Url="https://api.deepseek.com",Model="deepseek-flash",Prompt="p"};
+  Memory.Access(mDb,oldKeyProf,"hello","你好");
+  if(Memory.Access(mDb,dsProf,"hello",null)!="你好")return 74;
+  // Verify DsSeparated=0 migration separates DeepSeek out of Protocol=0 without losing credentials
+  var oldP=p;
+  try{
+   string migXml=Path.Combine(Path.GetDirectoryName(file),"mig.xml");
+   var legacy=new Profile{Protocol=0,Url="https://api.deepseek.com",Model="deepseek-flash",Secret="LEGACY_DS",DsSeparated=0};
+   using(var fs=File.Create(migXml))xml.Serialize(fs,legacy);
+   string savedFile=file;file=migXml;
+   try{Load();}finally{file=savedFile;}
+   if(p.Protocol!=10||p.DsUrl!="https://api.deepseek.com"||p.DsModel!="deepseek-flash"||p.DsSecret!="LEGACY_DS"||p.Url!=""||p.Secret!="")return 74;
+  }finally{p=oldP;}
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

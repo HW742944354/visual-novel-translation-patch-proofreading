@@ -13,7 +13,7 @@
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#0C1522" Width="186" Padding="12,26"><DockPanel>
 <StackPanel DockPanel.Dock="Top" Margin="12,0,0,30"><TextBlock FontSize="22" FontWeight="Bold"><Run Foreground="#5CD6F3">VN</Run>Translate</TextBlock><TextBlock Foreground="#738CA8" Margin="0,6" FontSize="12">视觉小说翻译助手</TextBlock></StackPanel>
-<TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.8.0</TextBlock>
+<TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.8.1</TextBlock>
 <StackPanel><Button Name="Library" Tag="游戏库" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE80F;</TextBlock><TextBlock>游戏库</TextBlock></StackPanel></Button><Button Name="ExtractPage" Tag="文本提取" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE8B7;</TextBlock><TextBlock>文本提取</TextBlock></StackPanel></Button><Button Name="TranslatePage" Tag="文本翻译" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE8C1;</TextBlock><TextBlock>文本翻译</TextBlock></StackPanel></Button><Button Name="Review" Tag="校对工作台" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE70F;</TextBlock><TextBlock>校对工作台</TextBlock></StackPanel></Button><Button Name="LivePage" Tag="实时翻译" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE7F4;</TextBlock><TextBlock>实时翻译</TextBlock></StackPanel></Button><Button Name="Settings" Tag="翻译设置" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE713;</TextBlock><TextBlock>翻译设置</TextBlock></StackPanel></Button></StackPanel></DockPanel></Border>
 <DockPanel Margin="26,20,26,16">
 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,15"><TextBlock Name="ModelLabel" DockPanel.Dock="Right" FontSize="13" Foreground="#91BFDB" VerticalAlignment="Center"/><TextBlock Name="Heading" FontSize="24" FontWeight="Bold"/></DockPanel>
@@ -104,7 +104,7 @@
 </DataGrid.Columns></DataGrid>
 </DockPanel>
 <ScrollViewer Name="LiveScroll" VerticalScrollBarVisibility="Auto"><StackPanel Name="LivePanel">
-<Border Background="#162436" CornerRadius="6" Padding="10,7" Margin="0,0,0,10"><WrapPanel VerticalAlignment="Center"><TextBlock VerticalAlignment="Center" Foreground="#87D4F5" FontWeight="Bold" Margin="0,0,8,0" Text="快捷切换"/><ComboBox Name="LiveEngineQuick" Width="220" Margin="0,2,8,2"><ComboBoxItem Tag="0">在线 API · OpenAI 兼容</ComboBoxItem><ComboBoxItem Tag="1">在线 API · Claude</ComboBoxItem><ComboBoxItem Tag="2">在线 API · Gemini</ComboBoxItem><ComboBoxItem Tag="5">在线引擎 · Google 翻译</ComboBoxItem><ComboBoxItem Tag="6">在线引擎 · MyMemory</ComboBoxItem><ComboBoxItem Tag="7">在线引擎 · DeepL API</ComboBoxItem><ComboBoxItem Tag="8">在线引擎 · LibreTranslate</ComboBoxItem><ComboBoxItem Tag="9">在线引擎 · Python 扩展</ComboBoxItem><ComboBoxItem Tag="3">离线翻译 · Argos 本地模型</ComboBoxItem></ComboBox><ComboBox Name="LiveDirQuick" Width="125" Margin="0,2,8,2"><ComboBoxItem Tag="auto-zh">自动 → 简中</ComboBoxItem><ComboBoxItem Tag="ja-zh">日语 → 简中</ComboBoxItem><ComboBoxItem Tag="en-zh">英语 → 简中</ComboBoxItem><ComboBoxItem Tag="zh-ja">简中 → 日语</ComboBoxItem><ComboBoxItem Tag="zh-en">简中 → 英语</ComboBoxItem><ComboBoxItem Tag="ja-en">日语 → 英语</ComboBoxItem><ComboBoxItem Tag="en-ja">英语 → 日语</ComboBoxItem></ComboBox><TextBlock VerticalAlignment="Center" Foreground="#8CA9C7" FontSize="12" Text="切换立即无感热切，不断开 HOOK"/></WrapPanel></Border>
+<Border Background="#162436" CornerRadius="6" Padding="10,7" Margin="0,0,0,10"><WrapPanel VerticalAlignment="Center"><TextBlock VerticalAlignment="Center" Foreground="#87D4F5" FontWeight="Bold" Margin="0,0,8,0" Text="快捷切换"/><ComboBox Name="LiveEngineQuick" Width="235" Margin="0,2,8,2"><ComboBoxItem Tag="10">在线 API · DeepSeek（独立）</ComboBoxItem><ComboBoxItem Tag="0">在线 API · OpenAI 兼容</ComboBoxItem><ComboBoxItem Tag="1">在线 API · Claude</ComboBoxItem><ComboBoxItem Tag="2">在线 API · Gemini</ComboBoxItem><ComboBoxItem Tag="5">在线引擎 · Google 翻译</ComboBoxItem><ComboBoxItem Tag="6">在线引擎 · MyMemory</ComboBoxItem><ComboBoxItem Tag="7">在线引擎 · DeepL API</ComboBoxItem><ComboBoxItem Tag="8">在线引擎 · LibreTranslate</ComboBoxItem><ComboBoxItem Tag="9">在线引擎 · Python 扩展</ComboBoxItem><ComboBoxItem Tag="3">离线翻译 · Argos 本地模型</ComboBoxItem></ComboBox><ComboBox Name="LiveDirQuick" Width="125" Margin="0,2,8,2"><ComboBoxItem Tag="auto-zh">自动 → 简中</ComboBoxItem><ComboBoxItem Tag="ja-zh">日语 → 简中</ComboBoxItem><ComboBoxItem Tag="en-zh">英语 → 简中</ComboBoxItem><ComboBoxItem Tag="zh-ja">简中 → 日语</ComboBoxItem><ComboBoxItem Tag="zh-en">简中 → 英语</ComboBoxItem><ComboBoxItem Tag="ja-en">日语 → 英语</ComboBoxItem><ComboBoxItem Tag="en-ja">英语 → 日语</ComboBoxItem></ComboBox><TextBlock VerticalAlignment="Center" Foreground="#8CA9C7" FontSize="12" Text="切换立即无感热切，不断开 HOOK"/></WrapPanel></Border>
 <TextBlock Text="选择对白来源" FontSize="17" FontWeight="Bold"/>
 <TextBlock Margin="0,6" Foreground="#A1BCD6" Text="OCR 读取窗口图像，HOOK 读取游戏文字。请选择一种，再开始监听。"/>
 <WrapPanel><Button Name="Bind" Content="OCR · 窗口识别"/><Button Name="HookMode" Content="HOOK · 文本提取"/></WrapPanel>
@@ -146,13 +146,14 @@
 <ScrollViewer Name="ConfigScroll" VerticalScrollBarVisibility="Auto"><StackPanel Name="Config">
 <TextBlock Text="翻译引擎" FontWeight="Bold" Foreground="#9EDBFF" Margin="0,0,0,6"/>
 <ComboBox Name="Protocol" Padding="8" Margin="0,0,0,10">
-<ComboBoxItem Tag="0">在线 API · OpenAI 兼容（DeepSeek / OpenAI / Ollama / 自定义）</ComboBoxItem>
+<ComboBoxItem Tag="10">在线 API · DeepSeek（官方独立配置 · 与 OpenAI 分离）</ComboBoxItem>
+<ComboBoxItem Tag="0">在线 API · OpenAI 兼容（OpenAI / Ollama / 硅基流动 / 自定义）</ComboBoxItem>
 <ComboBoxItem Tag="1">在线 API · Claude（Anthropic Messages）</ComboBoxItem>
 <ComboBoxItem Tag="2">在线 API · Gemini（Google GenerateContent）</ComboBoxItem>
 <ComboBoxItem Tag="5">在线翻译引擎 · Google 翻译（gtx · 免密钥）</ComboBoxItem>
 <ComboBoxItem Tag="6">在线翻译引擎 · MyMemory（免密钥）</ComboBoxItem>
-<ComboBoxItem Tag="7">在线翻译引擎 · DeepL API（需密钥）</ComboBoxItem>
-<ComboBoxItem Tag="8">在线翻译引擎 · LibreTranslate（自定义端点）</ComboBoxItem>
+<ComboBoxItem Tag="7">在线翻译引擎 · DeepL API（独立密钥）</ComboBoxItem>
+<ComboBoxItem Tag="8">在线翻译引擎 · LibreTranslate（独立端点）</ComboBoxItem>
 <ComboBoxItem Tag="9">在线翻译引擎 · Python 扩展（deep-translator · 需安装）</ComboBoxItem>
 <ComboBoxItem Tag="3">离线翻译 · Argos 本地模型（英 / 日 / 中互译 · 需安装）</ComboBoxItem>
 </ComboBox>
@@ -174,12 +175,12 @@
 <TextBlock Name="ArgosStatus" Foreground="#DCEBFA" FontSize="12" Margin="0,0,0,6" TextWrapping="Wrap"/>
 <WrapPanel Margin="0,0,0,8"><Button Name="MtEn" Content="安装英中包"/><Button Name="MtJa" Content="安装日中包（含英中）"/><Button Name="MtRev" Content="安装中英/中日反向包" Background="#137F70"/></WrapPanel>
 <DockPanel Margin="0,4,0,4"><Button Name="InstallOnlineMt" DockPanel.Dock="Right" Content="安装在线翻译扩展" Background="#8A5A19"/><TextBlock Name="OnlineMtStatus" VerticalAlignment="Center" Foreground="#DCEBFA" FontSize="12" TextWrapping="Wrap"/></DockPanel>
-<StackPanel Name="OnlineMtSubPanel" Orientation="Horizontal" Margin="0,4,0,0" Visibility="Collapsed"><TextBlock VerticalAlignment="Center" Foreground="#9EDBFF" Margin="0,0,8,0" Text="Python 扩展子引擎"/><ComboBox Name="OnlineMtSub" Width="240"><ComboBoxItem>Google（deep-translator）</ComboBoxItem><ComboBoxItem>MyMemory（deep-translator）</ComboBoxItem><ComboBoxItem>PONS（词汇 / 短句）</ComboBoxItem><ComboBoxItem>Linguee（词汇 / 短句）</ComboBoxItem><ComboBoxItem>LibreTranslate（deep-translator）</ComboBoxItem></ComboBox></StackPanel>
+<StackPanel Name="OnlineMtSubPanel" Orientation="Horizontal" Margin="0,4,0,0" Visibility="Collapsed"><TextBlock VerticalAlignment="Center" Foreground="#9EDBFF" Margin="0,0,8,0" Text="Python 扩展子引擎"/><ComboBox Name="OnlineMtSub" Width="280"><ComboBoxItem>Google（易触发 429 限流）</ComboBoxItem><ComboBoxItem>MyMemory（稳定免密钥 · 推荐）</ComboBoxItem><ComboBoxItem>PONS（网页已改版 · 暂不可用）</ComboBoxItem><ComboBoxItem>Linguee（仅单词 / 短语词典）</ComboBoxItem><ComboBoxItem>LibreTranslate（需自建地址或 Key）</ComboBoxItem></ComboBox></StackPanel>
 </StackPanel></Expander>
 <Expander Name="CloudSettings" Header="在线服务、预设与密钥" IsExpanded="True"><StackPanel>
-<WrapPanel Margin="0,2,0,8"><TextBlock VerticalAlignment="Center" Foreground="#9EDBFF" Margin="0,0,8,0" Text="服务商快捷预设"/><ComboBox Name="ApiPreset" Width="280"><ComboBoxItem>— 选择预设自动填入地址与模型 —</ComboBoxItem><ComboBoxItem>DeepSeek（OpenAI 兼容）</ComboBoxItem><ComboBoxItem>OpenAI（GPT-4o mini）</ComboBoxItem><ComboBoxItem>Anthropic Claude</ComboBoxItem><ComboBoxItem>Google Gemini</ComboBoxItem><ComboBoxItem>Ollama 本地大模型（11434）</ComboBoxItem><ComboBoxItem>llama.cpp 本地服务（8080）</ComboBoxItem><ComboBoxItem>硅基流动 SiliconFlow</ComboBoxItem><ComboBoxItem>DeepL API（Free 免费版）</ComboBoxItem><ComboBoxItem>DeepL API（Pro 专业版）</ComboBoxItem><ComboBoxItem>LibreTranslate 本地（5000）</ComboBoxItem></ComboBox></WrapPanel>
+<WrapPanel Margin="0,2,0,8"><TextBlock VerticalAlignment="Center" Foreground="#9EDBFF" Margin="0,0,8,0" Text="服务商快捷预设"/><ComboBox Name="ApiPreset" Width="280"><ComboBoxItem>— 仅用于 OpenAI 兼容 / 其他服务 —</ComboBoxItem><ComboBoxItem>OpenAI（GPT-4o mini）</ComboBoxItem><ComboBoxItem>Anthropic Claude</ComboBoxItem><ComboBoxItem>Google Gemini</ComboBoxItem><ComboBoxItem>Ollama 本地大模型（11434）</ComboBoxItem><ComboBoxItem>llama.cpp 本地服务（8080）</ComboBoxItem><ComboBoxItem>硅基流动 SiliconFlow</ComboBoxItem><ComboBoxItem>DeepL API（Free 免费版）</ComboBoxItem><ComboBoxItem>DeepL API（Pro 专业版）</ComboBoxItem><ComboBoxItem>LibreTranslate 本地（5000）</ComboBoxItem></ComboBox></WrapPanel>
 <TextBlock Name="AddressHint" Text="服务根地址" TextWrapping="Wrap" Foreground="#A1BCD6" FontSize="12"/><TextBox Name="Url"/>
-<TextBlock Text="API Key   /   留空沿用同一地址的密钥，切换地址时自动清除"/><PasswordBox Name="Key" Padding="9" Margin="0,6"/><CheckBox Name="ClearKey" Content="清除已保存的密钥" Margin="0,0,0,10"/><TextBlock Text="模型名称（仅在线 LLM API 使用）"/><TextBox Name="Model"/>
+<TextBlock Name="KeyStatusHint" Text="API Key" Foreground="#87D4F5" FontSize="12" Margin="0,0,0,2"/><TextBlock Text="API Key   /   留空沿用当前通道同一地址的密钥（DeepSeek / DeepL / LibreTranslate 各自独立保存）" FontSize="12" Foreground="#B5C9E1"/><PasswordBox Name="Key" Padding="9" Margin="0,6"/><CheckBox Name="ClearKey" Content="清除当前通道已保存的密钥" Margin="0,0,0,10"/><TextBlock Text="模型名称（仅在线 LLM API 使用）"/><TextBox Name="Model"/>
 </StackPanel></Expander>
 <Expander Name="AdvancedSettings" Header="高级参数 · 备用模型、翻译偏好、温度、超时与流式"><StackPanel>
 <TextBlock Text="同一服务备用模型（可选，限流或服务故障时再请求一次）"/><TextBox Name="Backup"/>
@@ -188,7 +189,7 @@
 <WrapPanel Margin="0,0,0,8" VerticalAlignment="Center">
 <TextBlock VerticalAlignment="Center" Text="采样温度 (0–1.5)" Margin="0,0,6,0"/><TextBox Name="Temperature" Width="64" Margin="0,0,16,0" Padding="6"/>
 <TextBlock VerticalAlignment="Center" Text="超时秒数 (5–180)" Margin="0,0,6,0"/><TextBox Name="TimeoutSec" Width="64" Margin="0,0,16,0" Padding="6"/>
-<CheckBox Name="UseStream" IsChecked="True" Content="启用流式输出（OpenAI 兼容）" VerticalAlignment="Center" Margin="0,0,16,0"/>
+<CheckBox Name="UseStream" IsChecked="True" Content="启用流式输出（DeepSeek / OpenAI 兼容）" VerticalAlignment="Center" Margin="0,0,16,0"/>
 </WrapPanel>
 <TextBlock Text="每次启动的请求上限（0 为不限）"/><TextBox Name="Limit" Width="120" HorizontalAlignment="Left"/>
 </StackPanel></Expander>

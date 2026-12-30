@@ -38,8 +38,8 @@ static class Memory {
   try{
    Check(result);
    Run(db,"CREATE TABLE IF NOT EXISTS translations(endpoint TEXT,model TEXT,prompt TEXT,source TEXT,target TEXT,PRIMARY KEY(endpoint,model,prompt,source))");
-   if(output==null)return Run(db,"SELECT target FROM translations WHERE endpoint=? AND model=? AND prompt=? AND source=?",p.Url,p.MemoryScope+(p.CacheKeyPrefix??"")+(p.Protocol==0?"":p.Protocol+"|")+p.Model,p.Prompt,input);
-   return Run(db,"INSERT OR REPLACE INTO translations VALUES(?,?,?,?,?)",p.Url,p.MemoryScope+(p.CacheKeyPrefix??"")+(p.Protocol==0?"":p.Protocol+"|")+p.Model,p.Prompt,input,output);
+   if(output==null)return Run(db,"SELECT target FROM translations WHERE endpoint=? AND model=? AND prompt=? AND source=?",p.Url,p.MemoryScope+(p.CacheKeyPrefix??"")+(p.Protocol==0||p.Protocol==10?"":p.Protocol+"|")+p.Model,p.Prompt,input);
+   return Run(db,"INSERT OR REPLACE INTO translations VALUES(?,?,?,?,?)",p.Url,p.MemoryScope+(p.CacheKeyPrefix??"")+(p.Protocol==0||p.Protocol==10?"":p.Protocol+"|")+p.Model,p.Prompt,input,output);
   }finally{if(db!=IntPtr.Zero)sqlite3_close(db);}
  }
 }
@@ -89,7 +89,7 @@ partial class App {
  }
  internal static bool IsOfflineMode {get{return p!=null&&IsOfflineProtocol(p.Protocol);}}
  static async Task<string> RequestStream(Profile config,string input,Action<string> onDelta,CancellationToken ct){
-  if(config.Protocol!=0||!config.UseStream)return await Request(config,input,false,ct);
+  if((config.Protocol!=0&&config.Protocol!=10)||!config.UseStream)return await Request(config,input,false,ct);
   if(IsOfflineMode)throw new OperationCanceledException("已切换至离线模式，已拦截旧在线请求。");
   EnsureTls();
   Uri address;
@@ -260,9 +260,11 @@ partial class App {
   if(!int.TryParse(Box("Limit").Text,out limit)||limit<0){Say("请求上限必须为非负整数。");return false;}
   if(!double.TryParse(Box("Temperature").Text,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out temp)||temp<0||temp>1.5){Say("采样温度须在 0.0 到 1.5 之间。");return false;}
   if(!int.TryParse(Box("TimeoutSec").Text,out timeoutSec)||timeoutSec<5||timeoutSec>180){Say("超时秒数须在 5 到 180 之间。");return false;}
-  int oldLimit=p.RequestLimit,oldProto=p.Protocol,oldSrc=p.SourceLang,oldDst=p.TargetLang,oldCfg=p.LangConfigured,oldSub=p.OnlineMtSub,oldTo=p.RequestTimeoutSec;
+  int oldLimit=p.RequestLimit,oldProto=p.Protocol,oldSrc=p.SourceLang,oldDst=p.TargetLang,oldCfg=p.LangConfigured,oldSub=p.OnlineMtSub,oldTo=p.RequestTimeoutSec,oldSep=p.DsSeparated;
   double oldTemp=p.Temperature;bool oldStream=p.UseStream;
   string oldUrl=p.Url,oldSecret=p.Secret,oldModel=p.Model,oldBackup=p.BackupModel,oldPrompt=p.Prompt;
+  string oldDsUrl=p.DsUrl,oldDsModel=p.DsModel,oldDsBackup=p.DsBackupModel,oldDsSecret=p.DsSecret;
+  string oldDlUrl=p.DeepLUrl,oldDlSecret=p.DeepLSecret,oldLbUrl=p.LibreUrl,oldLbSecret=p.LibreSecret;
   string url=Box("Url").Text.Trim().TrimEnd('/');
   var key=Get<PasswordBox>("Key");
   bool profileChanged=false,savedOk=false;
@@ -273,24 +275,38 @@ partial class App {
   int nextSub=Math.Max(0,Math.Min(OnlineMt.SubEngines.Length-1,Get<ComboBox>("OnlineMtSub").SelectedIndex));
   bool nextStream=Get<CheckBox>("UseStream").IsChecked==true;
   string nextModel=Box("Model").Text.Trim(),nextBackup=Box("Backup").Text.Trim(),nextPrompt=Box("Prompt").Text;
+  string slotUrl,slotModel,slotBackup,slotSecret;
+  ReadActiveSlot(p,nextProto,out slotUrl,out slotModel,out slotBackup,out slotSecret);
+  bool writesSlot=IsLlmProtocol(nextProto)||nextProto==7||nextProto==8||(nextProto==9&&OnlineMt.SubEngineId(nextSub)=="libre");
   try{
-   string entered=key.Password.Trim();
-   string secret=entered.Length>0?Protect(entered,url):Get<CheckBox>("ClearKey").IsChecked==true?"":url==p.Url?p.Secret:"";
-   profileChanged=p.Protocol!=nextProto||url!=p.Url||p.Model!=nextModel||secret!=oldSecret||nextBackup!=oldBackup||nextPrompt!=oldPrompt||
+   string secret=slotSecret;
+   if(writesSlot){
+    if(nextProto==10&&url=="")url="https://api.deepseek.com";
+    if(nextProto==10&&nextModel=="")nextModel="deepseek-flash";
+    if(nextProto==8&&url=="")url="http://127.0.0.1:5000";
+    string entered=key.Password.Trim();
+    secret=entered.Length>0?Protect(entered,url):Get<CheckBox>("ClearKey").IsChecked==true?"":url==slotUrl?slotSecret:"";
+    WriteActiveSlot(p,nextProto,url,nextModel,nextBackup,secret);
+   }
+   bool slotChanged=writesSlot&&(url!=slotUrl||nextModel!=slotModel||nextBackup!=slotBackup||secret!=slotSecret);
+   profileChanged=oldProto!=nextProto||slotChanged||oldPrompt!=nextPrompt||
     oldSrc!=nextSrc||oldDst!=nextDst||oldSub!=nextSub||Math.Abs(oldTemp-temp)>0.001||oldTo!=timeoutSec||oldStream!=nextStream;
-   p.RequestLimit=limit;p.Protocol=nextProto;p.BackupModel=nextBackup;
-   p.Url=url;p.Secret=secret;p.Model=nextModel;p.Prompt=nextPrompt;
+   p.RequestLimit=limit;p.Protocol=nextProto;p.Prompt=nextPrompt;p.DsSeparated=1;
    p.SourceLang=nextSrc;p.TargetLang=nextDst;p.LangConfigured=1;p.OnlineMtSub=nextSub;
    p.Temperature=temp;p.RequestTimeoutSec=timeoutSec;p.UseStream=nextStream;
    Capture();
    if(!Save()){
     p.RequestLimit=oldLimit;p.Protocol=oldProto;p.Url=oldUrl;p.Secret=oldSecret;p.Model=oldModel;p.BackupModel=oldBackup;p.Prompt=oldPrompt;
+    p.DsUrl=oldDsUrl;p.DsModel=oldDsModel;p.DsBackupModel=oldDsBackup;p.DsSecret=oldDsSecret;
+    p.DeepLUrl=oldDlUrl;p.DeepLSecret=oldDlSecret;p.LibreUrl=oldLbUrl;p.LibreSecret=oldLbSecret;p.DsSeparated=oldSep;
     p.SourceLang=oldSrc;p.TargetLang=oldDst;p.LangConfigured=oldCfg;p.OnlineMtSub=oldSub;p.Temperature=oldTemp;p.RequestTimeoutSec=oldTo;p.UseStream=oldStream;
     UpdateModelBadge();return false;
    }
    savedOk=true;savedSecret=secret;
   }catch(Exception){
    p.RequestLimit=oldLimit;p.Protocol=oldProto;p.Url=oldUrl;p.Secret=oldSecret;p.Model=oldModel;p.BackupModel=oldBackup;p.Prompt=oldPrompt;
+   p.DsUrl=oldDsUrl;p.DsModel=oldDsModel;p.DsBackupModel=oldDsBackup;p.DsSecret=oldDsSecret;
+   p.DeepLUrl=oldDlUrl;p.DeepLSecret=oldDlSecret;p.LibreUrl=oldLbUrl;p.LibreSecret=oldLbSecret;p.DsSeparated=oldSep;
    p.SourceLang=oldSrc;p.TargetLang=oldDst;p.LangConfigured=oldCfg;p.OnlineMtSub=oldSub;p.Temperature=oldTemp;p.RequestTimeoutSec=oldTo;p.UseStream=oldStream;
    UpdateModelBadge();Say("密钥保存失败，请检查 Windows 用户环境。");return false;
   }
@@ -305,12 +321,13 @@ partial class App {
     if(p.Protocol!=9&&oldProto==9)OnlineMt.ReleaseIdle();
    }
    RefreshEngineStatus();
+   LoadActiveSlotToUi(p.Protocol);
    SyncQuickSelectors();
    UpdateModelBadge();
    key.Clear();Get<CheckBox>("ClearKey").IsChecked=false;
    string keyHint=IsOfflineProtocol(p.Protocol)?"离线模式无需密钥":
-    (p.Protocol==5||p.Protocol==6)?"免密钥直连引擎":
-    (savedSecret==""?"未配置密钥":"密钥由 Windows 当前用户保护");
+    (p.Protocol==5||p.Protocol==6||(p.Protocol==9&&OnlineMt.SubEngineId(p.OnlineMtSub)!="libre"))?"免密钥直连引擎":
+    (savedSecret==""?"未配置密钥":"密钥由 Windows 当前用户保护（独立槽位）");
    Say((hotSwitched?"已热切监听配置（未断开 HOOK）· ":"")+"已保存 · "+ProtocolShortLabel(p.Protocol)+" · "+keyHint);
    return true;
   }

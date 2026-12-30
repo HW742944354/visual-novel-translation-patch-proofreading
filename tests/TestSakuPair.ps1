@@ -22,9 +22,10 @@ for($i=0;$i -lt $journal.Rows.Count;$i++){
  $ok++
  if($r.Target -match '[一-龥]'){$paired++;if($value -eq $r.Target){$identical++}}
  if($online -lt $OnlineSamples -and $r.Text.Length -gt 25){
-  if($p.Url -ne 'https://api.deepseek.com' -or $p.Protocol -ne 0){throw 'Expected saved DeepSeek profile'}
-  $p.BackupModel=''
-  $result=$request.Invoke($null,@($p,[string]$r.Text,$false)).GetAwaiter().GetResult()
+  if(($p.Protocol -ne 0 -and $p.Protocol -ne 10) -or (($p.Protocol -eq 10 -and $p.DsUrl -ne 'https://api.deepseek.com') -or ($p.Protocol -eq 0 -and $p.Url -ne 'https://api.deepseek.com'))){throw 'Expected saved DeepSeek profile'}
+  $cfg=$p.TranslationProfile($p.Prompt)
+  $cfg.BackupModel=''
+  $result=$request.Invoke($null,@($cfg,[string]$r.Text,$false)).GetAwaiter().GetResult()
   if($result -notmatch '[一-龥]'){throw 'Invalid API translation'}
   $online++
  }
