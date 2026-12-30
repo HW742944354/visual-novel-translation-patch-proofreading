@@ -219,6 +219,8 @@ partial class App {
  static bool Configure(){
   int limit;
   if(!int.TryParse(Box("Limit").Text,out limit)||limit<0){Say("上限必须为非负整数。");return false;}
+  int oldLimit=p.RequestLimit,oldProto=p.Protocol;
+  string oldUrl=p.Url,oldSecret=p.Secret,oldModel=p.Model,oldBackup=p.BackupModel,oldPrompt=p.Prompt;
   p.RequestLimit=limit;
   string url=Box("Url").Text.Trim().TrimEnd('/');
   var key=Get<PasswordBox>("Key");
@@ -228,19 +230,26 @@ partial class App {
    int nextProto=Get<ComboBox>("Protocol").SelectedIndex;
    string nextModel=Box("Model").Text.Trim();
    bool endpointChanged=p.Protocol!=nextProto||url!=p.Url||p.Model!=nextModel;
-   if(endpointChanged||p.Prompt!=Box("Prompt").Text)Box("Output").Clear();
    p.Protocol=nextProto;p.BackupModel=Box("Backup").Text.Trim();
    p.Url=url;p.Secret=secret;p.Model=nextModel;p.Prompt=Box("Prompt").Text;
+   Capture();
+   if(!Save()){
+    p.RequestLimit=oldLimit;p.Protocol=oldProto;p.Url=oldUrl;p.Secret=oldSecret;p.Model=oldModel;p.BackupModel=oldBackup;p.Prompt=oldPrompt;
+    UpdateModelBadge();return false;
+   }
+   if(endpointChanged||oldPrompt!=p.Prompt)Box("Output").Clear();
    bool stoppedLive=false;
    if(endpointChanged&&(IsListening||liveProfile!=null)){
     StopLive();liveProfile=null;fastMemory.Clear();DisplayFast("");stoppedLive=true;
    }
    UpdateModelBadge();
-   Capture();if(!Save())return false;
    key.Clear();Get<CheckBox>("ClearKey").IsChecked=false;
    Say((stoppedLive?"已停止旧监听并失效旧配置 · ":"")+(secret==""?"已保存 · 未配置密钥":"已保存 · 密钥由 Windows 当前用户保护"));
    return true;
-  }catch(Exception){Say("密钥保存失败，请检查 Windows 用户环境。");return false;}
+  }catch(Exception){
+   p.RequestLimit=oldLimit;p.Protocol=oldProto;p.Url=oldUrl;p.Secret=oldSecret;p.Model=oldModel;p.BackupModel=oldBackup;p.Prompt=oldPrompt;
+   UpdateModelBadge();Say("密钥保存失败，请检查 Windows 用户环境。");return false;
+  }
  }
  static async Task Translate(bool test,bool manual){
   var input=Box("Input");var output=Box("Output");

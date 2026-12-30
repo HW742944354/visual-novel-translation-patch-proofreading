@@ -6,6 +6,7 @@ using System.Windows.Markup;
 using System.Xml.Serialization;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.InteropServices;
 
 public class Profile { public bool OverlayClickThrough,SkipLiveConfirm,OverlayAutoFont=true,FastMtEnabled,SmartRole=true;
  public int FastMtEngine;
@@ -128,6 +129,24 @@ partial class App {
   };
   w.Closed+=delegate{UnregisterGlobalHotkeys();StopLive();HookEngine.Stop();FlushSession();if(fastOverlay!=null){SaveOverlayBounds();fastOverlay.Close();}if(overlay!=null){SaveOverlayBounds();overlay.Close();}Japanese.Close();RapidOcr.Close();};lines.SelectedIndex=0;ListGames();Page(0);
  }
+ static bool IsLowIntegrity(){
+  IntPtr tok=IntPtr.Zero;IntPtr buf=IntPtr.Zero;
+  try{
+   if(!OpenProcessToken(System.Diagnostics.Process.GetCurrentProcess().Handle,8,out tok))return false;
+   int len=0;GetTokenInformation(tok,25,IntPtr.Zero,0,out len);
+   if(len<=0)return false;
+   buf=Marshal.AllocHGlobal(len);
+   if(!GetTokenInformation(tok,25,buf,len,out len))return false;
+   IntPtr sid=Marshal.ReadIntPtr(buf);
+   int cnt=Marshal.ReadByte(sid,1);
+   int il=Marshal.ReadInt32(sid,8+4*(cnt-1));
+   return il<0x2000;
+  }catch{return false;}
+  finally{if(buf!=IntPtr.Zero)Marshal.FreeHGlobal(buf);if(tok!=IntPtr.Zero)CloseHandle(tok);}
+ }
+ [DllImport("advapi32.dll",SetLastError=true)] static extern bool OpenProcessToken(IntPtr h,uint acc,out IntPtr tok);
+ [DllImport("advapi32.dll",SetLastError=true)] static extern bool GetTokenInformation(IntPtr tok,int cls,IntPtr info,int len,out int ret);
+ [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
  [STAThread] static int Main(string[] args){
   EnsureTls();
   bool test=args.Length>0&&args[0]=="--test";
@@ -138,6 +157,11 @@ partial class App {
    }
    if(test)file=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString(),"test.xml");
    var app=new Application();Load();Init();
+   if(!test&&IsLowIntegrity()){
+    string warn="检测到当前程序正以低完整性级别运行（常见于从受沙盒保护的仓库 dist\\ 目录直接启动），无法写入 %LOCALAPPDATA%\\VNTranslate 下的配置与 SQLite 缓存。\n请使用安装版（%LOCALAPPDATA%\\Programs\\VNTranslate）或将便携包解压至普通目录后再启动。";
+    Say(warn.Replace("\n"," "));
+    MessageBox.Show(warn,"VNTranslate 权限提示",MessageBoxButton.OK,MessageBoxImage.Warning);
+   }
    if(test){
     w.Show();p.Games.Add("sample.exe");ListGames();Page(1);Box("Draft").Text="测试";
     Btn("Lock").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

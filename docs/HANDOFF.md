@@ -1,13 +1,16 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线：`v1.7.1`（`longlong/saku-flow`）
+# 当前基线：`v1.7.2`（`longlong/saku-flow`）
+
+- **低完整性故障闭环（2026-12-30）**：实机诊断确认 `dist\VNTranslate.exe` 因仓库目录继承 Codex 沙盒 `Low Mandatory Level` 标签（`IL=0x1000`）导致写 `profile.xml.tmp` 拒绝访问及 `SQLite 错误码 8`（`SQLITE_READONLY`）；现已不动仓库 ACL，安装至官方目录 **`%LOCALAPPDATA%\Programs\VNTranslate\VNTranslate.exe`**（`IL=0x2000`）并创建开始菜单快捷方式；同时在 `App.cs` 新增低完整性启动检测提示、`Translation.cs` 新增 `Save()` 失败完整回滚。
+- **验收边界提醒**：`v1.7.2` 尚未完成原计划《Saku Saku》实机 OCR/HOOK 连续正文、姓名、切换、暂停与重启验收（见 `ACCEPTANCE.md`），下一项按此继续实测。
 
 - **代码策略**：保留既有真实代码修复（显式来源选择、离线隔离、XP3 索引清点、双候选校对等），仅将产品/界面/安装包/文档版本号从 `2.0.0-preview.4` 回调至 **`1.7.1`**，并将 `scripts/install-mt.ps1` 补入 `VNTranslate-Portable.zip`。
 - **关键环境修复**：已将 `Argos` 离线翻译组件 `mt\`（533.2 MB，`ctranslate2 4.6.0` / `sentencepiece 0.2.1`，双模型 SHA256 校验通过）从 Codex MSIX `LocalCache` 同步至用户真实 `%LOCALAPPDATA%\VNTranslate\mt\`。
 - **`v1.7.1` 已验证（2026-12-30，本机隔离目录构建 · 含三轮 Codex CLI 复核整改）**：
   - 已修复：N1/N2（拆分 `CancelSpeakerRequest()` 防 HOOK 误取消 + 放行合法离线姓名翻译）、R1 协议 1/2 实时流路由回归（恢复 `config.Protocol != 0` 转交 `Request()`，补 Claude/Gemini 流式路由回归断言）、C1/C2 离线切换硬隔离（`Configure` 自动停监听 + 独立 `speakerCts`/`fastCts` + `Request`/`RequestStream`/`FastMt` 主备全拦截 + `CompareLine` 复核）、A1–A3 `Interlocked.Exchange` 并发保护 + 异常先 `taskkill /T` 再关管道 + 全程 60s 超时 + 全异常依赖检测 + `BAD_REQUEST` 归类 + ASCII JSON/UTF-8 编码 + Python/C# 双端乱码拦截、B2 工具与 venv 位数/`pip` 预检 + `.part` 校验后覆盖 + `.bak-*` 失败回滚、E1/E2 严格断言（`-MinExpected 150`、精确异常类型、3 路并发防串句、重启零残留）。
-  - `scripts/package.ps1`：`PASS`（SHA256：`Setup` `18C12650…` / `exe` `95E88C23…` / `Portable` `3722998F…`）
+  - `scripts/package.ps1`：`PASS`（`v1.7.2` SHA256：`Setup` `F4EE6653…` / `exe` `25C5C71C…` / `Portable` `333F1B96…`）
   - `tests/TestApi.ps1`（含 Claude/Gemini 流式路由回归）：`PASS`
   - `tests/TestOffline.ps1`（7 项严格检查 + 并发防串句 + 重启零残留）：`PASS`
   - `tests/TestSakuPair.ps1`（`-MinExpected 150` 严格零容忍，0 在线请求）：`Total 150 / Expected 150 / Skipped 0 / Chinese 150 / Review 0 / ElapsedMs 10251`

@@ -3,7 +3,15 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.7.1`（当前 · 退回重置并重新核验离线翻译基线）
+## `v1.7.2`（当前 · 低完整性启动检测、配置保存失败回滚与官方目录部署）
+
+- **根因定位**：仓库目录 `D:\学习\毕业设计\ai学习\视觉小说翻译,补丁及校对整合软件开发` 带有 Codex 沙盒写入的 `Mandatory Label\Low Mandatory Level:(OI)(CI)(NW)` 标签，导致从 `dist\` 直接双击启动的 `VNTranslate.exe` 继承 `IL=0x1000`（低完整性），无法写入 `IL=0x2000` 的 `%LOCALAPPDATA%\VNTranslate\`（表现为 `profile.xml.tmp` 访问被拒绝与 `SQLite 错误码 8` `SQLITE_READONLY`）。不改动仓库目录 ACL，改由官方安装路径 `%LOCALAPPDATA%\Programs\VNTranslate\VNTranslate.exe` 正常运行（`IL=0x2000`）。
+- **低完整性启动提示（`src/App.cs`）**：新增 `IsLowIntegrity()` 检测（`OpenProcessToken` / `GetTokenInformation`）；若程序以 `IL < 0x2000` 启动，立即在状态栏与弹窗明确提示安装至 `%LOCALAPPDATA%\Programs\VNTranslate` 或解压至普通目录。
+- **保存失败状态回滚（`src/Translation.cs`）**：`Configure()` 在 `Save()` 失败时完整回滚 `p.Protocol` / `p.Model` / `p.Url` / `p.Secret` / `p.BackupModel` / `p.Prompt` / `p.RequestLimit` 并恢复 `UpdateModelBadge()`，防止内存状态与磁盘配置不一致。
+- **文档提示（`README.md`、`docs/START.md`）**：补齐避免在受沙盒标记的仓库 `dist\` 直接启动的说明。
+- **验收诚实边界**：`ACCEPTANCE.md` 所列《Saku Saku》实机 OCR/HOOK 连续正文与姓名验收仍标为**待验收**，本次 `v1.7.2` 仅记录上述权限诊断与稳定性修复。
+
+## `v1.7.1`（退回重置并完成三轮复核收口）
 
 - **版本号回调**：保留现有代码与修复（不强推篡改 Git 历史），将 `Shell.xaml`、`Setup.cs`、`README.md`、`docs/START.md` 与发行物统一由 `2.0.0-preview.4` 回调至 **`1.7.1`**；后续按 `1.7.1 → 1.7.2 → 1.7.3 → 1.8.x → 1.9.x` 逐项实机确认通过后再晋升。
 - **本机离线运行环境补齐**：发现此前 `Argos` 离线引擎（`mt\`，533.2 MB）仅落在 Codex MSIX `LocalCache` 而未同步至用户真实 `%LOCALAPPDATA%\VNTranslate\mt\`；已完成同步并核验双模型 SHA256（`en_zh-1_9.zip` / `ja_en-1_1.zip`），同时将 `scripts/install-mt.ps1` 补入 `VNTranslate-Portable.zip` 便携包。

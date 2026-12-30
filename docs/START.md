@@ -1,6 +1,6 @@
-﻿# VNTranslate 1.7.1（逐版本验收中）
+﻿# VNTranslate 1.7.2（逐版本验收中）
 
-Windows 10/11 x64。解压到独立目录，运行 VNTranslate.exe。配置、对白与模型位于 %LOCALAPPDATA%\VNTranslate。请保护本地记录。
+Windows 10/11 x64。请将程序安装到 `%LOCALAPPDATA%\Programs\VNTranslate` 或解压便携包到桌面/普通目录后运行 `VNTranslate.exe`（勿在受沙盒保护的仓库 `dist\` 目录直接启动，否则可能因低完整性级别无法写入配置与缓存）。配置、对白与模型位于 `%LOCALAPPDATA%\VNTranslate`。请保护本地记录。
 
 1. 翻译设置 → 选择协议 → 保存并测试。英中离线安装需要 Python 3.12 x64、py、tar、curl 和联网。日语转译可能误译。在线模式会向所选服务发送文本，可能产生费用。
 2. 游戏库 → 添加游戏 → 实时翻译 → 显式选择来源。OCR 需框选对白并本地预览，HOOK 需启动游戏并选择正文线程。确认后开始监听。可选的 install-rapidocr.ps1 / install-ja.ps1 / install-hook.ps1 用于增强识别，先检查脚本内容和游戏规则。
