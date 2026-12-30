@@ -290,7 +290,10 @@ partial class App {
    if(IsBound||streamPath=="OCR"){value=FindFuzzyMemory(text);fuzzyHit=value!=null;}
    if(value==null)value=Memory.Access(Database,liveProfile,text,null);
   }
+  bool fromCache=true;long elapsedMs=0;
+  var recvSw=System.Diagnostics.Stopwatch.StartNew();
   if(value==null){
+   fromCache=false;
    LiveStatus("正在翻译…");
    var reqProfile=LiveRequestProfile(text);
    try{
@@ -307,6 +310,7 @@ partial class App {
    }
    Memory.Access(Database,liveProfile,text,value);
   }
+  recvSw.Stop();elapsedMs=recvSw.ElapsedMilliseconds;
   string lockedTarget;
   if(!fuzzyHit&&!StoreLine(text,value,false,out lockedTarget)&&lockedTarget!=null)value=lockedTarget;
   liveMemory[text]=value;
@@ -314,7 +318,7 @@ partial class App {
   if(recentLines.Count==0||OutlinedText.Similarity(recentLines[recentLines.Count-1],text)<0.90){
    recentLines.Add(text);if(recentLines.Count>2)recentLines.RemoveAt(0);
   }
-  Box("LiveTarget").Text=value;Display();LiveStatus("正在监听 · "+ProtocolShortLabel(liveProfile.Protocol)+(fuzzyHit?" · 相似复用":""));
+  Box("LiveTarget").Text=value;Display();LiveStatus("正在监听 · "+ProtocolShortLabel(liveProfile.Protocol)+(fuzzyHit?" · 相似复用":fromCache?" · 缓存命中":" · "+elapsedMs+" ms"));
  }
  static async void DispatchFastTranslate(string text,int id,CancellationToken ct){
   if(liveProfile==null)return;
@@ -401,6 +405,10 @@ partial class App {
    try{HookEngine.Attach(boundGame);}catch(Exception e){LiveStatus(e.Message);return;}
   }
   if(streamPath==null){LiveStatus("请先选择来源。");return;}
+  if(IsOfflineProtocol(p.Protocol)){
+   string preErr=Offline.CheckRouteReady(p.SourceLang,p.TargetLang);
+   if(preErr!=""){LiveStatus(preErr);return;}
+  }
   if(!p.SkipLiveConfirm&&MessageBox.Show(IsOfflineProtocol(p.Protocol)?"仅用本机离线模型（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），已禁用在线快译。":IsOnlineMtProtocol(p.Protocol)?"启动后，新识别且未缓存的对白会自动通过 "+ProtocolShortLabel(p.Protocol)+" 翻译。\n"+(IsBound?boundGame+" "+Box("Crop").Text:streamPath):"启动后，新识别且未缓存的对白会自动发送给 "+(p.Protocol==10?(p.DsUrl+" / "+p.DsModel):(p.Url+" / "+p.Model))+"（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），可能持续计费。只选择可信的游戏对白来源。\n"+(IsBound?boundGame+" "+Box("Crop").Text:streamPath),"实时翻译",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
   sessionGame=launch?Selected:null;
   if(launch&&!running.ContainsKey(Selected)){Launch();if(!running.ContainsKey(Selected))return;}

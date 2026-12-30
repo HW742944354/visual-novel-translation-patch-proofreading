@@ -1,7 +1,14 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线：`v1.8.1`（`longlong/saku-flow`）
+# 当前基线：`v1.8.2`（`longlong/saku-flow`）
+
+- **规划对齐、离线预检、实时延迟与验收脚本加固（2026-12-30，`v1.8.2`）**：
+  - 对齐 [ACCEPTANCE.md](ACCEPTANCE.md) 与 [ROADMAP-2.md](ROADMAP-2.md)（修复文档与 `v1.8.0`/`v1.8.1` 脱节），并写入 Codex CLI (`gpt-6.3-astra low`) 只读勘查得出的 **`v1.8.3`《三色绘恋》明文 XP3 精确改动表**（后续重度代码开发可优先派给 Codex 节省 Gemini 额度）。
+  - 代码加固：`Offline.CheckRouteReady` 启动前预检（区分运行时/单包/中转包/不支持方向）、`Live.cs` `Receive()` 实时耗时提示、`BuildSystemPrompt` 角括号保真指令、`TestRealHook.ps1` 补齐资源嵌入与 `-MinLines`/`-DurationSec`/`-Scene`/`dup`/`overflow`、`TestSakuSakuWindow.ps1` 兼容 `Protocol=10`。
+  - 实测基线：`Saku Saku` **`197` 条**（`HOOK=38` / `OCR=159` / `Locked=1` / `DuplicateSources=0`；注：历史角色名含早期残留 `乌玛:8` / `悠马悠马:2` / `澪澪:3`）：离线 **`197/197`**（`avg=89.7ms` / `p50=75ms` / `p90=146ms` / `max=1086ms`）；DeepSeek `Protocol=10` 抽样 `6/6`（`avg=2505.2ms` / `p90=2984ms`）。`sakusaku.exe` PID `19224`  probes 时最小化触发预期暂停保护。
+  - 全套隔离验证：`package.ps1`（`Setup` `3994525A…` / `exe` `565A97C0…` / `Portable` `5B2E0B1F…`）、`TestApi.ps1`、`TestOffline.ps1`（9 项）、`TestLauncher.ps1`（断言 1–75）、`TestSakuPair.ps1` `197/197 Review 0`。已直接关闭旧版并重启 `v1.8.2`。
+  - **下一步建议**：① 待用户还原《Saku Saku》窗口推进 5 句跑 `tests/TestRealHook.ps1` 完成 `v1.8.2` 实机 `HOOK` 收口；② 直接推进 **`v1.8.3`《三色绘恋》明文 XP3 编码回写 + KAG 去噪**（详表见 `docs/ROADMAP-2.md`）。
 
 - **DeepSeek 独立分离、多通道配置槽隔离与在线扩展报错修复（2026-12-30，`v1.8.1`）**：
   - 实测诊断 `v1.8.0` 报错：`deep-translator 1.11.4` 的 `google`（`TooManyRequests`）、`pons`（`AttributeError` 网页改版）、`libre`（`ApiKeyException` 公共站需密钥）报错；且 `DeepSeek` 与 `OpenAI`/`DeepL`/`Libre` 共用 `Url/Model/Secret` 槽位。

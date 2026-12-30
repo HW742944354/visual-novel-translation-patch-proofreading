@@ -54,9 +54,10 @@ if($Offline){
 if($Online){
     $app.GetMethod('Load',$f).Invoke($null,$null)
     $p=$app.GetField('p',$f).GetValue($null)
-    if([string]::IsNullOrWhiteSpace($p.Url) -or [string]::IsNullOrWhiteSpace($p.Model)){throw 'API profile not configured'}
-    $translated=($app.GetMethods($f)|Where-Object {$_.Name -eq 'Request' -and $_.GetParameters().Length -eq 3}).Invoke($null,@($p,$line,$false)).GetAwaiter().GetResult()
+    $cfg=$p.TranslationProfile($p.Prompt)
+    if([string]::IsNullOrWhiteSpace($cfg.Url) -or [string]::IsNullOrWhiteSpace($cfg.Model)){throw 'API profile not configured'}
+    $translated=($app.GetMethods($f)|Where-Object {$_.Name -eq 'Request' -and $_.GetParameters().Length -eq 3}).Invoke($null,@($cfg,$line,$false)).GetAwaiter().GetResult()
     if([string]::IsNullOrWhiteSpace($translated)){throw 'Empty online translation'}
-    "Online translation ok: targetLength=$($translated.Length) endpoint=$($p.Url)"
+    "Online translation ok: targetLength=$($translated.Length) endpoint=$($cfg.Url) model=$($cfg.Model)"
 }
 'PASS: real-window capture and English OCR verified (no game text emitted)'

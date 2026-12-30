@@ -85,7 +85,7 @@ partial class App {
  static string BuildSystemPrompt(Profile config,bool test){
   if(test)return "Reply OK.";
   string dir=Lang.PromptInstruction(config.SourceLang,config.TargetLang);
-  return "Translate the user text. Return only the translation. "+(dir.Length>0?dir+" ":"")+config.Prompt;
+  return "Translate the user text. Return only the translation. Preserve outer brackets like 「」/『』 when present. "+(dir.Length>0?dir+" ":"")+config.Prompt;
  }
  internal static bool IsOfflineMode {get{return p!=null&&IsOfflineProtocol(p.Protocol);}}
  static async Task<string> RequestStream(Profile config,string input,Action<string> onDelta,CancellationToken ct){

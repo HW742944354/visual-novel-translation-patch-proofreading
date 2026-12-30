@@ -297,6 +297,8 @@ partial class App {
    try{Load();}finally{file=savedFile;}
    if(p.Protocol!=10||p.DsUrl!="https://api.deepseek.com"||p.DsModel!="deepseek-flash"||p.DsSecret!="LEGACY_DS"||p.Url!=""||p.Secret!="")return 74;
   }finally{p=oldP;}
+  // Verify v1.8.2 offline preflight diagnostic differentiates unsupported directions cleanly
+  if(!Offline.CheckRouteReady(3,3).Contains("暂不支持")||Offline.CheckRouteReady(2,0)==null)return 75;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

@@ -32,6 +32,37 @@ static class Offline {
   foreach(var f in req)if(!ModelInstalled(f))return false;
   return true;
  }
+ public static string CheckRouteReady(int srcLang,int dstLang){
+  if(!RuntimeInstalled)return "离线运行环境未安装，请先到「翻译设置 → 可选组件管理」安装 Argos 离线包。";
+  srcLang=Lang.ClampSrc(srcLang);dstLang=Lang.ClampDst(dstLang);
+  string sc=Lang.SrcCode(srcLang),dc=Lang.DstCode(dstLang);
+  if(sc==dc)return "";
+  if(sc=="auto"){
+   if(dc=="zh"){
+    if(!ModelInstalled("translate-en_zh-1_9"))return "缺少离线英中模型包（translate-en_zh-1_9），请先在「翻译设置」点击「安装英中包」。";
+    return "";
+   }
+   if(dc=="en"){
+    if(!ModelInstalled("ja_en")&&!ModelInstalled("translate-zh_en-1_9"))return "自动检测→英语需至少安装日→英（ja_en）或中→英（translate-zh_en-1_9）模型包。";
+    return "";
+   }
+   if(dc=="ja"){
+    if(!ModelInstalled("en_ja"))return "自动检测→日语缺少中转包（en_ja），请先点击「安装中英/中日反向包」。";
+    return "";
+   }
+   return "离线 Argos 暂不支持自动检测→"+Lang.DstName(dstLang)+"，请切换在线 API 或在线翻译引擎。";
+  }
+  if(!Lang.IsSupportedArgosRoute(srcLang,dstLang))return "离线 Argos 暂不支持 "+Lang.PairLabel(srcLang,dstLang)+"，请切换为在线 API 或 Google/MyMemory。";
+  string r=Lang.PairKey(srcLang,dstLang);
+  var req=Lang.RequiredArgosFolders(r);
+  var missing=new List<string>();
+  foreach(var f in req)if(!ModelInstalled(f))missing.Add(f);
+  if(missing.Count>0){
+   string hint=missing.Contains("ja_en")?"安装日中包（含英中）":(missing.Contains("translate-zh_en-1_9")||missing.Contains("en_ja"))?"安装中英/中日反向包":"安装英中包";
+   return "缺少离线模型包（"+String.Join(" + ",missing)+"），请到「翻译设置 → 可选组件管理」点击「"+hint+"」。";
+  }
+  return "";
+ }
  static void KillTree(int pid){
   if(pid<=0)return;
   try{

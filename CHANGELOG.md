@@ -3,7 +3,22 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.8.1`（当前 · DeepSeek 独立分离、多通道配置槽隔离与在线扩展报错修复）
+## `v1.8.2`（当前 · 规划文档对齐、离线路线预检、延迟指标与 `HOOK` 验收脚本加固）
+
+- **规划文档对齐（`docs/ACCEPTANCE.md`、`docs/ROADMAP-2.md`）**：修正此前文档编号与实际 `v1.8.0`/`v1.8.1` 脱节的问题，归档已完成项，并落盘 Codex 只读勘查得出的 `v1.8.3`（《三色绘恋》明文 XP3 编码回写 + KAG 候选去噪）最小改动清单。
+- **离线路线预检与实时延迟（`src/Offline.cs`、`src/Live.cs`、`src/Translation.cs`）**：
+  - 新增 `Offline.CheckRouteReady(srcLang, dstLang)` 并在 `StartLive()` 启动前拦截缺失运行环境/单包/中转包/不支持方向，给出具体安装指引。
+  - `Receive()` 增加逐句耗时统计并在状态栏显示 `缓存命中` / `相似复用` / `xx ms`。
+  - LLM `BuildSystemPrompt` 补充外层 `「」`/`『』` 保真指令（回应抽样实测 DeepSeek 1/6 条丢角括号）。
+- **验收脚本加固（`tests/TestRealHook.ps1`、`tests/RealHook.cs`、`tests/TestSakuSakuWindow.ps1`）**：
+  - `TestRealHook.ps1` 补齐缺失资源嵌入，新增 `-MinLines` / `-DurationSec` / `-Scene` 参数，统计 `dup` / `overflow` 并显式设置 `SourceLang=2, TargetLang=0, LangConfigured=1`。
+  - `TestSakuSakuWindow.ps1` 兼容 `Protocol=10` 独立 DeepSeek 槽。
+- **本轮实测基线（`v1.8.2`）**：
+  - `Saku Saku` 对白库最新 **`197` 条**（`HOOK=38` / `OCR=159` / `Locked=1` / `DuplicateSources=0`）：离线 Argos **`197/197`**（`0` 错、`0` 丢角括号、`0` 长句漏译，`avg=89.7ms` / `p50=75ms` / `p90=146ms` / `max=1086ms`）；DeepSeek `Protocol=10` 抽样 `6/6`（`avg=2505.2ms` / `p90=2984ms`）。
+  - 实窗抓图探测时 `sakusaku.exe` PID `19224` 处于最小化，正确触发暂停保护；待还原游戏窗口推进 5 句完成 `TestRealHook.ps1` 连续验收。
+  - `scripts/package.ps1`：`PASS`（`Setup` `3994525A…` / `exe` `565A97C0…` / `Portable` `5B2E0B1F…`）；`TestApi.ps1`、`TestOffline.ps1`（9 项）、`TestLauncher.ps1`（断言 **1–75** + RapidOCR EN `99`/JA `100`）、`TestSakuPair.ps1` **`197/197 Review 0 ElapsedMs 13453`** 全部通过。
+
+## `v1.8.1`（DeepSeek 独立分离、多通道配置槽隔离与在线扩展报错修复）
 
 - **诊断实测出的 3 类问题**：
   1. **`deep-translator 1.11.4`（`Protocol=9`）报错**：实测 `google` 触发网页限流（`TooManyRequests`）、`pons` 因第三方网页改版损坏（`AttributeError`）、公共 `libretranslate` 强制 API Key（`ApiKeyException`），且默认 `OnlineMtSub=0`（Google）开箱易撞限流。
