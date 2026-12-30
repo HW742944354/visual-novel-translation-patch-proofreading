@@ -1,6 +1,6 @@
 ﻿# 1.8 至 2.0 路线图与实施方案
 
-当前基线：**`v1.8.4`**（分支 `longlong/saku-flow`）。严格遵循 [AGENTS.md](../AGENTS.md) 版本号红线：完整游戏实时翻译 + 真实明文原生补丁两主线全部通过并经用户同意前，严禁使用 `v2.0.0` 或任何 `2.x` 预发布号。
+当前基线：**`v1.8.5`**（分支 `longlong/saku-flow`）。严格遵循 [AGENTS.md](../AGENTS.md) 版本号红线：完整游戏实时翻译 + 真实明文原生补丁两主线全部通过并经用户同意前，严禁使用 `v2.0.0` 或任何 `2.x` 预发布号。
 
 参考设计：[LunaTranslator](https://github.com/HIllya51/LunaTranslator)（输入与翻译引擎分离）与 [Argos Translate](https://github.com/argosopentech/argos-translate)（SentencePiece + CTranslate2 CPU 推理，不打包权重）。
 
@@ -26,9 +26,14 @@
 - `src/mt_worker.py` / `src/Offline.cs` / `src/Batch.cs` 接入 `ctranslate2` `translate_batch` 批量推理（批内去重、角括号保留、单句超长错误隔离、断点续翻）。
 - 新增 `scripts/build-offline-patch.ps1` 无头补丁构建管线（多 XP3 隔离合并、`scenario-encodings.json` 保留、`.vnpatch` + 覆盖 `.xp3` + 无原文统计报告）。
 
-## `v1.8.5` 《三色绘恋》完整其他语言补丁构建与隔离实机闭环（下一步）
+## `v1.8.5` 《三色绘恋》`【角色名】` 修复与序章 97.87% 日文补丁（已完成）
 
-- 使用 `scripts/build-offline-patch.ps1` 在隔离目录先行构建 `scenario/prologue/` 验证速度、译质、`patch5.xp3` 覆盖加载与字体渲染（`fontcharset`），再扩展至全部纯中文剧情章节（`46,461` 条目标片段，不改动 `*_en/`、系统脚本或原 Steam 安装目录），并完成卸载回滚 SHA256 核验。
+- 修复行首 `【角色名】` 被 Argos 误转为 `[Name]` 的问题，增加 `VN_MT_THREADS` 与 `-CheckpointEvery`；序章 `zh→ja` 覆盖率由 **`92.27%` → `97.87%`**（`1,241 / 1,268`，`VALIDATION` `72 → 0`），生成 `patch5.xp3`（`7BE890EB…`）并在隔离硬链接副本 `F:\VNTranslate_Sanse_Ja_Test` 成功拉起游戏。
+
+## `v1.8.6` 全主线章节补丁构建、画面实测与回滚核验（下一步）
+
+- 由用户先在 `F:\VNTranslate_Sanse_Ja_Test` 点开序章确认日文字体渲染与对话/选项/存读档显示正常，以及还原《Saku Saku》窗口完成 `v1.8.2` `TestRealHook.ps1` 5 句连续验收。
+- 使用 `scripts/build-offline-patch.ps1` 按章分片并行跑完其余纯中文主线章节（`scenario/chapter1/`–`chapter5w/`、`scenario/side_chapter_winter.ks`，约 `45,193` 条；建议 4 路并行约 25 分钟），汇总生成全量 `.vnpatch` + `patch5.xp3` 并完成卸载回滚 SHA256 核验。
 
 ## `v1.9.x` 与 `v2.0.0`
 

@@ -3,7 +3,21 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.8.4`（当前 · 离线 `ctranslate2` 批处理加速与无头补丁构建管线）
+## `v1.8.5`（当前 · `【角色名】` 说话人防误转、`VALIDATION` 清零与《三色绘恋》序章 97.87% 日文补丁实测）
+
+- **真实脚本缺陷修复（`src/mt_worker.py`、`src/Offline.cs`，由龙龙 Codex 实现）**：
+  - 首轮实测《三色绘恋》`scenario/prologue/`（`1,268` 条，`zh→ja`）发现 `98` 条跳过项中有 **`90` 条（91.8%）**是行首 `【角色名】对白` 被 Argos `zh→en` 误转为 ASCII `[Name]` 触发 KAG 控制符校验。
+  - `OUTER_PAIRS` 新增 `('【','】')` 与 `('“','”')`；新增 `split_speaker_prefix` 在单句和批量两条链路中拆离行首 `【角色名】` 独立翻译并保真包裹；无源方括号时守卫式将误生 `[` / `]` 归位为 `「` / `」`；支持 `VN_MT_THREADS`（1–16，默认 4）调控线程数。
+- **补丁构建性能与统计（`scripts/build-offline-patch.ps1`）**：新增 `-CheckpointEvery`（默认 4，循环收尾强制落盘），报告新增 `sanitized` 与 `coveragePct`（零原文）。
+- **本轮验证通过（`v1.8.5`，隔离构建目录）**：
+  - `scripts/package.ps1`：`PASS`（`Setup` `15645936…` / `exe` `DA775DF3…` / `Portable` `EC26A4A6…`）
+  - `tests/TestOffline.ps1`（新增 `【小春】「早上好！」` 单句/批量 `zh-ja` 与 `zh-en` 验证）、`TestApi.ps1`、`TestPatchRoundtrip.ps1 -Offline`、`TestLauncher.ps1`（`Warm cache ms: 0.875186`）：全部 `PASS`
+  - **《三色绘恋》`scenario/prologue/` 日文补丁（`zh→ja`）复测对比**：
+    - `v1.8.4`：`1,170 / 1,268`（`92.27%`），`errors={"INVALID_OUTPUT":26,"VALIDATION":72}`，`165.94 s`
+    - **`v1.8.5`**：**`1,241 / 1,268`（`97.87%`）**，**`errors={"INVALID_OUTPUT":27}`（`VALIDATION` 从 `72` 降至 `0`）**，`sanitized=0`，`180.38 s`
+    - 产物：`tricolour-prologue-ja.vnpatch`（SHA256 `B13D97B9…`）、`patch5.xp3`（SHA256 `7BE890EB…`，`8/8` 份 `utf-16-le-bom`）。已写入隔离硬链接测试副本 `F:\VNTranslate_Sanse_Ja_Test\patch5.xp3`（未修改原 Steam 目录，成功拉起 `TricolourLovestory_chs.exe`）。
+
+## `v1.8.4`（离线 `ctranslate2` 批处理加速与无头补丁构建管线）
 
 - **离线批处理推理（`src/mt_worker.py`、`src/Offline.cs`、`src/Batch.cs`，由龙龙 Codex 实现）**：
   - `mt_worker.py` 保留单句协议兼容，新增 `["batch", route, texts]` 批量协议：按步执行真正的 `ctranslate2` `translate_batch(beam_size=2, max_batch_size=64, max_decoding_length=512)`，批内去重、保留外层角括号与多句切分，单句超长/异常隔离返回 `{"error": ...}`，绝不拖垮整批。

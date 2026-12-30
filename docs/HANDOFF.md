@@ -1,7 +1,18 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线：`v1.8.2`（`longlong/saku-flow`）
+# 当前基线：`v1.8.5`（`longlong/saku-flow`）
+
+- **《三色绘恋》`【角色名】` 防误转修复、序章 97.87% 日文补丁与离线批处理（2026-12-30，`v1.8.3` → `v1.8.5`）**：
+  - **`v1.8.3`（`53bae9a`）**：`XpLegacy` 旧编码回退 UI（`自动严格` / `cp932` / `gbk`）、`Extraction.DecodeText`/`EncodeText` 严格保编码回写（禁静默 `?`）、`SplitKagParts` + `IsKagDialogueCandidate` 去噪与统计；实测《三色绘恋》`203/203` 份 KS 往返 SHA256 与编码 100% 一致（`utf-16-le-bom: 201`, `cp932: 2`），`Raw=98111` / `Filtered=2656` / `Kept=95455` / `Errors=0`。
+  - **`v1.8.4`（`054ef84`，龙龙 Codex 实现）**：`mt_worker.py`/`Offline.cs`/`Batch.cs` 接入真正的 `ctranslate2` `translate_batch` 批量推理（批内去重、保留角括号、单句异常隔离、128 条分块），新增 `scripts/build-offline-patch.ps1` 无头补丁构建管线（支持多 XP3 隔离合并、断点续跑、`.vnpatch` + 覆盖 `.xp3` + 无原文统计报告），清理误提交 `scripts/__pycache__` 并补 `.gitignore`。
+  - **`v1.8.5`（龙龙 Codex 实现，猫猫复核部署）**：针对《三色绘恋》序章实测发现的 **`90/98` 条失败原因（行首 `【角色名】` 被 Argos `zh→en` 误转为 ASCII `[Name]` 触发 KAG 控制符校验）**，新增 `split_speaker_prefix` 拆离独立翻译并保真包裹 `【】`/`「」`/`“”`，无源方括号时守卫式将误生 `[]` 归位为 `「」`，支持 `VN_MT_THREADS` 与 `-CheckpointEvery`。
+  - **`v1.8.5` 实测结果**：
+    - `scripts/package.ps1`：`PASS`（`Setup` `15645936…` / `exe` `DA775DF3…` / `Portable` `EC26A4A6…`）；`TestOffline.ps1`、`TestApi.ps1`、`TestPatchRoundtrip.ps1 -Offline`、`TestLauncher.ps1`（`Warm cache ms: 0.875186`）全部 `PASS`。已部署并重启 **`VNTranslate.exe v1.8.5`（`PID 43432`）**。
+    - 《三色绘恋》`scenario/prologue/`（`1,268` 条，`zh→ja`）：覆盖率由 `v1.8.4` 的 **`92.27%`（`1,170/1,268`）提升至 `97.87%`（`1,241/1,268`）**，`VALIDATION` 从 **`72` 降至 `0`**，`INVALID_OUTPUT=27`，`sanitized=0`，耗时 `180.38 s`；产物 `tricolour-prologue-ja.vnpatch`（`B13D97B9…`）+ `patch5.xp3`（`7BE890EB…`，`8/8` `utf-16-le-bom`），已写入隔离硬链接测试副本 **`F:\VNTranslate_Sanse_Ja_Test\patch5.xp3`**（未改动原 Steam 目录，成功拉起 `TricolourLovestory_chs.exe`）。
+  - **接续待办与额度提醒**：Gemini 5h 剩余 **`8%`**（`1h31m` 后重置），暂停继续扩写并交接安全检查点：
+    1. 用户可先打开 `F:\VNTranslate_Sanse_Ja_Test\TricolourLovestory_chs.exe` 进入序章目视验收日文字体渲染、对话、选项与存读档；同时还原《Saku Saku》窗口推进 5 句跑 `tests/TestRealHook.ps1` 收口 `v1.8.2`。
+    2. 接续 **`v1.8.6`**：用 `scripts/build-offline-patch.ps1` 按章分片并行跑完其余纯中文主线（`scenario/chapter1/`–`chapter5w/`、`scenario/side_chapter_winter.ks`，约 `45,193` 条，排除 `*_en/`；可设 `VN_MT_THREADS=4` 开 4 路进程约 25 分钟），汇总导出全量 `.vnpatch` + `patch5.xp3` 并校验卸载回滚 SHA256。严禁在两条真实主线通过并经用户同意前跨入 `v2.0.0`。
 
 - **规划对齐、离线预检、实时延迟与验收脚本加固（2026-12-30，`v1.8.2`）**：
   - 对齐 [ACCEPTANCE.md](ACCEPTANCE.md) 与 [ROADMAP-2.md](ROADMAP-2.md)（修复文档与 `v1.8.0`/`v1.8.1` 脱节），并写入 Codex CLI (`gpt-6.3-astra low`) 只读勘查得出的 **`v1.8.3`《三色绘恋》明文 XP3 精确改动表**（后续重度代码开发可优先派给 Codex 节省 Gemini 额度）。

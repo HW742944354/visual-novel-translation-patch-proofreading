@@ -107,7 +107,18 @@ if($split.Length -ne 129 -or !$split[0].Text -or $split[128].Text -cne ('「'+$s
 }
 'PASS batch 129 items across chunk boundary'
 
-# 10. Stop() and ReleaseIdle() leave zero leftover mt_worker python processes spawned by this test AND restart succeeds
+# 10. Speaker and dialogue wrappers survive direct and pivot translation.
+foreach($route in 'zh-ja','zh-en'){
+ $sample='【小春】「早上好！」'
+ $single=$runRoute.Invoke($null,@($route,$sample,[Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+ $items=$batch.Invoke($null,@($route,[string[]]@($sample),[Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+ foreach($value in @($single,$items[0].Text)){
+  if(!$value -or $value -match '[\[\]]' -or $value -notmatch '^【[^】]+】「.+」$'){throw "speaker wrapper failed: $route"}
+ }
+ "PASS speaker single + batch $route"
+}
+
+# 11. Stop() and ReleaseIdle() leave zero leftover mt_worker python processes spawned by this test AND restart succeeds
 $release=$offline.GetMethod('ReleaseIdle')
 $stop0.Invoke($null,$null)
 Start-Sleep -Milliseconds 300

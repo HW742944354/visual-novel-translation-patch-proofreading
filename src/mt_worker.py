@@ -1,4 +1,4 @@
-﻿import sys, json, re, base64, binascii, pathlib
+﻿import os, sys, json, re, base64, binascii, pathlib
 
 def emit(obj):
     print(json.dumps(obj, ensure_ascii=True), flush=True)
@@ -10,7 +10,12 @@ except Exception as exc:
     emit({"error": "MISSING_DEPS:" + type(exc).__name__})
     sys.exit(0)
 
-OUTER_PAIRS = [('「', '」'), ('『', '』'), ('（', '）'), ('(', ')')]
+OUTER_PAIRS = [('「', '」'), ('『', '』'), ('（', '）'), ('(', ')'), ('【', '】'), ('“', '”')]
+try:
+    THREADS = max(1, min(16, int(os.getenv('VN_MT_THREADS', '4'))))
+except ValueError:
+    THREADS = 4
+
 ABBR_RX = re.compile(r'(?:\b(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|etc|e\.g|i\.e))\.$', re.I)
 EN_SPLIT_RX = re.compile(r'(?<=[.!?…])\s+(?=[A-Z0-9"“‘\'「『（(])')
 JA_SPLIT_RX = re.compile(r'(?<=[。！？])(?=\S)')
@@ -86,19 +91,17 @@ def load_model(folder):
             raise FileNotFoundError('MISSING_MODEL:' + folder)
         try:
             tokenizer = sp.SentencePieceProcessor(model_proto=spm.read_bytes())
-            engine = ct.Translator(str(mdir), device='cpu', compute_type='int8', intra_threads=4)
+            engine = ct.Translator(str(mdir), device='cpu', compute_type='int8', intra_threads=THREADS)
             models[folder] = tokenizer, engine
         except Exception as exc:
             raise RuntimeError('CORRUPT_MODEL:' + folder) from exc
     return models[folder]
 
-def translate_unit(folder, text):
-    tokenizer, engine = load_model(folder)
-    tokens = tokenizer.encode(text, out_type=str)
-    if len(tokens) > 400:
-        raise ValueError('INPUT_TOO_LONG')
-    result = engine.translate_batch([tokens], beam_size=3, max_decoding_length=512)[0].hypotheses[0]
-    return decode_result(result)
+def split_speaker_prefix(text):
+    match = re.match(r'^(【[^】\r\n]+】)(.*)$', text)
+    if match and match[2].strip():
+        return match.groups()
+    return '', text
 
 def decode_result(result):
     if '<unk>' in result or not result or len(result) >= 511:
@@ -114,18 +117,22 @@ def translate_aligned(route, text):
     steps = ROUTES.get(route)
     if not steps:
         raise ValueError('BAD_ROUTE:' + str(route))
-    op, inner, cl = split_outer_brackets(text)
-    if not inner:
-        return op + cl
-    cur = inner
-    for folder, s_lang, d_lang in steps:
-        segs = split_en_sentences(cur) if s_lang == 'en' else split_cjk_sentences(cur)
-        dst_segs = [translate_unit(folder, s) for s in segs]
-        cur = join_segments(segs, dst_segs, d_lang)
-    return op + cur + cl
+    value = translate_batch(route, [text], beam_size=3)[0]
+    if isinstance(value, dict):
+        raise ValueError(value['error'])
+    return value
 
-def translate_batch(route, texts):
-    parts = [split_outer_brackets(t) for t in texts]
+def translate_batch(route, texts, beam_size=2, stats=False):
+    sources, starts = [], []
+    for text in texts:
+        prefix, body = split_speaker_prefix(text.strip())
+        starts.append(len(sources))
+        if prefix:
+            sources.append(prefix)
+        sources.append(body)
+    starts.append(len(sources))
+    changed = set()
+    parts = [split_outer_brackets(t) for t in sources]
     values = [inner for _, inner, _ in parts]
     for folder, src, dst in ROUTES[route]:
         split = split_en_sentences if src == 'en' else split_cjk_sentences
@@ -147,7 +154,7 @@ def translate_batch(route, texts):
                     unique[s] = encoded[s]
         decoded = {}
         if unique:
-            results = engine.translate_batch(list(unique.values()), beam_size=2,
+            results = engine.translate_batch(list(unique.values()), beam_size=beam_size,
                                              max_batch_size=64, max_decoding_length=512)
             for s, result in zip(unique, results):
                 try:
@@ -158,9 +165,28 @@ def translate_batch(route, texts):
             if isinstance(values[i], dict):
                 continue
             outputs = [decoded.get(s) for s in segments]
-            values[i] = join_segments(segments, outputs, dst) if all(outputs) else {'error': 'INVALID_OUTPUT'}
-    return [op + v + cl if isinstance(v, str) else v
-            for (op, _, cl), v in zip(parts, values)]
+            if not all(outputs):
+                values[i] = {'error': 'INVALID_OUTPUT'}
+                continue
+            if '[' not in sources[i] and ']' not in sources[i]:
+                safe = [out.replace('[', '「').replace(']', '」') for out in outputs]
+                if safe != outputs:
+                    changed.add(i)
+                outputs = safe
+            values[i] = join_segments(segments, outputs, dst)
+    wrapped = [op + v + cl if isinstance(v, str) else v
+               for (op, _, cl), v in zip(parts, values)]
+    result = []
+    for start, end in zip(starts, starts[1:]):
+        row = wrapped[start:end]
+        error = next((v for v in row if isinstance(v, dict)), None)
+        if error:
+            result.append(error)
+        else:
+            value = ''.join(row)
+            result.append({'text': value, 'sanitized': any(i in changed for i in range(start, end))}
+                          if stats else value)
+    return result
 
 for line in sys.stdin:
     try:
@@ -169,11 +195,11 @@ for line in sys.stdin:
         except (binascii.Error, ValueError, UnicodeDecodeError):
             emit({"error": "BAD_REQUEST"})
             continue
-        if isinstance(payload, list) and len(payload) == 3 and payload[0] == 'batch':
+        if isinstance(payload, list) and len(payload) == 3 and payload[0] in ('batch', 'batch_stats'):
             _, route, texts = payload
             if (isinstance(route, str) and route in ROUTES and isinstance(texts, list)
                     and 1 <= len(texts) <= 256 and all(isinstance(t, str) for t in texts)):
-                emit(translate_batch(route, texts))
+                emit(translate_batch(route, texts, stats=payload[0] == 'batch_stats'))
             else:
                 emit({'error': 'BAD_REQUEST'})
             continue

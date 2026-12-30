@@ -6,7 +6,8 @@ param(
  [string[]]$IncludePrefix=@(), [string[]]$ExcludeContains=@(),
  [Parameter(Mandatory)][string]$WorkDir, [string]$OutPatch,
  [Parameter(Mandatory)][string]$OutXp3, [Parameter(Mandatory)][string]$OutReport,
- [ValidateRange(1,256)][int]$BatchSize=64, [ValidateRange(0,2147483647)][int]$MaxRows=0
+ [ValidateRange(1,256)][int]$BatchSize=64, [ValidateRange(0,2147483647)][int]$MaxRows=0,
+ [ValidateRange(1,100)][int]$CheckpointEvery=4
 )
 $ErrorActionPreference='Stop'
 $timer=[Diagnostics.Stopwatch]::StartNew()
@@ -50,7 +51,7 @@ $app=$assembly.GetType('App')
 $flags=[Reflection.BindingFlags]'Static,NonPublic'
 $tokens=$app.GetMethod('Tokens',$flags)
 $offline=$assembly.GetType('Offline')
-$run=$offline.GetMethod('RunBatchRoute')
+$run=$offline.GetMethod('RunBatchWithStats')
 $identity=@{route=$Route;legacy=$Legacy;sha256=$hashes}
 $encodings=@{}
 if([IO.File]::Exists($checkpoint)){
@@ -142,7 +143,9 @@ foreach($row in $project.Rows){
  }
  $groups[$row.Text].Add($row)
 }
-Save-JsonFile $checkpoint $project
+$sanitized=0
+$batches=0
+if(![IO.File]::Exists($checkpoint)){Save-JsonFile $checkpoint $project}
 try{
  for($i=0;$i -lt $keys.Count;$i+=$BatchSize){
   $chunk=$keys.GetRange($i,[Math]::Min($BatchSize,$keys.Count-$i)).ToArray()
@@ -150,15 +153,22 @@ try{
   for($j=0;$j -lt $chunk.Length;$j++){
    foreach($row in $groups[$chunk[$j]]){
     $item=$items[$j]
+    if($item.Sanitized){$sanitized++}
     $code=$item.Error
     if(!$code -and !(Test-Translation $row $item.Text)){$code='VALIDATION'}
     if($code){$errors[$code]++;$row.Target=$row.Text}
     else{$row.Target=$item.Text}
    }
   }
-  Save-JsonFile $checkpoint $project
+  $batches++
+  if($batches % $CheckpointEvery -eq 0 -and $i+$chunk.Length -lt $keys.Count){
+   Save-JsonFile $checkpoint $project
+  }
  }
-}finally{$offline.GetMethod('ReleaseIdle').Invoke($null,$null)}
+}finally{
+ try{Save-JsonFile $checkpoint $project}
+ finally{$offline.GetMethod('ReleaseIdle').Invoke($null,$null)}
+}
 # Preserve pending rows in the checkpoint. Build receives a complete source-aligned project.
 $translated=0
 foreach($row in $project.Rows){
@@ -183,7 +193,9 @@ if($translated){
   $outputHashes.xp3=(Get-FileHash -LiteralPath $OutXp3 -Algorithm SHA256).Hash
  }finally{$install.Invoke($null,@([string]$combined,$patch,$true))}
 }
+$coveragePct=if($selected.Count){[Math]::Round(100.0*$translated/$selected.Count,2)}else{0}
 Save-JsonFile $OutReport @{
+ sanitized=$sanitized;coveragePct=$coveragePct;checkpointEvery=$CheckpointEvery
  route=$Route;batchSize=$BatchSize;rows=$project.Rows.Count;selected=$selected.Count
  uniqueStrings=$keys.Count;translated=$translated;skipped=($selected.Count-$translated)
  locked=$locked;errors=$errors;elapsedSec=[Math]::Round($timer.Elapsed.TotalSeconds,2)

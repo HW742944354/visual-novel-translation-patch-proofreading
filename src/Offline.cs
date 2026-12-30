@@ -9,6 +9,7 @@ using System.Web.Script.Serialization;
 public class OfflineBatchItem {
  public string Text;
  public string Error;
+ public bool Sanitized;
 }
 
 static class Offline {
@@ -180,7 +181,13 @@ static class Offline {
    return result;
   }).ConfigureAwait(false);
  }
- public static async Task<OfflineBatchItem[]> RunBatchRoute(string route,IList<string> texts,CancellationToken ct){
+ public static Task<OfflineBatchItem[]> RunBatchRoute(string route,IList<string> texts,CancellationToken ct){
+  return RunBatchCore(route,texts,ct,false);
+ }
+ public static Task<OfflineBatchItem[]> RunBatchWithStats(string route,IList<string> texts,CancellationToken ct){
+  return RunBatchCore(route,texts,ct,true);
+ }
+ static async Task<OfflineBatchItem[]> RunBatchCore(string route,IList<string> texts,CancellationToken ct,bool stats){
   if(texts==null)throw new ArgumentNullException("texts");
   string r=(route??"").Trim().ToLowerInvariant();
   bool same=r=="en-en"||r=="ja-ja"||r=="zh-zh"||r=="zt-zt";
@@ -197,15 +204,20 @@ static class Offline {
     indices.Add(i);chunk.Add(s);
    }
    if(chunk.Count==0)continue;
-   await Exchange(new object[]{"batch",r,chunk},180000,ct,parsed=>{
+   await Exchange(new object[]{stats?"batch_stats":"batch",r,chunk},180000,ct,parsed=>{
     var items=parsed as object[];
     if(items==null||items.Length!=chunk.Count)throw new IOException(FriendlyError("BAD_REQUEST"));
     for(int j=0;j<items.Length;j++){
      var error=items[j] as Dictionary<string,object>;
      string value=items[j] as string;
+     bool sanitized=false;
+     if(stats && error!=null && error.ContainsKey("text")){
+      value=error["text"] as string;
+      sanitized=Object.Equals(error["sanitized"],true);
+     }
      if(error!=null&&error.ContainsKey("error"))results[indices[j]]=new OfflineBatchItem{Error=Convert.ToString(error["error"])};
      else if(String.IsNullOrWhiteSpace(value)||HasBadGlyph(value))results[indices[j]]=new OfflineBatchItem{Error="INVALID_OUTPUT"};
-     else results[indices[j]]=new OfflineBatchItem{Text=value};
+     else results[indices[j]]=new OfflineBatchItem{Text=value,Sanitized=sanitized};
     }
     return true;
    }).ConfigureAwait(false);
