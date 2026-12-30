@@ -29,7 +29,7 @@ partial class App {
   if(RunBatch(mock).Result!=1||calls!=2||current.Rows[1].Target!="A")return 11;
   current.Rows[0].Target=null;
   if(RunBatch(mock).Result!=1||calls!=2)return 12;
-  Page(1);proof.SelectedIndex=0;Box("ProofText").Text="校对，\"好\"";
+  Page(3);proof.SelectedIndex=0;Box("ProofText").Text="校对，\"好\"";
   Flush();var output=Path.Combine(Path.GetDirectoryName(file),"test.csv");WriteRows(output);
   Change(current.Rows[0],"临时");Change(current.Rows[1],"覆盖");
   if(Merge(output)!=1||current.Rows[1].Target!="A"||Issue(new Segment{Text="[a]",Target="b"})=="")return 13;
@@ -113,7 +113,7 @@ partial class App {
   ResetSourceView(null,"未选择文件");
   if(session!=null||sessionFile!=null||sessionKey!=null||liveProfile!=null)return 38;
   // Restore clean state before stream latency check
-  Page(4);streamPath=null;session=null;liveMemory.Clear();
+  Page(5);streamPath=null;session=null;liveMemory.Clear();
   var stream=Path.Combine(root,"stream.txt");File.WriteAllText(stream,"test\n雨");
   liveProfile=p;Floating();
   Receive(Latest(stream),epoch,(c,s,t)=>Task.FromResult("rain")).Wait();
@@ -626,25 +626,41 @@ partial class App {
   var sdBuilt=ScriptDiscovery.BuildExtractionFromSelection(sdRep,new[]{sdCh1},null);
   if(sdBuilt.Rows.Count!=5||sdBuilt.Rows[0].Role!="澪"||sdBuilt.Rows[4].Role!="选项"||sdBuilt.FileEncodings.Count!=1)return 84;
   if(Btn("SmartScan")==null||Get<System.Windows.Controls.ComboBox>("ProofFilter").Items.Count!=10)return 84;
-  // Verify v1.9.5 merged Text Translation + Proofreading Workbench & removal of sample demo
-  if(nav.Length!=5||panels.Length!=5)return 85;
+  // Verify v1.9.5 & v1.9.6: 4-stage reorganization + untouched Live Translation + read-only search + precheck + backup scan
+  if(nav.Length!=7||panels.Length!=7)return 86;
   var qte85=Get<System.Windows.Controls.Expander>("QuickTranslateExpander");
   if(qte85==null||Btn("SendFocusToQuick")==null||Btn("Go")==null||Btn("Manual")==null||Box("Input")==null||Box("Output")==null)return 85;
   var svCur85=current;string svPf85=projectFile;
   try{
    current=null;projectFile=null;
-   Page(1);
-   if(Get<FrameworkElement>("ProofPanel").Visibility!=Visibility.Visible||!qte85.IsExpanded)return 85;
+   Page(2);
+   if(Get<FrameworkElement>("ProjectPanel").Visibility!=Visibility.Visible||!qte85.IsExpanded)return 85;
    current=sdBuilt;projectFile=Path.Combine(wzRoot,"sd85.vnproj");
-   Page(1);
-   if(Get<FrameworkElement>("ProofPanel").Visibility!=Visibility.Visible||qte85.IsExpanded)return 85;
+   Page(2);
+   if(Get<FrameworkElement>("ProjectPanel").Visibility!=Visibility.Visible||qte85.IsExpanded)return 85;
+   Page(3);
+   if(Get<FrameworkElement>("ProofPanel").Visibility!=Visibility.Visible)return 85;
    proof.SelectedIndex=0;ShowProof();
    Box("Input").Clear();Box("Output").Clear();
    Btn("SendFocusToQuick").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
-   if(!qte85.IsExpanded||Box("Input").Text!=sdBuilt.Rows[0].Text)return 85;
-   Page(3);if(Get<FrameworkElement>("ExtractionPanel").Visibility!=Visibility.Visible)return 85;
-   Page(4);if(Get<FrameworkElement>("LiveScroll").Visibility!=Visibility.Visible)return 85;
+   if(!qte85.IsExpanded||Box("Input").Text!=sdBuilt.Rows[0].Text||Get<FrameworkElement>("ProjectPanel").Visibility!=Visibility.Visible)return 85;
+   Page(1);if(Get<FrameworkElement>("ExtractionPanel").Visibility!=Visibility.Visible)return 86;
+   Page(4);if(Get<FrameworkElement>("PackPanel").Visibility!=Visibility.Visible)return 86;
+   Page(5);if(Get<FrameworkElement>("LiveScroll").Visibility!=Visibility.Visible)return 86;
+   Page(6);if(Get<FrameworkElement>("ConfigScroll").Visibility!=Visibility.Visible)return 86;
   }finally{current=svCur85;projectFile=svPf85;Page(0);}
+  var sr86=StageWorkbench.SearchUnpackedFolder(sdRoot,"早上好",null,50);
+  if(sr86.Hits.Count!=1||!sr86.Hits[0].Location.Contains("ch1.ks"))return 86;
+  var pcProj86=new Extraction{Engine="KAG"};
+  pcProj86.Rows.Add(new Segment{Location="scenario\\a.ks:1.0",Text="Hi [r]",Target="你好",History=new System.Collections.Generic.List<string>()});
+  pcProj86.Rows.Add(new Segment{Location="scenario\\a.ks:2.0",Text="Bye",Target="坏[tag]",History=new System.Collections.Generic.List<string>()});
+  pcProj86.Rows.Add(new Segment{Location="scenario\\a.ks:2.0",Text="Dup",Target="",History=new System.Collections.Generic.List<string>()});
+  var pc86=StageWorkbench.RunProjectPrecheck(pcProj86,"",Tokens);
+  if(pc86.CanPackPatch||pc86.TokenErrors!=2||pc86.KagForbidden!=1||pc86.DuplicateLocations!=1||pc86.Empty!=1)return 86;
+  string bkDir86=Path.Combine(wzRoot,"bk86");Directory.CreateDirectory(bkDir86);
+  File.WriteAllText(Path.Combine(bkDir86,"a.ks.vn-original"),"orig");
+  if(!StageWorkbench.ScanBackupStatus(bkDir86).Contains("备份文件：1 个"))return 86;
+  if(Btn("UnpackSearchBtn")==null||Btn("PackPrecheck")==null||Btn("PackVerifyBackup")==null||Get<System.Windows.Controls.ComboBox>("ProofFilter").Items.Count!=10)return 86;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

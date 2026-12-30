@@ -94,13 +94,14 @@ partial class App {
   var prf=w.FindName("ProofRetryFailed") as Button;if(prf!=null)prf.Click+=delegate{StartBatchTranslateEx(true);};
   var pfl=w.FindName("ProofFailedList") as Button;if(pfl!=null)pfl.Click+=delegate{
    if(current==null||batchFailed.Count==0){Say("当前没有记录的批量失败行。");return;}
+   Page(3);
    Flush();focus=null;
    var list=current.Rows.Where(r=>r.Location!=null&&batchFailed.ContainsKey(r.Location)).ToList();
    proof.ItemsSource=list;
    var cnt=Get<TextBlock>("ProofCount");
    if(cnt!=null)cnt.Text="失败行 "+list.Count+" / "+current.Rows.Count;
    proof.SelectedIndex=list.Count>0?0:-1;ShowProof();
-   Say("已筛出 "+list.Count+" 条失败行，可在上方选引擎后点「重试失败」或逐条修正。");
+   Say("已筛出 "+list.Count+" 条失败行，可在「2. 工程与翻译」点「重试失败」或逐条人工修正。");
   };
   var ps=w.FindName("ProofScope") as ComboBox;if(ps!=null)ps.SelectionChanged+=delegate{
    if(refreshingScopes)return;
@@ -116,8 +117,9 @@ partial class App {
    }
    Box("Input").Text=focus.Text;
    Box("Output").Text=focus.Target??"";
+   Page(2,false);
    var qte=w.FindName("QuickTranslateExpander") as Expander;if(qte!=null)qte.IsExpanded=true;
-   Say("已将当前行原文和译文填入「单句即时翻译」。");
+   Say("已将当前行原文和译文填入「2. 工程与翻译 → 单句即时翻译」。");
   };
   var ao=w.FindName("AdoptOffline") as Button;if(ao!=null)ao.Click+=delegate{AdoptFromPanel(true);};
   var an=w.FindName("AdoptOnline") as Button;if(an!=null)an.Click+=delegate{AdoptFromPanel(false);};

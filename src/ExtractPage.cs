@@ -21,7 +21,7 @@ partial class App {
   }
   if(IsListening||fetching){Say("请先停止实时翻译。");return;}
   Flush();
-  if(busy||!Checkpoint())return;Page(3);focus=null;proof.ItemsSource=null;projectFile=null;
+  if(busy||!Checkpoint())return;Page(1);focus=null;proof.ItemsSource=null;projectFile=null;
   ResetBatchState();ClearLoadedCandidates();
   Btn("OpenProject").IsEnabled=Btn("Scan").IsEnabled=Btn("Import").IsEnabled=Btn("Export").IsEnabled=false;
   var ssBtn=w.FindName("SmartScan") as Button;if(ssBtn!=null)ssBtn.IsEnabled=false;
@@ -51,7 +51,7 @@ partial class App {
     (current.Errors.Count>0?"    ·    "+current.Errors.Count+" 项异常，悬停查看":report!=null?"\n"+report:current.Rows.Count==0?"    ·    未发现可读对白，可手动导入源码":"");
    if(current.Errors.Count>0)summary.ToolTip=String.Join("\n",current.Errors);
    Btn("Export").IsEnabled=current.Rows.Count>0;
-   UpdateWorkflowBanner();
+   RefreshStagePanels();UpdateWorkflowBanner();
   }catch(Exception e){summary.Text="读取失败："+e.Message;}
   finally{Btn("OpenProject").IsEnabled=Btn("Scan").IsEnabled=Btn("Import").IsEnabled=true;var ssBtn2=w.FindName("SmartScan") as Button;if(ssBtn2!=null)ssBtn2.IsEnabled=true;}
  }
@@ -62,7 +62,7 @@ partial class App {
    if(Selected==null||busy||fetching||IsListening||!Btn("Scan").IsEnabled){Say("请选择游戏并停止监听，等待扫描完成。");return;}
    OpenRecordedLines(Selected);
   };
-  SetupBatch();Btn("ExtractPage").Click+=delegate{Page(3);};
+  SetupBatch();Btn("ExtractPage").Click+=delegate{Page(1);};
   var ss=w.FindName("SmartScan") as Button;if(ss!=null)ss.Click+=delegate{OpenSmartExtractDialog();};
   Btn("Scan").Click+=delegate{Extract(true);};
   Btn("Import").Click+=delegate{Extract(false);};
@@ -70,7 +70,7 @@ partial class App {
    var seg=grid.SelectedItem as Segment;
    if(seg==null){Say("请先选择一条文本。");return;}
    if(Box("Input").Text.Length>0&&Box("Input").Text!=seg.Text&&MessageBox.Show("替换「单句即时翻译」中的原文及当前译文？","VNTranslate",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-   Box("Input").Text=seg.Text;Page(1,false);
+   Box("Input").Text=seg.Text;Page(2,false);
    var qte=w.FindName("QuickTranslateExpander") as Expander;if(qte!=null)qte.IsExpanded=true;
   };
   Btn("Export").Click+=delegate{

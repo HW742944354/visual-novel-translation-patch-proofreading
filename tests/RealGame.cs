@@ -22,7 +22,7 @@ partial class App {
     string report=InspectArchives(Path.GetDirectoryName(game));
     Console.WriteLine(report);
     if(!report.StartsWith("XP3 "))return 124;
-    Page(3);ClickTest("RecordedLines");
+    Page(2);ClickTest("RecordedLines");
     if(current==null||current.Rows.Count==0||projectFile!=journal||streamPath!=null)return 125;
     Console.WriteLine("PASS recorded lines="+current.Rows.Count+" without binding");
     return Hash(File.ReadAllBytes(original))==before?0:126;

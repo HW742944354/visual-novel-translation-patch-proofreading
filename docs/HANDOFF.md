@@ -1,7 +1,20 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v1.9.5 · longlong/saku-flow
+# 当前基线 v1.9.6 · longlong/saku-flow
+
+## 2026-12-31 02:55 猫猫 & 龙龙完成 `v1.9.6` 四阶段功能重组（保留「实时翻译」不动）
+
+- **导航与职责重排（`0..6`）**：`0=游戏库` / `1=内容解包与文本搜索` / `2=工程制作与自动翻译` / `3=人工校对工作台` / `4=重打包与还原验证` / **`5=实时翻译`（`LiveScroll` 与实时逻辑零改动，仅页码偏移 `4→5`）** / `6=翻译设置`。
+- **新增 `src/StageWorkbench.cs`**：
+  - 阶段 1 新增只读跨文件流式文本搜索（`UnpackSearchBox`/`UnpackSearchScope`/`UnpackSearchList`，区分编码跳过与读取异常，防重解析点，序号防竞态覆盖）。
+  - 阶段 2 集中 `ImportPatchWork`/`OpenProject`/`SaveProject`/`Terms`/`Export`、范围自动批翻（`ProofEngineQuick`/`ProofDirQuick`/`ProofScope`/`ProofBatch`/`ProofRetryFailed`/`ProofFailedList`）、单句即时翻译（`QuickTranslateExpander`）与实时刷新预览表（`ProjectRowsGrid`）。
+  - 阶段 3 专供精修：10 项 `ProofFilter`、高空间 `ProofGrid`、折叠并排双候选对比、锁定、质量/姓名/字体检查。
+  - 阶段 4 集中 `运行全量预检（只读）`（区分实时记录/XP3 工作台/普通严格 `.vnpatch`）、扁平 `patchN.xp3` 回读校验导出、`.vnpatch` 安装/还原、`检查目录备份状态`、`ApplyRP`、`SetSub/UnsetSub` 与追加式 `PackLog`。
+- **龙龙（`gpt-6.3-astra`）审查修复**：修正断言 `86` `TokenErrors==2`、细化预检结论、补齐批翻禁用 `GoUnpackFromProj`/`GoProofFromProj` 等跳转按钮、修复 `ScanBackupStatus` 外层中断、`StringReader` 流式搜索与精确截断、追加式 `PackLog` 及缺失阶段刷新调用。
+- **下一步（`v1.9.7`）**：双主线（《Saku Saku》全程实时 + 《三色绘恋》隔离副本补丁）完整实机验收与还原演练；三方复核并获用户确认后晋升 `v2.0.0`。
+
+# 上一基线 v1.9.5 · longlong/saku-flow
 
 ## 2026-12-31 02:41 猫猫 & 龙龙完成 `v1.9.5` 整合「翻译与校对」并移除使用样例
 

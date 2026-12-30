@@ -527,7 +527,7 @@ partial class App {
    grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=current.Rows.Count>0;
    var cb=Get<ComboBox>("ProofFilter");if(cb!=null)cb.SelectedIndex=0;
    Box("Query").Clear();Get<CheckBox>("OnlyOpen").IsChecked=false;
-   Page(1);
+   Page(bf!=null?3:2);
    string msg=String.Format("已建立补丁工作台（{0} 个 XP3，{1} 份脚本，{2} 条）。",arcCount,model.FilesScanned,model.Rows.Count);
    if(bf!=null)msg+=String.Format(" 已回填 {0} 条（哈希不符 {1} / 缺位 {2} / 源不符 {3} / 歧义 {4}）。",bf.Matched,bf.HashMismatch,bf.MissingLocation,bf.SourceMismatch,bf.Ambiguous);
    Say(msg);
@@ -557,8 +557,10 @@ partial class App {
    var projSnap=Json().Deserialize<Extraction>(Json().Serialize(current));
    string workSnap=xpFolder;
    var res=await Task.Run(()=>PatchWorkbench.ExportUpdatedPatch(workSnap,projSnap,outDir,xp3Name,flat));
-   Say(String.Format("导出并回读验证通过：{0} 个脚本 / {1} 行（扁平={2}）· {3} · SHA256={4}…",res.Files,res.Lines,res.Flat,Path.GetFileName(res.Xp3Path),res.Xp3Sha256.Substring(0,12)));
-  }catch(Exception ex){Say("导出更新补丁失败："+ex.Message);}
+   string okMsg=String.Format("导出并回读验证通过：{0} 个脚本 / {1} 行（扁平={2}）· {3} · SHA256={4}…",res.Files,res.Lines,res.Flat,Path.GetFileName(res.Xp3Path),res.Xp3Sha256.Substring(0,12));
+   AppendPackLog(okMsg+"\n输出目录："+res.OutputDir+"\n补丁 SHA256："+res.PatchSha256+"\nXP3 SHA256："+res.Xp3Sha256+"\n回读校验通过文件："+res.VerifiedFiles+" / "+res.Files+"（保留未译空行 "+res.SkippedEmpty+" 条）");
+   Say(okMsg);
+  }catch(Exception ex){AppendPackLog("导出更新补丁失败："+ex.Message);Say("导出更新补丁失败："+ex.Message);}
   finally{busy=false;}
  }
 }

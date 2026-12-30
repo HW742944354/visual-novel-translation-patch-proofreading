@@ -125,44 +125,58 @@ partial class App {
   if(Double.IsNaN(p.Temperature)||p.Temperature<0||p.Temperature>1.5)p.Temperature=0.2;
  }
  static void ListGames(){LibraryList();}
- static string[] nav={"Library","Review","Settings","ExtractPage","LivePage"}, panels={"Games","ProofPanel","ConfigScroll","ExtractionPanel","LiveScroll"};
+ static string[] nav={"Library","ExtractPage","ProjectPage","Review","PackPage","LivePage","Settings"};
+ static string[] panels={"Games","ExtractionPanel","ProjectPanel","ProofPanel","PackPanel","LiveScroll","ConfigScroll"};
  static void Page(int n,bool promptSave=true){
-  if(n==1&&promptSave&&current!=null&&current.Rows.Count>0&&projectFile==null&&!Ready())return;
+  if(n==3&&promptSave&&current!=null&&current.Rows.Count>0&&projectFile==null&&!Ready())return;
   if(focus!=null){Flush();if(!Checkpoint())return;focus=null;proof.ItemsSource=null;grid.Items.Refresh();}
   for(int i=0;i<nav.Length;i++){
    Get<FrameworkElement>(panels[i]).Visibility=i==n?Visibility.Visible:Visibility.Collapsed;
    Btn(nav[i]).Background=new System.Windows.Media.SolidColorBrush(i==n?System.Windows.Media.Color.FromRgb(31,78,119):System.Windows.Media.Color.FromRgb(12,21,34));
   }
-  if(n==1){
+  if(n==2){
+   bool hasSaved=current!=null&&current.Rows.Count>0&&projectFile!=null;
+   var qte=w.FindName("QuickTranslateExpander") as Expander;
+   if(qte!=null)qte.IsExpanded=!hasSaved;
+   var qth=w.FindName("QuickTranslateHint") as TextBlock;
+   if(qth!=null)qth.Text=hasSaved?"已加载工程：需要单句试译可点击展开":"未加载工程：可直接在此单句翻译，或导入/打开工程执行自动批量翻译";
+   SyncQuickSelectors();RefreshBatchScopes();UpdateProofBatchSummary();RefreshStagePanels();
+  }
+  if(n==3){
    bool hasRows=current!=null&&current.Rows.Count>0;
    bool canProof=hasRows&&projectFile!=null;
-   var qte=w.FindName("QuickTranslateExpander") as Expander;
-   if(qte!=null)qte.IsExpanded=!canProof;
-   var qth=w.FindName("QuickTranslateHint") as TextBlock;
-   if(qth!=null)qth.Text=canProof?"已加载工程：需要单句试译可点击展开或点「填入当前行原文」":hasRows?"当前提取工程尚未保存：请先使用单句即时翻译，或回「文本提取 → 保存工程」后再校对编辑":"未加载工程：可直接在此单句翻译，或点上方「① 识别/开工程」载入工程进行批量初稿与校对";
    if(canProof)FilterProof();
    else{
     if(proof!=null)proof.ItemsSource=null;
     focus=null;ShowProof();
     var cnt=Get<TextBlock>("ProofCount");
-    if(cnt!=null)cnt.Text=hasRows?"工程尚未保存（点「保存工程」后可在此校对）":"未加载工程";
+    if(cnt!=null)cnt.Text=hasRows?"工程尚未保存（先到「2. 工程与翻译」保存）":"未加载工程";
    }
+   UpdateWorkflowBanner();
   }
-  if(n==2)RefreshEngineStatus();
-  if(n==1||n==3){SyncQuickSelectors();RefreshBatchScopes();UpdateProofBatchSummary();UpdateWorkflowBanner();}
+  if(n==1||n==4){RefreshStagePanels();UpdateWorkflowBanner();}
+  if(n==6)RefreshEngineStatus();
   Get<TextBlock>("Heading").Text=Btn(nav[n]).Tag.ToString();UpdateModelBadge();
   string trHint=IsOfflineProtocol(p.Protocol)?("离线翻译 · Argos（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"）"):
    IsOnlineMtProtocol(p.Protocol)?("在线翻译引擎 · "+ProtocolShortLabel(p.Protocol)):
    p.Protocol==10?("缓存未命中时将发送至 DeepSeek · "+p.DsUrl+" · "+p.DsModel):
    ("缓存未命中时将发送原文和翻译偏好至 "+(p.Url==""?"尚未配置的服务，请先保存设置":p.Url+" · "+p.Model));
   string curSec=p.Protocol==10?p.DsSecret:p.Protocol==7?p.DeepLSecret:p.Protocol==8?p.LibreSecret:p.Secret;
-  Say(new[]{"双击启动游戏。移出列表会保留历史时长，不删除游戏文件。","切换行或关闭窗口时自动保存译文；展开「单句即时翻译」可直接试译。"+trHint,String.IsNullOrEmpty(curSec)?"当前通道尚未保存密钥":"当前通道已保存密钥","仅本地读取。导出结果包含原文及来源，请留意隐私。","仅在开始监听后读取所选来源。"}[n]);
+  Say(new[]{
+   "双击启动游戏。移出列表会保留历史时长，不删除游戏文件。",
+   "仅本地只读解包与搜索，支持标准无保护封包或已授权明文脚本。",
+   "统一管理工程、术语、范围自动批量翻译与单句即时翻译。"+trHint,
+   "切换行或关闭窗口时自动保存译文；支持 10 项筛选与双候选对比。",
+   "建议先运行「全量预检（只读）」，再执行扁平 XP3 回读校验导出或明文还原验证。",
+   "仅在开始监听后读取所选来源。",
+   String.IsNullOrEmpty(curSec)?"当前通道尚未保存密钥":"当前通道已保存密钥"
+  }[n]);
  }
  static void Init(){
   using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("Shell.xaml"))w=(Window)XamlReader.Load(s);
   titles=Get<ListBox>("Titles");
-  for(int i=0;i<3;i++){int j=i;Btn(nav[i]).Click+=delegate{Page(j);};}
-  SetupLive();SetupOverlay();SetupPatch();SetupProof();SetupExtraction();SetupRenpy();SetupLibrary();SetupLauncher();SetupSettingsUi();SetupWorkflowWizard();
+  foreach(int j in new[]{0,2,3,4,6}){int idx=j;Btn(nav[idx]).Click+=delegate{Page(idx);};}
+  SetupLive();SetupOverlay();SetupPatch();SetupProof();SetupExtraction();SetupRenpy();SetupLibrary();SetupLauncher();SetupSettingsUi();SetupWorkflowWizard();SetupStageWorkbench();
   Btn("Save").Click+=delegate{Configure();};
   Get<PasswordBox>("Key").PasswordChanged+=delegate{if(Get<PasswordBox>("Key").Password.Length>0)Get<CheckBox>("ClearKey").IsChecked=false;};
   Btn("Test").Click+=async delegate{await Translate(true,false);};
@@ -179,7 +193,7 @@ partial class App {
   w.SourceInitialized+=delegate{RegisterGlobalHotkeys();};
   w.PreviewKeyDown+=(s,e)=>{
    if(e.Key==System.Windows.Input.Key.F8&&!registeredHotkeys.Contains(HK_DUAL)){ToggleDual();e.Handled=true;}
-   if(e.Key==System.Windows.Input.Key.F9&&!registeredHotkeys.Contains(HK_PAUSE)){Page(4);Box("LiveTarget").Focus();e.Handled=true;}
+   if(e.Key==System.Windows.Input.Key.F9&&!registeredHotkeys.Contains(HK_PAUSE)){Page(5);Box("LiveTarget").Focus();e.Handled=true;}
    if(e.Key==System.Windows.Input.Key.F10&&!registeredHotkeys.Contains(HK_OVERLAY)){Floating();e.Handled=true;}
   };
   w.Closed+=delegate{UnregisterGlobalHotkeys();StopLive();HookEngine.Stop();FlushSession();if(fastOverlay!=null){SaveOverlayBounds();fastOverlay.Close();}if(overlay!=null){SaveOverlayBounds();overlay.Close();}Japanese.Close();RapidOcr.Close();};ListGames();Page(0);
@@ -219,9 +233,9 @@ partial class App {
    }
    if(test){
     w.Show();p.Games.Add("sample.exe");ListGames();
-    Page(2);Box("Model").Text="local";
+    Page(6);Box("Model").Text="local";
     Btn("Save").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-    Page(1);Box("Input").Text="it's 雨。";
+    Page(2);Box("Input").Text="it's 雨。";
     Box("Output").Text="下雨了。";Translate(false,true).Wait();Box("Output").Clear();Translate(false,false).Wait();
     if(Box("Output").Text!="下雨了。")return 3;
     if(args.Length==2){

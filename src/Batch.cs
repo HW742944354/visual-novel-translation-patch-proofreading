@@ -99,7 +99,7 @@ partial class App {
  }
  static void SetBatchControlsEnabled(bool enabled){
   foreach(var n in nav)Btn(n).IsEnabled=enabled;
-  foreach(var n in new[]{"Use","ImportPatchWork","RebuildPatch","ProofNext","ProofLock","Undo","Replace","Exchange","CompareLine","LoadAlignedCandidates","GenDualCand","AdoptOffline","AdoptOnline","ProofRetryFailed","ProofFailedList","Go","Manual","SendFocusToQuick","SetSub","UnsetSub","ResetList","WizS1Ex","WizS2Ex","WizS3Ex","WizS4Ex","WizS1Pr","WizS2Pr","WizS3Pr","WizS4Pr"}){
+  foreach(var n in new[]{"Use","SmartScan","Import","XpRead","XpWrite","BuildPatch","ApplyPatch","Restore","ApplyRP","PackPrecheck","PackVerifyBackup","ImportPatchWork","OpenProject","RecordedLines","SaveProject","Terms","Export","RebuildPatch","ProofNext","ProofLock","Undo","Replace","Exchange","CompareLine","LoadAlignedCandidates","GenDualCand","AdoptOffline","AdoptOnline","ProofRetryFailed","ProofFailedList","WizDraftBtn","Go","Manual","SendFocusToQuick","SetSub","UnsetSub","ResetList","GoUnpackFromProj","GoProofFromProj","GoProjectBtn","GoPackBtn","UnpackSearchBtn","UnpackSearchClear","WizS1Ex","WizS2Ex","WizS3Ex","WizS4Ex","WizS1Pr","WizS2Pr","WizS3Pr","WizS4Pr"}){
    var b=w.FindName(n) as Button;if(b!=null)b.IsEnabled=enabled;
   }
   foreach(var n in new[]{"ProofEngineQuick","ProofDirQuick","ProofScope","ProofFilter"}){
@@ -121,6 +121,7 @@ partial class App {
   int filled=current.Rows.Count(s=>!String.IsNullOrWhiteSpace(s.Target));
   label.Text=prefix+"  ·  "+current.Engine+"  ·  "+filled+" / "+current.Rows.Count+(projectFile!=null?"  ·  "+Path.GetFileName(projectFile):"");
   label.ToolTip=projectFile;grid.Items.Refresh();
+  if(projectRowsGrid!=null)projectRowsGrid.Items.Refresh();
   if(proof!=null)proof.Items.Refresh();
   var pl=Get<TextBlock>("ProofBatchStatus");
   if(pl!=null)pl.Text=prefix+" · "+filled+" / "+current.Rows.Count;
@@ -276,7 +277,7 @@ partial class App {
   finally{
    try{Checkpoint();}catch{}
    busy=false;SetBatchButtonText("批量续翻","批量翻译初稿");SetBatchControlsEnabled(true);
-   RefreshBatchScopes();
+   RefreshBatchScopes();RefreshStagePanels();
    try{if(proof!=null){proof.Items.Refresh();ShowProof();}}catch{}
    UpdateProofBatchSummary();UpdateWorkflowBanner();
   }
@@ -287,7 +288,7 @@ partial class App {
    var t=EditText("全局批量翻译术语 · 每行 原文=译名",p.GlobalTerms);
    if(t!=null){p.GlobalTerms=t;Save();}
   };
-  Btn("SaveProject").Click+=delegate{if(!busy&&Ready())ProgressInfo("已保存");};
+  Btn("SaveProject").Click+=delegate{if(!busy&&Ready()){ProgressInfo("已保存");RefreshStagePanels();}};
   Btn("OpenProject").Click+=delegate{
    if(IsListening||fetching){Say("请先停止实时翻译。");return;}
    Flush();
@@ -303,7 +304,7 @@ partial class App {
     current=model;projectFile=d.FileName;grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=true;
     TryRestoreWorkbench(d.FileName);
     ProgressInfo(String.IsNullOrEmpty(xpFolder)?"已打开":"已打开（补丁工作台）");
-    UpdateProofBatchSummary();UpdateWorkflowBanner();
+    RefreshStagePanels();UpdateProofBatchSummary();UpdateWorkflowBanner();
    }catch(Exception e){Say(e.Message);}
   };
   Btn("Terms").Click+=delegate{
@@ -311,6 +312,6 @@ partial class App {
    var terms=EditText("工程术语 · 每行填写 原文=译名",current.Terms);
    if(terms!=null){current.Terms=terms;Checkpoint();}
   };
-  Btn("Batch").Click+=delegate{StartBatchTranslate();};
+  var oldBatch=w.FindName("Batch") as Button;if(oldBatch!=null)oldBatch.Click+=delegate{StartBatchTranslate();};
  }
 }

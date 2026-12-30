@@ -137,14 +137,17 @@ partial class App {
     var save=new Microsoft.Win32.SaveFileDialog{Filter="差异补丁|*.vnpatch",FileName="translation.vnpatch"};
     if(save.ShowDialog(w)!=true)return;
     using(var output=new StreamWriter(new FileStream(save.FileName,FileMode.CreateNew)))output.Write(Json().Serialize(items));
-    Say("已生成 "+items.Count+" 个资源的差异补丁。");return;
+    string msg="已生成 "+items.Count+" 个资源的差异补丁："+Path.GetFileName(save.FileName);
+    AppendPackLog(msg);Say(msg);return;
    }
    var d=new Microsoft.Win32.OpenFileDialog{Filter="差异补丁|*.vnpatch"};
    if(d.ShowDialog(w)!=true)return;
    var patch=Json().Deserialize<List<PatchFile>>(File.ReadAllText(d.FileName));
    if(MessageBox.Show((action==1?"安装并备份":"恢复原版")+" · "+patch.Count+" 个文件\n"+root+"\n请关闭游戏，仅使用可信补丁。","确认目标",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-   Install(root,patch,action==2);Say(action==1?"补丁已安装，请保留补丁文件以便恢复。":"已恢复原版。");
-  }catch(Exception e){Say(e.Message);}
+   Install(root,patch,action==2);
+   string doneMsg=action==1?"补丁已安装（"+patch.Count+" 个文件，已保留 .vn-original 备份）。":"已校验并恢复原版（"+patch.Count+" 个文件）。";
+   AppendPackLog(doneMsg);Say(doneMsg);
+  }catch(Exception e){AppendPackLog("操作失败："+e.Message);Say(e.Message);}
  }
  static string xpFolder;
  static string InspectArchives(string root){
@@ -205,7 +208,7 @@ partial class App {
  static void SetupPatch(){
   Btn("XpRead").Click+=delegate{Archive(false);};
   Btn("XpWrite").Click+=delegate{Archive(true);};
-  Btn("XpLeave").Click+=delegate{if(!busy&&Btn("Scan").IsEnabled){xpFolder=null;Say("已退出工作副本，补丁目标恢复为游戏库所选游戏。");}};
+  Btn("XpLeave").Click+=delegate{if(!busy&&Btn("Scan").IsEnabled){xpFolder=null;RefreshStagePanels();Say("已退出工作副本，补丁目标恢复为游戏库所选游戏。");}};
   Btn("BuildPatch").Click+=delegate{PatchAction(0);};
   Btn("ApplyPatch").Click+=delegate{PatchAction(1);};
   Btn("Restore").Click+=delegate{PatchAction(2);};

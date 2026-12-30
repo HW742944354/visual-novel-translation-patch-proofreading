@@ -204,7 +204,7 @@ partial class App {
   if(current==null||current.Rows==null||current.Rows.Count==0){Say("请先打开或生成工程。");return;}
   Flush();
   int empty=current.Rows.Count(r=>!r.Locked&&String.IsNullOrWhiteSpace(r.Target));
-  if(empty==0){Page(1);UpdateWorkflowBanner();Say("当前工程已无空行，可直接开始筛选与人工修正。");return;}
+  if(empty==0){Page(3);UpdateWorkflowBanner();Say("当前工程已无空行，可直接开始筛选与人工修正。");return;}
   string curDirTag=DirectionTag(p.SourceLang,p.TargetLang);
   string journalOwner=gameExe;
   if(!String.IsNullOrEmpty(projectFile)){
@@ -243,7 +243,7 @@ partial class App {
   sp.Children.Add(bBatch);sp.Children.Add(bPatch);sp.Children.Add(bJournal);sp.Children.Add(bSkip);
   dlg.Content=sp;dlg.ShowDialog();
   if(choice==1){
-   Page(1);SyncQuickSelectors();UpdateProofBatchSummary();UpdateWorkflowBanner();
+   Page(2);SyncQuickSelectors();UpdateProofBatchSummary();UpdateWorkflowBanner();
    StartBatchTranslate();
   }else if(choice==2){
    if(String.IsNullOrEmpty(xpFolder)){Say("回填 .vnpatch 需要关联源 XP3 工作副本，请先从「补丁向导」解包 XP3。");return;}
@@ -254,7 +254,7 @@ partial class App {
     var projSnap=current;string xpSnap=xpFolder;
     var items=Json().Deserialize<List<PatchFile>>(File.ReadAllText(pDlg.FileName,new UTF8Encoding(false,true)));
     var bf=await Task.Run(()=>PatchWorkbench.BackfillFromPatch(xpSnap,projSnap,items));
-    Checkpoint();Page(1);UpdateWorkflowBanner();
+    Checkpoint();Page(3);UpdateWorkflowBanner();
     Say(String.Format("已回填 {0} 条（哈希不符 {1} / 缺位 {2} / 源不符 {3} / 歧义 {4}）。",bf.Matched,bf.HashMismatch,bf.MissingLocation,bf.SourceMismatch,bf.Ambiguous));
    }catch(Exception ex){Say("回填失败："+ex.Message);}
    finally{busy=false;}
@@ -267,11 +267,11 @@ partial class App {
      if(jm!=null&&jm.Rows!=null)merged.Rows.AddRange(jm.Rows);
     }
     int total=WorkflowWizard.BackfillFromJournal(current,merged,Tokens);
-    Checkpoint();Page(1);UpdateWorkflowBanner();
+    Checkpoint();Page(3);UpdateWorkflowBanner();
     Say("已从当前方向实时记录精确填充 "+total+" 条空行（已自动跳过冲突与锁定行）。");
    }catch(Exception ex){Say("填充失败："+ex.Message);}
   }else if(choice==4){
-   Page(1);UpdateWorkflowBanner();
+   Page(3);UpdateWorkflowBanner();
   }
  }
  static async void RunNewProjectFromWizard(string gameExe,string[] autoXp3s,string gameType){
@@ -324,7 +324,7 @@ partial class App {
    return;
   }
   var goLive=MessageBox.Show("当前游戏类型（"+gameType+"）暂无可直接识别的明文脚本。\n- 若你已有解包后的明文目录，点「否」后再点「智能发现文本」即可自动筛查并识别对白/旁白/心声/选项；\n- 若为受保护封包，推荐点「是」跳转「实时翻译」（OCR 或 HOOK）。","未发现明文脚本",MessageBoxButton.YesNo);
-  if(goLive==MessageBoxResult.Yes)Page(4);
+  if(goLive==MessageBoxResult.Yes)Page(5);
  }
  static void RunPatchWizard(){
   if(busy||IsListening||fetching){Say("请先停止实时监听或等待当前任务结束。");return;}
@@ -373,7 +373,7 @@ partial class App {
    try{
     LoadProjectFileDirect(picked.ProjectPath);
     if(picked.RowsTranslated<picked.RowsTotal)RunDraftStepDialog(gameExe);
-    else{Page(1);UpdateWorkflowBanner();Say("已打开工程，可直接筛选精修并导出。");}
+    else{Page(3);UpdateWorkflowBanner();Say("已打开工程，可直接筛选精修并导出。");}
    }catch(Exception ex){Say("打开工程失败："+ex.Message);}
   }else if(action==2){
    RunNewProjectFromWizard(gameExe,autoXp3s,gameType);
@@ -392,10 +392,10 @@ partial class App {
   var libBtn=w.FindName("PatchWizardLib") as Button;
   if(libBtn!=null)libBtn.Click+=delegate{RunPatchWizard();};
   foreach(string suffix in new[]{"Ex","Pr"}){
-   var s1=w.FindName("WizS1"+suffix) as Button;if(s1!=null)s1.Click+=delegate{RunPatchWizard();};
-   var s2=w.FindName("WizS2"+suffix) as Button;if(s2!=null)s2.Click+=delegate{RunDraftStepDialog(Selected);};
-   var s3=w.FindName("WizS3"+suffix) as Button;if(s3!=null)s3.Click+=delegate{Page(1);UpdateWorkflowBanner();};
-   var s4=w.FindName("WizS4"+suffix) as Button;if(s4!=null)s4.Click+=delegate{RunSmartExportStep();};
+   var s1=w.FindName("WizS1"+suffix) as Button;if(s1!=null)s1.Click+=delegate{Page(1);UpdateWorkflowBanner();};
+   var s2=w.FindName("WizS2"+suffix) as Button;if(s2!=null)s2.Click+=delegate{Page(2);UpdateWorkflowBanner();};
+   var s3=w.FindName("WizS3"+suffix) as Button;if(s3!=null)s3.Click+=delegate{Page(3);UpdateWorkflowBanner();};
+   var s4=w.FindName("WizS4"+suffix) as Button;if(s4!=null)s4.Click+=delegate{Page(4);UpdateWorkflowBanner();};
   }
   UpdateWorkflowBanner();
  }

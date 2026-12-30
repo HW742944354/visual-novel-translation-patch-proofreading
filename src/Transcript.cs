@@ -161,7 +161,7 @@ partial class App {
    ResetBatchState();ClearLoadedCandidates();
    ClearSession();xpFolder=null;current=saved;projectFile=path;grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=true;
    ProgressInfo("游戏记录");Box("Query").Clear();Get<CheckBox>("OnlyOpen").IsChecked=false;
-   Page(1);UpdateWorkflowBanner();
+   Page(3);UpdateWorkflowBanner();
   }catch(Exception e){Say(e.Message);}
  }
  static void EditLiveTerms(){

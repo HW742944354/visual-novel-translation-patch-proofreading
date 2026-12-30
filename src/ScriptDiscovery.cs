@@ -553,7 +553,7 @@ partial class App {
    var summaryLabel=Get<TextBlock>("Summary");
    if(summaryLabel!=null)summaryLabel.Text=Path.GetFileName(rootDir.TrimEnd('\\','/'))+" · "+model.Engine+" · 勾选 "+chosen.Count+" 文件 / "+model.Rows.Count+" 条"+(model.Errors.Count>0?" · "+model.Errors.Count+" 项异常":"");
    UpdateWorkflowBanner();
-   if(Ready())Page(1);
+   if(Ready())Page(2);
   }catch(Exception ex){Say("导入失败："+ex.Message);}
   finally{
    busy=false;
