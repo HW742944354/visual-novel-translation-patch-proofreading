@@ -51,7 +51,46 @@ partial class App {
   var prev=current.Rows.Skip(Math.Max(0,i-2)).Take(Math.Min(2,i)).Select(x=>x.Role+" "+x.Text);
   return p.TranslationProfile(p.Prompt+"\n只翻译用户当前句，保留控制符。术语：\n"+terms+"\n前文：\n"+String.Join("\n",prev)+"\n当前角色："+row.Role);
  }
+ static int batchSkipped;
+ static string BatchStatus(string label){
+  return batchSkipped==0?label:label+"（跳过 "+batchSkipped+" 条）";
+ }
+ static async Task<int> RunOfflineBatch(){
+  int done=0,i=0;
+  while(i<current.Rows.Count&&!stop){
+   var pending=new List<Segment>();
+   var configs=new List<Profile>();
+   string route=null;
+   int examined=0;
+   while(i<current.Rows.Count&&examined<64){
+    var row=current.Rows[i];
+    if(row.Locked||!String.IsNullOrWhiteSpace(row.Target)){i++;continue;}
+    var config=Context(i);
+    string next=Lang.ArgosRoute(config.SourceLang,config.TargetLang,row.Text);
+    if(route!=null&&route!=next)break;
+    i++;examined++;
+    config.Prompt+="\n"+current.Id+" "+row.Location;
+    var cached=Memory.Access(Database,config,row.Text,null);
+    if(!String.IsNullOrWhiteSpace(cached)){row.Target=cached;done++;continue;}
+    route=next;pending.Add(row);configs.Add(config);
+   }
+   if(pending.Count>0){
+    var items=await Offline.RunBatchRoute(route,pending.Select(x=>x.Text).ToArray(),System.Threading.CancellationToken.None);
+    for(int j=0;j<items.Length;j++){
+     if(items[j].Error!=null||String.IsNullOrWhiteSpace(items[j].Text)){batchSkipped++;continue;}
+     Memory.Access(Database,configs[j],pending[j].Text,items[j].Text);
+     pending[j].Target=items[j].Text;done++;
+    }
+   }
+   if(!Checkpoint()){stop=true;break;}
+   ProgressInfo(BatchStatus("翻译中"));
+   await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+  }
+  return done;
+ }
  static async Task<int> RunBatch(Func<Profile,string,bool,Task<string>> request){
+  batchSkipped=0;
+  if(IsOfflineProtocol(p.Protocol))return await RunOfflineBatch();
   int done=0;
   for(int i=0;i<current.Rows.Count&&!stop;i++){
    var row=current.Rows[i];
@@ -106,8 +145,8 @@ partial class App {
    if(MessageBox.Show(IsOfflineProtocol(p.Protocol)?"本机离线翻译 "+count+" 条（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），不发送至云端。继续？":IsOnlineMtProtocol(p.Protocol)?"使用 "+ProtocolShortLabel(p.Protocol)+" 批量翻译 "+count+" 条。继续？":"最多 "+(count*(String.IsNullOrEmpty(p.Protocol==10?p.DsBackupModel:p.BackupModel)?1:2))+" 次请求，发送原文、角色、前两句和匹配术语到 "+(p.Protocol==10?(p.DsUrl+"（"+p.DsModel):(p.Url+"（"+p.Model))+" · "+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），可能计费。继续？","批量续翻",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
    busy=true;stop=false;Btn("Use").IsEnabled=false;Btn("Batch").Content="暂停翻译";
    foreach(var n in nav)Btn(n).IsEnabled=false;
-   try{await RunBatch(Request);ProgressInfo(stop?"已暂停":"完成");}
-   catch(Exception e){ProgressInfo("中断："+e.Message);}
+   try{await RunBatch(Request);ProgressInfo(BatchStatus(stop?"已暂停":"完成"));}
+   catch(Exception e){ProgressInfo(BatchStatus("中断："+e.Message));}
    finally{Checkpoint();busy=false;Btn("Use").IsEnabled=true;Btn("Batch").Content="批量续翻";foreach(var n in nav)Btn(n).IsEnabled=true;}
   };
  }

@@ -6,6 +6,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
+public class OfflineBatchItem {
+ public string Text;
+ public string Error;
+}
+
 static class Offline {
  static readonly SemaphoreSlim gate=new SemaphoreSlim(1);
  static readonly object stateLock=new object();
@@ -169,10 +174,49 @@ static class Offline {
   string r=route.Trim().ToLowerInvariant();
   if(r=="en-en"||r=="ja-ja"||r=="zh-zh"||r=="zt-zt")return text;
   if(Lang.RequiredArgosFolders(r).Length==0)throw new ArgumentOutOfRangeException("route",FriendlyError("BAD_ROUTE:"+r));
+  return await Exchange(new object[]{r,text},60000,ct,parsed=>{
+   var result=parsed as string;
+   if(HasBadGlyph(result)||String.IsNullOrWhiteSpace(result))throw new Exception(FriendlyError("INVALID_OUTPUT"));
+   return result;
+  }).ConfigureAwait(false);
+ }
+ public static async Task<OfflineBatchItem[]> RunBatchRoute(string route,IList<string> texts,CancellationToken ct){
+  if(texts==null)throw new ArgumentNullException("texts");
+  string r=(route??"").Trim().ToLowerInvariant();
+  bool same=r=="en-en"||r=="ja-ja"||r=="zh-zh"||r=="zt-zt";
+  if(!same&&(r=="auto-zh"||Lang.RequiredArgosFolders(r).Length==0))throw new ArgumentOutOfRangeException("route",FriendlyError("BAD_ROUTE:"+r));
+  var results=new OfflineBatchItem[texts.Count];
+  ct.ThrowIfCancellationRequested();
+  for(int start=0;start<results.Length;start+=128){
+   ct.ThrowIfCancellationRequested();
+   var chunk=new List<string>();
+   var indices=new List<int>();
+   for(int i=start;i<Math.Min(start+128,results.Length);i++){
+    string s=texts[i];
+    if(same||String.IsNullOrWhiteSpace(s)){results[i]=new OfflineBatchItem{Text=s??""};continue;}
+    indices.Add(i);chunk.Add(s);
+   }
+   if(chunk.Count==0)continue;
+   await Exchange(new object[]{"batch",r,chunk},180000,ct,parsed=>{
+    var items=parsed as object[];
+    if(items==null||items.Length!=chunk.Count)throw new IOException(FriendlyError("BAD_REQUEST"));
+    for(int j=0;j<items.Length;j++){
+     var error=items[j] as Dictionary<string,object>;
+     string value=items[j] as string;
+     if(error!=null&&error.ContainsKey("error"))results[indices[j]]=new OfflineBatchItem{Error=Convert.ToString(error["error"])};
+     else if(String.IsNullOrWhiteSpace(value)||HasBadGlyph(value))results[indices[j]]=new OfflineBatchItem{Error="INVALID_OUTPUT"};
+     else results[indices[j]]=new OfflineBatchItem{Text=value};
+    }
+    return true;
+   }).ConfigureAwait(false);
+  }
+  return results;
+ }
+ static async Task<T> Exchange<T>(object[] request,int timeout,CancellationToken ct,Func<object,T> parse){
   await gate.WaitAsync(ct).ConfigureAwait(false);
   lock(stateLock){busyRun=true;releasePending=false;}
   try{
-   var json=new JavaScriptSerializer();
+   var json=new JavaScriptSerializer{MaxJsonLength=int.MaxValue};
    if(worker==null||worker.HasExited){
     Stop(true);
     var exe=Path.Combine(root,@"runtime\Scripts\python.exe");
@@ -181,9 +225,9 @@ static class Offline {
     worker=Process.Start(new ProcessStartInfo(exe,"-I -X utf8 -u mt_worker.py"){WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=new System.Text.UTF8Encoding(false)});
     if(worker==null)throw new IOException("无法启动离线翻译进程。");
    }
-   var data=Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(json.Serialize(new object[]{r,text})));
+   var data=Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(json.Serialize(request)));
    using(var linked=CancellationTokenSource.CreateLinkedTokenSource(ct)){
-    linked.CancelAfter(60000);
+    linked.CancelAfter(timeout);
     var ioTask=WriteAndReadAsync(worker,data);
     var waitTask=Task.Delay(Timeout.Infinite,linked.Token);
     if(await Task.WhenAny(ioTask,waitTask).ConfigureAwait(false)!=ioTask){
@@ -200,10 +244,7 @@ static class Offline {
      if(code.StartsWith("MISSING_DEPS"))Stop(true);
      throw new Exception(FriendlyError(code));
     }
-    var result=parsed as string;
-    if(String.IsNullOrWhiteSpace(result))throw new Exception(FriendlyError(null));
-    if(HasBadGlyph(result))throw new Exception(FriendlyError("INVALID_OUTPUT"));
-    return result;
+    return parse(parsed);
    }
   }catch{Stop(true);throw;}finally{
    Task t=null;
@@ -211,8 +252,7 @@ static class Offline {
     busyRun=false;
     if(releasePending){releasePending=false;t=ScheduleCleanupLocked(Interlocked.Exchange(ref worker,null));}
    }
-   if(t!=null)t.Start();
-   gate.Release();
+   try{if(t!=null)t.Start();}finally{gate.Release();}
   }
  }
 }

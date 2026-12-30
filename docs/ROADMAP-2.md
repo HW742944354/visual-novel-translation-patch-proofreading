@@ -1,6 +1,6 @@
 ﻿# 1.8 至 2.0 路线图与实施方案
 
-当前基线：**`v1.8.3`**（分支 `longlong/saku-flow`）。严格遵循 [AGENTS.md](../AGENTS.md) 版本号红线：完整游戏实时翻译 + 真实明文原生补丁两主线全部通过并经用户同意前，严禁使用 `v2.0.0` 或任何 `2.x` 预发布号。
+当前基线：**`v1.8.4`**（分支 `longlong/saku-flow`）。严格遵循 [AGENTS.md](../AGENTS.md) 版本号红线：完整游戏实时翻译 + 真实明文原生补丁两主线全部通过并经用户同意前，严禁使用 `v2.0.0` 或任何 `2.x` 预发布号。
 
 参考设计：[LunaTranslator](https://github.com/HIllya51/LunaTranslator)（输入与翻译引擎分离）与 [Argos Translate](https://github.com/argosopentech/argos-translate)（SentencePiece + CTranslate2 CPU 推理，不打包权重）。
 
@@ -21,10 +21,14 @@
 - 已完成 `XpLegacy` 旧编码回退 UI（`自动严格` / `cp932` / `gbk`）、`Extraction.DecodeText`/`EncodeText` 严格保编码回写（禁静默 `?`）、`SplitKagParts` + `IsKagDialogueCandidate` 去噪与汇总统计。
 - 《三色绘恋》真实脚本只读验证通过：`203/203` 份 KS SHA256 与编码往返一致（`utf-16-le-bom: 201`, `cp932: 2`），`Raw=98111` / `Filtered=2656` / `Kept=95455` / `Errors=0`。
 
-## `v1.8.4` 批处理离线翻译加速与《三色绘恋》其他语言补丁实机闭环（下一步）
+## `v1.8.4` 批处理离线翻译加速与无头补丁构建管线（已完成）
 
-- 为 `src/mt_worker.py` 与 `src/Offline.cs` 增加 `translate_batch` 批量推理接口（按句保角括号与单句错误隔离），显著加速本地全剧情离线翻译。
-- 在隔离副本验证 `patch5.xp3`（覆盖包）加载优先级与字体字符集（`fontcharset`），为《三色绘恋》中文剧情生成完整其他语言补丁（如日文 `zh→ja` 或英文 `zh→en`），执行质量校验、实机关键流程验证与卸载回滚 SHA256 校验（严禁改动原 Steam 目录或提交游戏资源）。
+- `src/mt_worker.py` / `src/Offline.cs` / `src/Batch.cs` 接入 `ctranslate2` `translate_batch` 批量推理（批内去重、角括号保留、单句超长错误隔离、断点续翻）。
+- 新增 `scripts/build-offline-patch.ps1` 无头补丁构建管线（多 XP3 隔离合并、`scenario-encodings.json` 保留、`.vnpatch` + 覆盖 `.xp3` + 无原文统计报告）。
+
+## `v1.8.5` 《三色绘恋》完整其他语言补丁构建与隔离实机闭环（下一步）
+
+- 使用 `scripts/build-offline-patch.ps1` 在隔离目录先行构建 `scenario/prologue/` 验证速度、译质、`patch5.xp3` 覆盖加载与字体渲染（`fontcharset`），再扩展至全部纯中文剧情章节（`46,461` 条目标片段，不改动 `*_en/`、系统脚本或原 Steam 安装目录），并完成卸载回滚 SHA256 核验。
 
 ## `v1.9.x` 与 `v2.0.0`
 

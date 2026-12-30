@@ -78,7 +78,7 @@ def join_segments(src_segs, dst_segs, dst_lang):
     return ''.join(out)
 
 models = {}
-def translate_unit(folder, text):
+def load_model(folder):
     if folder not in models:
         spm = pathlib.Path(folder, 'sentencepiece.model')
         mdir = pathlib.Path(folder, 'model')
@@ -90,15 +90,23 @@ def translate_unit(folder, text):
             models[folder] = tokenizer, engine
         except Exception as exc:
             raise RuntimeError('CORRUPT_MODEL:' + folder) from exc
-    tokenizer, engine = models[folder]
+    return models[folder]
+
+def translate_unit(folder, text):
+    tokenizer, engine = load_model(folder)
     tokens = tokenizer.encode(text, out_type=str)
     if len(tokens) > 400:
         raise ValueError('INPUT_TOO_LONG')
     result = engine.translate_batch([tokens], beam_size=3, max_decoding_length=512)[0].hypotheses[0]
+    return decode_result(result)
+
+def decode_result(result):
     if '<unk>' in result or not result or len(result) >= 511:
         raise ValueError('INVALID_OUTPUT')
     out = ''.join(result).replace('▁', ' ').strip()
-    if not out or any('\ue000' <= ch <= '\uf8ff' or ch == '\ufffd' for ch in out):
+    if not out or any('\ue000' <= ch <= '\uf8ff' or ch == '\ufffd'
+                      or '\U000f0000' <= ch <= '\U000ffffd'
+                      or '\U00100000' <= ch <= '\U0010fffd' for ch in out):
         raise ValueError('INVALID_OUTPUT')
     return out
 
@@ -116,12 +124,58 @@ def translate_aligned(route, text):
         cur = join_segments(segs, dst_segs, d_lang)
     return op + cur + cl
 
+def translate_batch(route, texts):
+    parts = [split_outer_brackets(t) for t in texts]
+    values = [inner for _, inner, _ in parts]
+    for folder, src, dst in ROUTES[route]:
+        split = split_en_sentences if src == 'en' else split_cjk_sentences
+        rows = {i: split(v) for i, v in enumerate(values) if isinstance(v, str) and v}
+        if not rows:
+            break
+        tokenizer, engine = load_model(folder)
+        encoded = {}
+        for segments in rows.values():
+            for s in segments:
+                if s not in encoded:
+                    encoded[s] = tokenizer.encode(s, out_type=str)
+        unique = {}
+        for i, segments in rows.items():
+            if any(len(encoded[s]) > 400 for s in segments):
+                values[i] = {'error': 'INPUT_TOO_LONG'}
+            else:
+                for s in segments:
+                    unique[s] = encoded[s]
+        decoded = {}
+        if unique:
+            results = engine.translate_batch(list(unique.values()), beam_size=2,
+                                             max_batch_size=64, max_decoding_length=512)
+            for s, result in zip(unique, results):
+                try:
+                    decoded[s] = decode_result(result.hypotheses[0])
+                except (ValueError, IndexError):
+                    decoded[s] = None
+        for i, segments in rows.items():
+            if isinstance(values[i], dict):
+                continue
+            outputs = [decoded.get(s) for s in segments]
+            values[i] = join_segments(segments, outputs, dst) if all(outputs) else {'error': 'INVALID_OUTPUT'}
+    return [op + v + cl if isinstance(v, str) else v
+            for (op, _, cl), v in zip(parts, values)]
+
 for line in sys.stdin:
     try:
         try:
             payload = json.loads(base64.b64decode(line))
         except (binascii.Error, ValueError, UnicodeDecodeError):
             emit({"error": "BAD_REQUEST"})
+            continue
+        if isinstance(payload, list) and len(payload) == 3 and payload[0] == 'batch':
+            _, route, texts = payload
+            if (isinstance(route, str) and route in ROUTES and isinstance(texts, list)
+                    and 1 <= len(texts) <= 256 and all(isinstance(t, str) for t in texts)):
+                emit(translate_batch(route, texts))
+            else:
+                emit({'error': 'BAD_REQUEST'})
             continue
         if not isinstance(payload, list) or len(payload) != 2:
             emit({"error": "BAD_REQUEST"})

@@ -86,7 +86,28 @@ if(!$aligned.StartsWith('「') -or !$aligned.EndsWith('」') -or $aligned.Length
 }
 "PASS aligned multi-sentence + brackets ($aligned)"
 
-# 9. Stop() and ReleaseIdle() leave zero leftover mt_worker python processes spawned by this test AND restart succeeds
+# 9. Per-item errors and deduplication through direct and pivot routes
+$batch=$offline.GetMethod('RunBatchRoute')
+foreach($route in 'zh-ja','zh-en'){
+ $sample='「今天天气真不错。很高兴见到你。」'
+ $texts=[string[]]@($sample,('你好 '*500),$sample,'早上好。','  ')
+ $items=$batch.Invoke($null,@([string]$route,$texts,[Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+ $pattern=if($route -eq 'zh-ja'){'[ぁ-んァ-ン一-龥]'}else{'[A-Za-z]'}
+ if($items.Length -ne $texts.Length -or $items[1].Error -ne 'INPUT_TOO_LONG' -or
+    $items[0].Text -notmatch '^「.+」$' -or $items[0].Text -cne $items[2].Text -or
+    $items[0].Text -notmatch $pattern -or $items[3].Text -notmatch $pattern -or
+    $items[4].Text -ne '  '){throw "batch isolation failed: $route"}
+ "PASS batch $route brackets + duplicate + oversized isolation"
+}
+
+$large=[string[]](@('早上好。')*128+@('「早上好。」'))
+$split=$batch.Invoke($null,@('zh-en',$large,[Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+if($split.Length -ne 129 -or !$split[0].Text -or $split[128].Text -cne ('「'+$split[0].Text+'」')){
+ throw 'batch chunk boundary failed'
+}
+'PASS batch 129 items across chunk boundary'
+
+# 10. Stop() and ReleaseIdle() leave zero leftover mt_worker python processes spawned by this test AND restart succeeds
 $release=$offline.GetMethod('ReleaseIdle')
 $stop0.Invoke($null,$null)
 Start-Sleep -Milliseconds 300

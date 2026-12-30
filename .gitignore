@@ -10,3 +10,5 @@ obj/
 *.vn-original
 *.vn-undo
 *.tmp
+__pycache__/
+*.pyc

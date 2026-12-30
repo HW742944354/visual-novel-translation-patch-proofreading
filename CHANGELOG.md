@@ -3,7 +3,22 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.8.3`（当前 · 明文 XP3 编码选择 UI、直扫保编码严格回写与 KAG 候选去噪）
+## `v1.8.4`（当前 · 离线 `ctranslate2` 批处理加速与无头补丁构建管线）
+
+- **离线批处理推理（`src/mt_worker.py`、`src/Offline.cs`、`src/Batch.cs`，由龙龙 Codex 实现）**：
+  - `mt_worker.py` 保留单句协议兼容，新增 `["batch", route, texts]` 批量协议：按步执行真正的 `ctranslate2` `translate_batch(beam_size=2, max_batch_size=64, max_decoding_length=512)`，批内去重、保留外层角括号与多句切分，单句超长/异常隔离返回 `{"error": ...}`，绝不拖垮整批。
+  - `Offline.cs` 新增 `OfflineBatchItem` 与 `RunBatchRoute`（128 条分块、180s 单块超时、复用 `gate`/`stateLock`/`ReleaseIdle` 安全回收）。
+  - `Batch.cs` 在离线模式下自动按目标路由分组走批处理、先查 SQLite 缓存、每批断点保存，并在 `ProgressInfo` 汇总跳过数。
+- **无头离线补丁构建脚本（`scripts/build-offline-patch.ps1`）**：
+  - 支持多 XP3 隔离解压合并与 `scenario-encodings.json` 汇总、`-IncludePrefix`/`-ExcludeContains` 精准选章、全量去重批翻、断点续跑、严格控制符/KAG 字符校验、`Build`/`Install` 导出 `.vnpatch` + 覆盖 `.xp3` 与无原文 JSON 统计报告。
+- **仓库卫生**：移除误提交的 `scripts/__pycache__/xp3.cpython-312.pyc` 并在 `.gitignore` 补充 `__pycache__/` 与 `*.pyc`。
+- **本轮验证通过（`v1.8.4`，隔离构建目录）**：
+  - `scripts/package.ps1`：`PASS`（`Setup` `B60F125B…` / `exe` `C3CD25BC…` / `Portable` `5689E7E3…`）
+  - `tests/TestOffline.ps1`（含 `zh-ja` / `zh-en` 批处理角括号、去重、超长隔离、129 条跨分块及零残留回收）：`PASS`
+  - `tests/TestApi.ps1`、`tests/TestPatchRoundtrip.ps1 -Offline`、`tests/TestLauncher.ps1`（断言 **1–76**，`Warm cache ms: 0.735938`）：全部 `PASS`
+  - Codex 合成双 XP3 合并/去重/编码保留/续跑哈希一致性/回滚验证：`PASS`；Secret 扫描 `0` 命中。
+
+## `v1.8.3`（明文 XP3 编码选择 UI、直扫保编码严格回写与 KAG 候选去噪）
 
 - **明文脚本保编码回写与旧编码选择（`src/Extraction.cs`、`src/Patch.cs`、`src/Shell.xaml`、`scripts/Setup.cs`）**：
   - `Extraction.DecodeText` / `EncodeText` 统一支持 `utf-16-le-bom`、`utf-16-be-bom`、`utf-8-bom`、`utf-8` 及显式严格 `cp932` / `gbk`（拒绝 UTF-32 并验证传统编码字节级无损往返）。

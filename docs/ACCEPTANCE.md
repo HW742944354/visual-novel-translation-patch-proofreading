@@ -18,7 +18,8 @@
 | --- | --- | --- |
 | **`v1.8.2` 文档对齐与实时主线基准** | 猫猫 / Codex | **部分完成**：已对齐文档、补齐离线路线预检（`Offline.CheckRouteReady`）、实时延迟显示与 `TestRealHook.ps1`（`MinLines`/`DurationSec`/`Scene`/`dup`/`overflow`）。已测 `Saku` **197 条**（`HOOK=38` / `OCR=159` / `Locked=1` / `DuplicateSources=0`）：离线 `197/197`（`avg=89.7ms` / `p50=75ms` / `p90=146ms` / `max=1086ms`）；DeepSeek `Protocol=10` 抽样 `6/6`（`avg=2505.2ms` / `p90=2984ms`）。**待用户还原最小化游戏窗口并推进 3–5 句（或 3 场景）完成连续 `HOOK` 实机验收。** |
 | **`v1.8.3` 明文补丁基础设施（《三色绘恋》）** | 猫猫 / Codex | **已完成（编码/去噪/往返）**：已接通 `XpLegacy` 选择、`DecodeText`/`EncodeText` 严格保编码回写（禁静默 `?`）、`IsKagDialogueCandidate` 去噪与统计；实测 `203/203` 份 KS SHA256 与编码往返一致（`utf-16-le-bom: 201`, `cp932: 2`），`Raw=98111` / `Filtered=2656` / `Kept=95455` / `Errors=0`。`TestLauncher` 1–76 与 `TestPatchRoundtrip -Offline` 通过。 |
-| **`v1.8.4` 批处理离线翻译与《三色绘恋》补丁闭环** | 龙龙 / 猫猫 | **待启动**：接入 Argos `translate_batch` 批处理加速；在隔离副本构建《三色绘恋》完整其他语言补丁（验证 `patch5.xp3` 覆盖加载、字体渲染、实机对话/选项/读档、卸载恢复原哈希）。 |
+| **`v1.8.4` 离线批处理加速与补丁管线** | 龙龙 / 猫猫 | **已完成（引擎与管线）**：`mt_worker.py`/`Offline.cs`/`Batch.cs` 接入 `ctranslate2` `translate_batch` 批量推理与单句隔离，新增 `scripts/build-offline-patch.ps1` 无头补丁管线；`TestOffline`（含 `zh-ja`/`zh-en` 批处理、129 条跨分块）、`TestLauncher` 1–76、`TestPatchRoundtrip -Offline` 及合成双 XP3 续跑回滚均通过。 |
+| **`v1.8.5` 《三色绘恋》完整其他语言补丁闭环** | 猫猫 / 用户 | **待启动**：使用 `build-offline-patch.ps1` 在隔离副本构建完整其他语言补丁（先验 `prologue` 覆盖包加载与字体渲染，再全量构建主线剧情），完成实机对话/选项/读档验收与卸载恢复原哈希。 |
 | **`v1.9.0–v1.9.1` 工作台与反向工程文件** | 龙龙 / 鱼鱼 | **待启动**：非默认方向独立 `dialogues/<hash>.<pair>.vnproj` 持久化；校对台内嵌并排双候选对比面板；`FastMt` SQLite 持久化；按需轻量增强（Backlog/正则预处理/TTS）。 |
 | **`v1.9.2–v1.9.3` 全程验收与问题回归** | 鱼鱼 / 猫猫 | **待启动**：《Saku Saku》开场至结局覆盖（场景、分支、存读档、锁定术语）+ 《三色绘恋》隔离副本补丁全流程验证；问题单逐条复测。 |
 | **`v2.0.0` 正式里程碑** | 三方复核 + 用户确认 | 上述两条真实主线全部通过，新装/升级/精简便携包复核完毕并获用户明确同意后才打标签。 |
