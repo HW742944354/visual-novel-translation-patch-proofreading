@@ -114,8 +114,16 @@ partial class App {
   double availH=Math.Max(26.0,hVal-padV-headerH);
   double maxFs=Math.Min(72.0,Math.Max(18.0,availH*0.78));
   double fs=hasSrc?FitDualFontSize(src.Text,target.Text,target.FontFamily,availW,availH,9.0,maxFs):FitFontSize(target.Text,target.FontFamily,target.FontWeight,availW,availH,9.0,maxFs);
-  if(hasSrc){double sFs=Math.Max(8.5,Math.Floor(fs*0.72*10.0)/10.0);src.FontSize=sFs;src.LineHeight=sFs*1.20;}
+  if(hasSrc){
+   double sFs=Math.Max(8.5,Math.Floor(fs*0.72*10.0)/10.0);
+   src.FontSize=sFs;src.LineHeight=sFs*1.20;
+   string st=(src.Text??"").TrimStart(),tt=(target.Text??"").TrimStart();
+   bool bothFwQuote=st.Length>0&&tt.Length>0&&"「『（“".IndexOf(st[0])>=0&&"「『（“".IndexOf(tt[0])>=0;
+   double leadPad=bothFwQuote?Math.Max(0.0,Math.Round((fs-sFs)*0.45,1)):0.0;
+   src.Margin=new Thickness(leadPad,0,0,3);
+  }
   target.FontSize=fs;target.LineHeight=fs*1.25;
+  target.VerticalAlignment=VerticalAlignment.Top;
   if(spk!=null)spk.FontSize=Math.Max(12.0,Math.Min(spkMaxFs,fs*0.82));
  }
  static void SetWinExClickThrough(Window win,bool through){

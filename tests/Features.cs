@@ -337,6 +337,15 @@ partial class App {
   if(HookEngine.CollapseCharEcho("........")!="........")return 77;
   var parsedEcho=HookEngine.ParseLine("[1:2:3:4:5:GetTextExtentPoint32W:HS1] 「「HHiiss,, MMoorrnniinngg..」」");
   if(parsedEcho==null||parsedEcho.LastText!="「His, Morning.」")return 77;
+  // Verify v1.8.10: BuildSystemPrompt respects [旁白] role tags, ScoreThread prefers ExtTextOut over GetTextExtentPoint, and LoadJournal skips unlocked Argos/MT poisoning on LLM
+  string spRole=BuildSystemPrompt(new Profile{SourceLang=2,TargetLang=0,Prompt="请在译文最开头输出一个标签：[旁白]"},false);
+  if(spRole.Contains("Return only the translation."))return 78;
+  var tGep=new HookThread{Name="GetTextExtentPoint32W",LastText="「Hello there.」"};
+  var tEto=new HookThread{Name="ExtTextOutW",LastText="「Hello there.」"};
+  if(HookEngine.ScoreThread(tEto)<=HookEngine.ScoreThread(tGep))return 78;
+  string pDb=Path.Combine(Path.GetDirectoryName(file),"translations.db");
+  Memory.Access(pDb,new Profile{Protocol=3,Url="offline://argos",Model="en-zh",Prompt="p"},"childhod","小孩子的朋友");
+  if(!Memory.IsMtCached(pDb,"childhod","小孩子的朋友")||Memory.IsMtCached(pDb,"childhod","青梅竹马"))return 78;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

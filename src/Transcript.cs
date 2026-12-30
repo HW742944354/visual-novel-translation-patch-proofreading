@@ -81,7 +81,12 @@ partial class App {
   if(model==null||model.Rows==null||model.Rows.Any(x=>x==null||x.History==null||x.Text==null||x.Location==null))throw new IOException("记录格式无效。");
   session=model;sessionFile=target;sessionKey=path;
   if(Lang.IsDefaultToZh(p.SourceLang,p.TargetLang)){
-   foreach(var r in model.Rows.Where(x=>!String.IsNullOrWhiteSpace(x.Target))){liveMemory[r.Text]=r.Target;canonicalKeys.Add(r.Text);}
+   bool isLlm=IsLlmProtocol(p.Protocol);
+   foreach(var r in model.Rows.Where(x=>!String.IsNullOrWhiteSpace(x.Target)).OrderBy(x=>x.Locked)){
+    // Never let old unlocked offline/MT rows poison LLM live translation cache after switching back to DeepSeek/OpenAI
+    if(isLlm&&!r.Locked&&Memory.IsMtCached(Database,r.Text,r.Target))continue;
+    liveMemory[r.Text]=r.Target;canonicalKeys.Add(r.Text);
+   }
   }
   JournalStatus();
  }

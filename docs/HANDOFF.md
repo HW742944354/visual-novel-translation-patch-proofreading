@@ -1,7 +1,14 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v1.8.9 · longlong/saku-flow
+# 当前基线 v1.8.10 · longlong/saku-flow
+
+## 2026-12-30 20:05 猫猫实机实时诊断与修复（4 处真因闭环）
+
+- 针对用户反馈（双语开头未对齐、`good→god`、`childhood→childhod`、`love→爱情`、`airhead→空头 / al`），抓拍 `VNTranslate 字幕`（`799×89 px`）并对照 `translations.db` 与 `Saku.vnproj` 定位并修复：① `GetTextExtentPoint32W` 丢双写字母（降权至 `+15` 并警示改用 `ExtTextOut/TextOut` 或 `RapidOCR`）；② `LoadJournal` 新增 `Memory.IsMtCached` 屏蔽未锁定 `offline://`/`mt://` 行污染 DeepSeek；③ `Overlay.cs` 双行全角引号按字号差补偿左缩进并顶部对齐（用户 `OverlayHeight` 恢复 `145`）；④ `BuildSystemPrompt` 消除与 `[旁白]/[心声]/[对白]` 的冲突，`LiveRequestProfile` 改用 `Lang.DstName`。
+- 验证：断言 **1–78**、全套回归、`RapidOCR` 双写字母识别实测均通过；已部署重启 `VNTranslate.exe v1.8.10`。待用户在《Saku Saku》切换 `RapidOCR` 或非 `GetTextExtentPoint32W` 线程推进对白验收后进入 `v1.9.0`。
+
+# 上一基线 v1.8.9 · longlong/saku-flow
 
 ## 2026-12-30 19:38 猫猫完成采集验证修复（准备进入 `v1.9.0` 人工补丁工作台）
 

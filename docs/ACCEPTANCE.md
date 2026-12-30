@@ -45,4 +45,9 @@
 
 - **《Saku Saku》最新 `216` 条复验与修复**：发现 `HOOK/000214–000216` 逐字双倍回显（`「「HH..」」`）致 `TestSakuPair` 报 `213/216`；已在 `HookEngine.ParseLine` 接入 `CollapseCharEcho`（断言 **77**），备份并修复历史 3 行原文，`TestSakuPair` 恢复 **`216/216 Review 0`**。
 - **`sanse-ja-187` 在线 `456` 条对齐审计**：零源错配、零空译、零方括号/角括号失配、零邻行串位（长度比 `0.89/1.10/2.00`，`439/456` 含假名，仅 `1` 处 `QMARK_MISMATCH`）；`retry-flash.ps1` 已加固并补 `tests/TestRetryFlash.ps1` 离线全过。
-- **《三色绘恋》一致性复核**：`SPEAKER_AUDIT` **`149/149` 无多译**，`04e_select.ks` `3` 项选项已译，仅 `5` 行含简中独有字待 `v1.9.0` 人工精修。待用户启动 `sakusaku.exe` 推进 5 句跑 `tests/TestRealHook.ps1` 补齐连续 `HOOK` 现场留证。
+- **《三色绘恋》一致性复核**：`SPEAKER_AUDIT` **`149/149` 无多译**，`04e_select.ks` `3` 项选项已译，仅 `5` 行含简中独有字待 `v1.9.0` 人工精修。
+
+## v1.8.10 实机实时诊断与 4 项修复
+
+- 对照用户实时窗口（`sakusaku.exe` PID `43904` + `VNTranslate 字幕` `799×89 px`）与 `translations.db` 定位并修复：① `GetTextExtentPoint32W` 丢双写字母（`good→god`、`all→al`、`childhood→childhod`），已降权并警示改选 `TextOut/ExtTextOut` 或 `RapidOCR`；② `LoadJournal` 跳过未锁定的 `offline://`/`mt://` 缓存防止污染 DeepSeek Flash；③ 双行全角 `「` 字号差左缩进对齐 + 恢复 `OverlayHeight=145` 防截切；④ `BuildSystemPrompt` 消除与 `[旁白]/[心声]/[对白]` 的指令冲突。断言 **78** 与全套回归通过。
+- 待用户推进《Saku Saku》确认新画面（切换 `RapidOCR` 或非 `GetTextExtentPoint32W` 线程）后进入 `v1.9.0` 人工补丁精修工作台。

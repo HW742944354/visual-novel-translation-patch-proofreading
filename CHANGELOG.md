@@ -3,7 +3,21 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.8.9`（当前 · 采集验证收口、HOOK 逐字重影修复与 `retry-flash.ps1` 离线审计加固）
+## `v1.8.10`（当前 · 实机诊断修复：双行角括号对齐、防 Argos 缓存污染、角色标签提示冲突与 `GetTextExtentPoint32W` 丢双写字母警示）
+
+- **现场实测诊断出的 4 处真实根因（对照 `live_overlay.png`、`translations.db` 与 `Saku.vnproj`）**：
+  1. **`good eye`→`god eye`、`childhood`→`childhod`、`all`→`al`、`Really?`→`Realy?`**：`sakusaku.exe` 当前绑定的 `GetTextExtentPoint32W`（`HQ8@0`，字宽测量函数）在 `#141–#207` 连续丢弃双写字母（`60+` 行零双写），且 `#162` 实测变成 `giving it her al.`（对比 `OCR/000208–210` 均正常保留双写字母）。
+  2. **`love`→`爱情`、`god eye`→`神眼`、`childhod`→`小孩子的朋友`、`airhead`→`空头`**：`#156`/`#161`/`#162`/`#164` 等 `23` 条记录缓存于 `offline://argos`（`Protocol=3`），`LoadJournal` 原先不区分引擎将未锁定旧译文全量预载进 `liveMemory`，切回 DeepSeek Flash（`Protocol=10`）后仍永久命中旧 Argos 译文。
+  3. **双语开头未对齐与字幕截切**：实测 `live_overlay.png` 窗口高度仅 `799×89 px`，白字下半截被裁切；且蓝字（`~12px`）与白字（`~20px`）均以全角 `「` 开头，`YaHei` 的全角左空白随字号放大导致视觉起点错开。
+  4. **角色标签提示冲突**：`BuildSystemPrompt` 强加的 `"Return only the translation."` 与无引号 `askRoleTag` 的 `[旁白]/[心声]/[对白]` 前缀要求冲突，且 `LiveRequestProfile` 写死了简体中文。
+- **修复内容**：
+  - `src/Transcript.cs` + `src/Translation.cs`：新增 `Memory.IsMtCached`，在 LLM 模式下 `LoadJournal` 跳过未锁定的 `offline://` / `mt://` 历史译文预载（保留锁定行与人工修改行）；`BuildSystemPrompt` 在存在 `[旁白]/[心声]/[对白]` 时不再强加 `"Return only the translation."`。
+  - `src/Overlay.cs`：双行均以全角引号 `「『（“` 开头时按字号差补偿 `sourceCaption` 左缩进（`(fs-sFs)*0.45`）并顶部对齐 `caption`；同步将本机 `profile.xml` 过扁的 `OverlayHeight` 从 `89.3` 恢复至 `145`（备份 `.before-v1810`）。
+  - `src/Live.cs`：`LiveRequestProfile` 使用 `Lang.DstName(liveProfile.TargetLang)`。
+  - `src/HookEngine.cs`：`ScoreThread` 优先 `TextOut|ExtTextOut|DrawText|KiriKiri|KAG`（`+35`），降权 `GetTextExtentPoint`（`+15`），并在绑定该线程时于状态栏提示改选完整文本线程或 `RapidOCR`。
+  - `tests/Features.cs`：新增断言 **78** 覆盖角色标签提示词不冲突、线程评分优先级与 `IsMtCached` 防污染。
+
+## `v1.8.9`（采集验证收口、HOOK 逐字重影修复与 `retry-flash.ps1` 离线审计加固）
 
 - **HOOK 逐字双倍回显修复（`src/HookEngine.cs`、`tests/Features.cs`）**：
   - 复跑《Saku Saku》最新 `216` 条记录（`HOOK=51` / `OCR=165`）捕获到 `HOOK/000214–000216` 三行失败（`TestSakuPair.ps1` 报 `213/216`）：根因为 Textractor 钩子对非空格字符逐字双倍回显（`「「HH..」」`，词间单空格），导致 Argos 输出异常。

@@ -42,6 +42,14 @@ static class Memory {
    return Run(db,"INSERT OR REPLACE INTO translations VALUES(?,?,?,?,?)",p.Url,p.MemoryScope+(p.CacheKeyPrefix??"")+(p.Protocol==0||p.Protocol==10?"":p.Protocol+"|")+p.Model,p.Prompt,input,output);
   }finally{if(db!=IntPtr.Zero)sqlite3_close(db);}
  }
+ public static bool IsMtCached(string path,string source,string target){
+  if(!File.Exists(path)||String.IsNullOrEmpty(source)||String.IsNullOrEmpty(target))return false;
+  IntPtr db;
+  if(sqlite3_open16(path,out db)!=0){if(db!=IntPtr.Zero)sqlite3_close(db);return false;}
+  try{
+   return Run(db,"SELECT 1 FROM translations WHERE (endpoint LIKE 'offline://%' OR endpoint LIKE 'mt://%') AND source=? AND target=? LIMIT 1",source,target)!=null;
+  }catch{return false;}finally{if(db!=IntPtr.Zero)sqlite3_close(db);}
+ }
 }
 
 partial class App {
@@ -85,7 +93,12 @@ partial class App {
  static string BuildSystemPrompt(Profile config,bool test){
   if(test)return "Reply OK.";
   string dir=Lang.PromptInstruction(config.SourceLang,config.TargetLang);
-  return "Translate the user text. Return only the translation. Preserve outer brackets like 「」/『』 when present. "+(dir.Length>0?dir+" ":"")+config.Prompt;
+  string pr=config.Prompt??"";
+  bool hasRoleTag=pr.Contains("[旁白]")||pr.Contains("[心声]")||pr.Contains("[对白]");
+  string head=hasRoleTag
+   ?"Translate the user text naturally for a visual novel, preserving tone, emotional punctuation, and outer brackets like 「」/『』 when present. Follow the requested role-tag prefix format. "
+   :"Translate the user text naturally and faithfully for a visual novel. Return only the translation. Preserve outer brackets like 「」/『』 when present. ";
+  return head+(dir.Length>0?dir+" ":"")+pr;
  }
  internal static bool IsOfflineMode {get{return p!=null&&IsOfflineProtocol(p.Protocol);}}
  static async Task<string> RequestStream(Profile config,string input,Action<string> onDelta,CancellationToken ct){

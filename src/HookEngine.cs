@@ -71,7 +71,8 @@ static class HookEngine {
   if(t==null||String.IsNullOrWhiteSpace(t.LastText))return -100;
   string s=t.LastText.Trim();
   int score=0;
-  if(Regex.IsMatch(t.Name,@"GetTextExtentPoint|TextOut|ExtTextOut|KiriKiri|KAG",RegexOptions.IgnoreCase))score+=35;
+  if(Regex.IsMatch(t.Name,@"TextOut|ExtTextOut|DrawText|KiriKiri|KAG",RegexOptions.IgnoreCase))score+=35;
+  else if(Regex.IsMatch(t.Name,@"GetTextExtentPoint",RegexOptions.IgnoreCase))score+=15;
   if(s.Contains("「")||s.Contains("」")||s.Contains("『")||s.Contains("』"))score+=40;
   if(s.Contains(" ")&&s.Length>=10&&s.Length<=280)score+=15;
   if(Regex.IsMatch(s,@"[.!?。！？…]$"))score+=10;
@@ -234,7 +235,8 @@ partial class App {
   Get<TextBlock>("StreamName").Text="HOOK 文本钩子 · "+GameTitle(rec)+(String.IsNullOrEmpty(hookTextKey)?"（自动探测正文线程中）":"（已记忆线程）");
   try{
    HookEngine.Attach(boundGame);
-   LiveStatus(HookEngine.Status+" · "+(String.IsNullOrEmpty(hookTextKey)?"推进一句对白将自动绑定正文线程，或点「选择 HOOK 线程」手选。":"已就绪，点「开始监听」即可（正文含姓名时无需单独姓名线程）。"));
+   string warn=(hookTextKey!=null&&hookTextKey.IndexOf("GetTextExtentPoint",StringComparison.OrdinalIgnoreCase)>=0)?" · 注意：GetTextExtentPoint32W 易丢失双写字母（如 good→god），建议换用其他完整线程或 RapidOCR":"";
+   LiveStatus(HookEngine.Status+" · "+(String.IsNullOrEmpty(hookTextKey)?"推进一句对白将自动绑定正文线程，或点「选择 HOOK 线程」手选。":"已就绪，点「开始监听」即可（正文含姓名时无需单独姓名线程）。")+warn);
   }catch(Exception e){LiveStatus(e.Message);}
  }
  static void OnHookText(HookThread thread,string text){

@@ -257,10 +257,11 @@ partial class App {
   if(liveProfile==null||!IsLlmProtocol(liveProfile.Protocol))return liveProfile;
   if(!(IsBound||IsHookMode||streamPath=="OCR"))return liveProfile;
   var terms=String.Join("\n",((p.GlobalTerms??"")+"\n"+(session!=null?session.Terms??"":"")).Split('\n').Where(x=>x.Contains("=")&&text.Contains(x.Split('=')[0].Trim())));
-  var hint=IsHookMode?"输入来自游戏文本，请保留控制符。":"输入来自视觉小说 OCR，可能因阴影或花哨字体存在少量误识（如破损引号、| 误作 I、背景噪点符号或个别字母错漏）。请结合语境与前文静默推测正确原文后再译为自然简体中文，仅输出中文译文。";
+  string dstName=Lang.DstName(liveProfile.TargetLang);
+  var hint=IsHookMode?"输入来自游戏文本，请保留控制符。":"输入来自视觉小说 OCR，可能因阴影或花哨字体存在少量误识（如破损引号、| 误作 I、背景噪点符号或个别字母错漏）。请结合语境与前文静默推测正确原文后再译为自然"+dstName+"，仅输出"+dstName+"译文。";
   var ctx=recentLines.Count>0?"\n前文（仅供参考，不要翻译）：\n"+String.Join("\n",recentLines):"";
   var spk=!String.IsNullOrEmpty(currentSpeakerSrc)?"\n说话人："+currentSpeakerSrc+(!String.IsNullOrEmpty(currentSpeakerTarget)&&currentSpeakerTarget!=currentSpeakerSrc?"（译名："+currentSpeakerTarget+"）":""):"";
-  var roleTag=askRoleTag?"\n此句无引号，请根据语境判断归属并在译文最开头输出一个标签：[旁白]（客观环境/动作/时间叙述）、[心声]（第一人称内心独白/心理活动/自言自语/情绪疑问）或 [对白]（角色直接开口说出的话），紧接着输出自然简体中文译文，并完整保留原文的感叹号、问号、省略号等情绪标点，不要额外解释。":"";
+  var roleTag=askRoleTag?"\n此句无引号，请根据语境判断归属并在译文最开头输出一个标签：[旁白]（客观环境/动作/时间叙述）、[心声]（第一人称内心独白/心理活动/自言自语/情绪疑问）或 [对白]（角色直接开口说出的话），紧接着输出自然"+dstName+"译文，并完整保留原文的感叹号、问号、省略号等情绪标点，不要额外解释。":"";
   var t=terms.Length>0?"\n术语：\n"+terms:"";
   return liveProfile.TranslationProfile(liveProfile.Prompt+"\n"+hint+spk+roleTag+t+ctx);
  }
