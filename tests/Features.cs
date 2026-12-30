@@ -346,6 +346,19 @@ partial class App {
   string pDb=Path.Combine(Path.GetDirectoryName(file),"translations.db");
   Memory.Access(pDb,new Profile{Protocol=3,Url="offline://argos",Model="en-zh",Prompt="p"},"childhod","小孩子的朋友");
   if(!Memory.IsMtCached(pDb,"childhod","小孩子的朋友")||Memory.IsMtCached(pDb,"childhod","青梅竹马"))return 78;
+  // Verify v1.8.11 generalized k-way char/whole echo collapse (KiriKiri1 2x/3x/4x) and lossless thread ranking
+  if(HookEngine.CollapseCharEcho("「「IItt  llooookkss  lliikkee  wwee  rreeaallllyy  aarree  hheerree..」」")!="「It looks like we really are here.」")return 79;
+  if(HookEngine.CollapseCharEcho("「「......NNooww  iitt''ss  cclleeaarr..」」")!="「...Now it's clear.」")return 79;
+  if(HookEngine.CollapseCharEcho("「「「IIIttt   lllooooookkksss   llliiikkkeee   rrreeeaaallllllyyy.........」」」")!="「It looks like really...」")return 79;
+  if(HookEngine.CollapseCharEcho("「「「「YYYYuuuummmmaaaa」」」」")!="「Yuma」")return 79;
+  if(HookEngine.CollapseCharEcho("「「??」」")!="「?」")return 79;
+  if(HookEngine.CollapseCharEcho("YumaYuma")!="Yuma"||HookEngine.CollapseCharEcho("YumaYumaYuma")!="Yuma"||HookEngine.CollapseCharEcho("MioMio")!="Mio"||HookEngine.CollapseCharEcho("由梨由梨")!="由梨")return 79;
+  if(HookEngine.CollapseCharEcho("Haha")!="Haha"||HookEngine.CollapseCharEcho("aabbcc")!="aabbcc")return 79;
+  var tK1=new HookThread{Name="KiriKiri1",LastText="「Hello there.」"};
+  var tK2=new HookThread{Name="KiriKiri2",LastText="「Hello there.」"};
+  if(!(HookEngine.ScoreThread(tK1)>HookEngine.ScoreThread(tEto)&&HookEngine.ScoreThread(tEto)>HookEngine.ScoreThread(tK2)&&HookEngine.ScoreThread(tK2)>HookEngine.ScoreThread(tGep)))return 79;
+  var parsedK1=HookEngine.ParseLine("[8:AB80:5240D0:52A905:16:KiriKiri1:HW-4*14:-4*0@1240D0:sakusaku.exe] 「「TThheerree''ss  aa  nnaaggggiinngg  qquueessttiioonn..」」");
+  if(parsedK1==null||parsedK1.LastText!="「There's a nagging question.」"||parsedK1.Key!="KiriKiri1|HW-4*14:-4*0@1240D0:sakusaku.exe|52A905")return 79;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

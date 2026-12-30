@@ -1,7 +1,14 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v1.8.10 · longlong/saku-flow
+# 当前基线 v1.8.11 · longlong/saku-flow
+
+## 2026-12-30 20:18 猫猫实机抓包修复（`KiriKiri1` 无损线程与 2×/3×/4× 回显折叠）
+
+- **实机抓包铁证**：直连 `sakusaku.exe`（`TVP 2.31`）对比 6 条实时线程证实，`GetTextExtentPoint32W`（`5251CA`）与 `KiriKiri2`（`52C313`）均在游戏输出层丢失连续双写字母与省略号（`nagging`→`naging`、`slipped`→`sliped`、`looks`→`loks`、`really`→`realy`、`telling`→`teling`、`...`→`.`）；而 `KiriKiri1`（`52A905` 逐字 2× / `52A8C6` 逐字 3×）与 `52AEB8`/`52AE4A`（整词 2×/3× 说话人）100% 无损。
+- **修复**：泛化 `HookEngine.CollapseCharEcho`（2×/3×/4×）+ 新增 `CollapseWholeEcho`、线程评分 `KiriKiri1(+50) > ExtTextOut(+35) > KiriKiri2(+15) > GetTextExtentPoint(+10)`、延迟 1.5s 兜底低分有损线程并自动升级至 `KiriKiri1`、线程选择器按评分降序、`pendingHookSpeaker` 切回 UI 线程投递；断言 **79** 全过。已将本机 `Saku` 绑定切至 `KiriKiri1` 正文（`52A905`）+ 姓名（`52AEB8`）并重启 `VNTranslate.exe v1.8.11`。
+
+# 上一基线 v1.8.10 · longlong/saku-flow
 
 ## 2026-12-30 20:05 猫猫实机实时诊断与修复（4 处真因闭环）
 

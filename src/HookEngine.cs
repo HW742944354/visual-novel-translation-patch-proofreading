@@ -31,6 +31,7 @@ static class HookEngine {
  public static readonly Dictionary<string,HookThread> Threads=new Dictionary<string,HookThread>();
  public static bool Installed {get{return File.Exists(Path.Combine(root,"x86","TextractorCLI.exe"));}}
  public static bool Running {get{lock(gate)return proc!=null&&!proc.HasExited;}}
+ public static DateTime AttachedUtc {get;private set;}
  public static string Status {get;private set;}
  public static event Action<HookThread,string> TextReceived;
  public static bool Is64BitExe(string exePath){
@@ -71,8 +72,10 @@ static class HookEngine {
   if(t==null||String.IsNullOrWhiteSpace(t.LastText))return -100;
   string s=t.LastText.Trim();
   int score=0;
-  if(Regex.IsMatch(t.Name,@"TextOut|ExtTextOut|DrawText|KiriKiri|KAG",RegexOptions.IgnoreCase))score+=35;
-  else if(Regex.IsMatch(t.Name,@"GetTextExtentPoint",RegexOptions.IgnoreCase))score+=15;
+  if(Regex.IsMatch(t.Name,@"^KiriKiri1$",RegexOptions.IgnoreCase))score+=50;
+  else if(Regex.IsMatch(t.Name,@"TextOut|ExtTextOut|DrawText|KAG|KiriKiriZ",RegexOptions.IgnoreCase))score+=35;
+  else if(Regex.IsMatch(t.Name,@"^KiriKiri2$",RegexOptions.IgnoreCase))score+=15;
+  else if(Regex.IsMatch(t.Name,@"GetTextExtentPoint",RegexOptions.IgnoreCase))score+=10;
   if(s.Contains("「")||s.Contains("」")||s.Contains("『")||s.Contains("』"))score+=40;
   if(s.Contains(" ")&&s.Length>=10&&s.Length<=280)score+=15;
   if(Regex.IsMatch(s,@"[.!?。！？…]$"))score+=10;
@@ -80,25 +83,50 @@ static class HookEngine {
   if(s.Length<6||s.Length>400)score-=25;
   return score;
  }
- public static string CollapseCharEcho(string raw){
-  if(String.IsNullOrEmpty(raw))return raw;
-  string s=raw.Trim();
-  if(s.Length<8)return s;
-  var sb=new StringBuilder(s.Length/2+2);
+ static string TryCollapseCharEchoK(string s,int k){
+  if(s.Length<k*3)return null;
+  var sb=new StringBuilder(s.Length/k+2);
   var uniq=new HashSet<char>();
-  int i=0,pairs=0;
+  int i=0,groups=0;
   while(i<s.Length){
    char c=s[i];
    if(c==' '||c=='\t'){
-    sb.Append(c);i++;
-    if(i<s.Length&&s[i]==c)i++;
-    continue;
+    int n=0;while(i<s.Length&&s[i]==c&&n<k){i++;n++;}
+    sb.Append(c);continue;
    }
-   if(i+1>=s.Length||s[i+1]!=c)return s;
-   sb.Append(c);uniq.Add(c);pairs++;i+=2;
+   if(i+k>s.Length)return null;
+   for(int j=1;j<k;j++)if(s[i+j]!=c)return null;
+   sb.Append(c);uniq.Add(c);groups++;i+=k;
   }
-  if(pairs<4||uniq.Count<3)return s;
-  return sb.ToString();
+  bool bracketed=(s[0]=='「'||s[0]=='『')&&(s[s.Length-1]=='」'||s[s.Length-1]=='』');
+  if((groups>=4&&uniq.Count>=3)||(groups>=3&&uniq.Count>=3&&bracketed))return sb.ToString();
+  return null;
+ }
+ public static string CollapseWholeEcho(string raw){
+  if(String.IsNullOrEmpty(raw))return raw;
+  string s=raw.Trim();
+  foreach(int k in new[]{4,3,2}){
+   if(s.Length<k*2||s.Length%k!=0)continue;
+   int unit=s.Length/k;
+   string first=s.Substring(0,unit);
+   bool ok=true;
+   for(int i=1;i<k;i++){
+    if(String.CompareOrdinal(s,i*unit,first,0,unit)!=0){ok=false;break;}
+   }
+   if(!ok)continue;
+   if(first.Distinct().Count()<2)continue;
+   if(k>=3||unit>=3||first.StartsWith("「")||first.StartsWith("『")||Regex.IsMatch(first,@"[\u3040-\u9fff]"))return first;
+  }
+  return s;
+ }
+ public static string CollapseCharEcho(string raw){
+  if(String.IsNullOrEmpty(raw))return raw;
+  string s=raw.Trim();
+  foreach(int k in new[]{4,3,2}){
+   string res=TryCollapseCharEchoK(s,k);
+   if(res!=null)return res;
+  }
+  return CollapseWholeEcho(s);
  }
  public static HookThread ParseLine(string raw){
   if(String.IsNullOrEmpty(raw))return null;
@@ -160,7 +188,7 @@ static class HookEngine {
     if(!p.Start())throw new IOException("无法启动 TextractorCLI.exe。");
     p.BeginOutputReadLine();
     p.BeginErrorReadLine();
-    proc=p;attachedPid=pid;attachedExe=gameExe;
+    proc=p;attachedPid=pid;attachedExe=gameExe;AttachedUtc=DateTime.UtcNow;
     input=new StreamWriter(p.StandardInput.BaseStream,new UnicodeEncoding(false,false)){AutoFlush=true};
     input.WriteLine("attach -P"+pid);
     Status="已附加 PID "+pid+"（"+(Is64BitExe(gameExe)?"x64":"x86")+"）";
@@ -198,6 +226,7 @@ static class HookEngine {
 
 partial class App {
  static string hookTextKey,hookSpeakerKey,pendingHookText="",pendingHookSpeaker="";
+ static bool hookAutoBound;
  static DispatcherTimer hookDebounce=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(120)};
  static bool hookWired;
  static bool IsHookMode {get{return streamPath=="HOOK";}}
@@ -231,33 +260,43 @@ partial class App {
   StopLive();ClearSession();ResetSpeaker();liveProfile=null;Box("LiveSource").Clear();Box("LiveTarget").Clear();HidePreviews();
   boundGame=Selected;streamPath="HOOK";RefreshSourceOptions();
   var rec=Stats(boundGame);
-  hookTextKey=rec.HookTextKey;hookSpeakerKey=rec.HookSpeakerKey;
+  hookTextKey=rec.HookTextKey;hookSpeakerKey=rec.HookSpeakerKey;hookAutoBound=false;
   Get<TextBlock>("StreamName").Text="HOOK 文本钩子 · "+GameTitle(rec)+(String.IsNullOrEmpty(hookTextKey)?"（自动探测正文线程中）":"（已记忆线程）");
   try{
    HookEngine.Attach(boundGame);
-   string warn=(hookTextKey!=null&&hookTextKey.IndexOf("GetTextExtentPoint",StringComparison.OrdinalIgnoreCase)>=0)?" · 注意：GetTextExtentPoint32W 易丢失双写字母（如 good→god），建议换用其他完整线程或 RapidOCR":"";
-   LiveStatus(HookEngine.Status+" · "+(String.IsNullOrEmpty(hookTextKey)?"推进一句对白将自动绑定正文线程，或点「选择 HOOK 线程」手选。":"已就绪，点「开始监听」即可（正文含姓名时无需单独姓名线程）。")+warn);
+   bool lossy=(hookTextKey!=null&&(hookTextKey.IndexOf("GetTextExtentPoint",StringComparison.OrdinalIgnoreCase)>=0||hookTextKey.StartsWith("KiriKiri2|",StringComparison.OrdinalIgnoreCase)));
+   string warn=lossy?" · 注意：当前线程在部分 KiriKiri2 游戏中会丢失双写字母和省略号（如 really→realy），建议在「选择 HOOK 线程」改用 KiriKiri1 线程":"";
+   LiveStatus(HookEngine.Status+" · "+(String.IsNullOrEmpty(hookTextKey)?"推进一句对白将优先自动绑定无损线程，或点「选择 HOOK 线程」手选。":"已就绪，点「开始监听」即可。")+warn);
   }catch(Exception e){LiveStatus(e.Message);}
  }
  static void OnHookText(HookThread thread,string text){
   if(!IsHookMode||paused)return;
-  // Auto-bind highest-scoring dialogue thread on first encounter so user doesn't have to pick manually
-  if(String.IsNullOrEmpty(hookTextKey)&&HookEngine.ScoreThread(thread)>=55){
+  int score=HookEngine.ScoreThread(thread);
+  bool preferNow=score>=90;
+  bool fallbackOk=String.IsNullOrEmpty(hookTextKey)&&score>=55&&(DateTime.UtcNow-HookEngine.AttachedUtc).TotalMilliseconds>=1500;
+  bool upgradeLossy=hookAutoBound&&!String.IsNullOrEmpty(hookTextKey)&&(hookTextKey.IndexOf("GetTextExtentPoint",StringComparison.OrdinalIgnoreCase)>=0||hookTextKey.StartsWith("KiriKiri2|",StringComparison.OrdinalIgnoreCase))&&score>=100&&thread.Name.Equals("KiriKiri1",StringComparison.OrdinalIgnoreCase);
+  // Prefer KiriKiri1/TextOut/ExtTextOut over early-firing lossy GetTextExtentPoint32W or KiriKiri2
+  if((String.IsNullOrEmpty(hookTextKey)&&(preferNow||fallbackOk))||upgradeLossy){
    w.Dispatcher.BeginInvoke(new Action(delegate{
-    if(!String.IsNullOrEmpty(hookTextKey)||boundGame==null)return;
-    hookTextKey=thread.Key;Stats(boundGame).HookTextKey=thread.Key;Save();
-    Get<TextBlock>("StreamName").Text="HOOK 文本钩子 · "+GameTitle(Stats(boundGame))+"（已自动绑定正文）";
-    LiveStatus("已自动匹配正文线程："+thread.Name+"（如需更改请点「选择 HOOK 线程」）");
+    if(boundGame==null)return;
+    bool stillEmpty=String.IsNullOrEmpty(hookTextKey);
+    bool stillUpgrade=hookAutoBound&&(hookTextKey.IndexOf("GetTextExtentPoint",StringComparison.OrdinalIgnoreCase)>=0||hookTextKey.StartsWith("KiriKiri2|",StringComparison.OrdinalIgnoreCase))&&score>=100&&thread.Name.Equals("KiriKiri1",StringComparison.OrdinalIgnoreCase);
+    if(!stillEmpty&&!stillUpgrade)return;
+    hookTextKey=thread.Key;hookAutoBound=true;Stats(boundGame).HookTextKey=thread.Key;Save();
+    Get<TextBlock>("StreamName").Text="HOOK 文本钩子 · "+GameTitle(Stats(boundGame))+"（已自动绑定 "+thread.Name+"）";
+    LiveStatus("已自动匹配无损正文线程："+thread.Name+"（如需更改请点「选择 HOOK 线程」）");
    }));
   }
   if(!hookListening)return;
   if(!String.IsNullOrEmpty(hookSpeakerKey)&&thread.Key==hookSpeakerKey){
-   pendingHookSpeaker=text;
+   string spkVal=text;
+   w.Dispatcher.BeginInvoke(new Action(delegate{pendingHookSpeaker=spkVal;}));
    return;
   }
   if(!String.IsNullOrEmpty(hookTextKey)&&thread.Key==hookTextKey){
+   string dlgVal=text;
    w.Dispatcher.BeginInvoke(new Action(delegate{
-    pendingHookText=text;
+    pendingHookText=dlgVal;
     hookDebounce.Stop();hookDebounce.Start();
    }));
   }
@@ -281,15 +320,15 @@ partial class App {
   var btnSpk=new Button{Content="设为姓名线程"};
   var btnClearSpk=new Button{Content="清除姓名线程"};
   Action reload=()=>{
-   gridView.ItemsSource=HookEngine.Snapshot();
+   gridView.ItemsSource=HookEngine.Snapshot().OrderByDescending(x=>HookEngine.ScoreThread(x)).ThenByDescending(x=>x.UpdatedUtc).ToList();
    info.Text="已记忆 正文："+(String.IsNullOrEmpty(hookTextKey)?"未绑定":hookTextKey)+"  |  姓名："+(String.IsNullOrEmpty(hookSpeakerKey)?"未绑定":hookSpeakerKey);
   };
   btnRefresh.Click+=delegate{reload();};
   btnInject.Click+=delegate{HookEngine.AddHookCode(codeBox.Text);codeBox.Clear();reload();};
   btnText.Click+=delegate{
    var sel=gridView.SelectedItem as HookThread;if(sel==null)return;
-   hookTextKey=sel.Key;Stats(boundGame).HookTextKey=sel.Key;Save();reload();
-   Get<TextBlock>("StreamName").Text="HOOK 文本钩子 · "+GameTitle(Stats(boundGame))+"（已绑定正文线程）";
+   hookTextKey=sel.Key;hookAutoBound=false;Stats(boundGame).HookTextKey=sel.Key;Save();reload();
+   Get<TextBlock>("StreamName").Text="HOOK 文本钩子 · "+GameTitle(Stats(boundGame))+"（已绑定 "+sel.Name+"）";
   };
   btnSpk.Click+=delegate{
    var sel=gridView.SelectedItem as HookThread;if(sel==null)return;

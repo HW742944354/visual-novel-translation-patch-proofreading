@@ -3,7 +3,19 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.8.10`（当前 · 实机诊断修复：双行角括号对齐、防 Argos 缓存污染、角色标签提示冲突与 `GetTextExtentPoint32W` 丢双写字母警示）
+## `v1.8.11`（当前 · 修复 `sakusaku.exe` KiriKiri2 双写字母/省略号丢失：广义 2×/3×/4× 回显折叠与无损 `KiriKiri1` 线程优选）
+
+- **实机抓包根因定位（`sakusaku.exe` `TVP(KIRIKIRI) 2.31` 对比 6 条实时 Textractor 线程）**：
+  - `GetTextExtentPoint32W`（`5251CA`）与 **`KiriKiri2`（`52C313`）两条线程本身都会吞掉连续双写字母与省略号**（`nagging`→`naging`、`slipped`→`sliped`、`looks`→`loks`、`really`→`realy`、`telling`→`teling`、`...`→`.`），且 `KiriKiri2` 还会截断说话人（`Yuri「`→`i「`、`Yuma「`→`a「`）。
+  - 同进程内的 **`KiriKiri1`（`52A905` 逐字 2× / `52A8C6` 逐字 3×）100% 无损保留全部双写字母与省略号**（如 `llooookkss`、`rreeaallllyy`、`nnaaggggiinngg`、`sslliippppeedd`、`......`、`.........`），且 `52AEB8`（整词 2×）/ `52AE4A`（整词 3×）无损输出说话人（`Yuma`/`Mio`/`Yuri`）。
+  - 旧 `CollapseCharEcho` 仅支持逐字 2×，导致 `KiriKiri1` 显示为重影；且 `ScoreThread` 未区分 `KiriKiri1` 与 `KiriKiri2`，同时先到达的 `GetTextExtentPoint32W`（80 分）抢先锁定了 `profile.xml`。
+- **修复内容（`src/HookEngine.cs`、`tests/Features.cs`）**：
+  - 泛化 `CollapseCharEcho` 支持 2×/3×/4× 逐字回显折叠（含单/多空格兼容与 `「「??」」` 短句）并新增 `CollapseWholeEcho` 处理整词 2×/3×/4× 说话人回显（保护 `Haha` 等自然叠词）。
+  - `ScoreThread` 调整优先级：`KiriKiri1`（`+50`）> `TextOut/ExtTextOut/DrawText/KAG/KiriKiriZ`（`+35`）> `KiriKiri2`（`+15`）> `GetTextExtentPoint`（`+10`）；`OnHookText` 对低分有损线程延迟 `1.5s` 自动兜底并支持自动升级至 `KiriKiri1`，`pendingHookSpeaker` 切回 UI 线程顺序投递；线程选择器按评分降序排列。
+  - 同步将本机 `profile.xml` 的 `Saku` 记忆线程从有损 `GetTextExtentPoint32W|5251CA` 切换至无损 `KiriKiri1` 正文（`52A905`）+ 姓名（`52AEB8`）（保留备份 `.before-v1811`）。
+  - `tests/Features.cs` 新增断言 **79** 覆盖 2×/3×/4× 逐字/整词回显折叠、自然词保护、`KiriKiri1` 解析与线程评分优先级。
+
+## `v1.8.10`（实机诊断修复：双行角括号对齐、防 Argos 缓存污染、角色标签提示冲突与 `GetTextExtentPoint32W` 丢双写字母警示）
 
 - **现场实测诊断出的 4 处真实根因（对照 `live_overlay.png`、`translations.db` 与 `Saku.vnproj`）**：
   1. **`good eye`→`god eye`、`childhood`→`childhod`、`all`→`al`、`Really?`→`Realy?`**：`sakusaku.exe` 当前绑定的 `GetTextExtentPoint32W`（`HQ8@0`，字宽测量函数）在 `#141–#207` 连续丢弃双写字母（`60+` 行零双写），且 `#162` 实测变成 `giving it her al.`（对比 `OCR/000208–210` 均正常保留双写字母）。
