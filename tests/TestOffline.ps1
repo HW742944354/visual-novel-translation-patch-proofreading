@@ -67,14 +67,26 @@ if($t1.Result -notmatch '谢' -or $t2.Result -notmatch '早' -or $t3.Result -not
 }
 "PASS concurrent 3-way distinct ($($t1.Result) / $($t2.Result) / $($t3.Result))"
 
-# 7. Multi-sentence + outer corner-bracket alignment (fixes Argos dropping 「」 and 2nd sentence)
+# 7. Bidirectional offline routes (zh->en, zh->ja, ja->en, en->ja) + multi-sentence/brackets
+$runRoute=$offline.GetMethod('RunRoute')
+$zhEn=$runRoute.Invoke($null,@('zh-en','「今天天气真不错。很高兴见到你。」',[Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+if(!$zhEn.StartsWith('「') -or !$zhEn.EndsWith('」') -or $zhEn -notmatch '[A-Za-z]'){throw "zh-en failed: $zhEn"}
+$zhJa=$runRoute.Invoke($null,@('zh-ja','早上好。',[Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+if($zhJa -notmatch '[ぁ-んァ-ン一-龥]'){throw "zh-ja failed: $zhJa"}
+$jaEn=$runRoute.Invoke($null,@('ja-en','今日はいい天気ですね。',[Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+if($jaEn -notmatch '[A-Za-z]'){throw "ja-en failed: $jaEn"}
+$enJa=$runRoute.Invoke($null,@('en-ja','Good morning.',[Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+if($enJa -notmatch '[ぁ-んァ-ン一-龥]'){throw "en-ja failed: $enJa"}
+"PASS bidirectional routes (zh-en=$zhEn | zh-ja=$zhJa | ja-en=$jaEn | en-ja=$enJa)"
+
+# 8. Multi-sentence + outer corner-bracket alignment (fixes Argos dropping 「」 and 2nd sentence)
 $aligned=$run.Invoke($null,@(3,'「Hello! It is really nice to meet you today.」',[Threading.CancellationToken]::None)).GetAwaiter().GetResult()
 if(!$aligned.StartsWith('「') -or !$aligned.EndsWith('」') -or $aligned.Length -lt 10){
  throw "aligned bracket/multi-sentence failed: $aligned"
 }
 "PASS aligned multi-sentence + brackets ($aligned)"
 
-# 8. Stop() and ReleaseIdle() leave zero leftover mt_worker python processes spawned by this test AND restart succeeds
+# 9. Stop() and ReleaseIdle() leave zero leftover mt_worker python processes spawned by this test AND restart succeeds
 $release=$offline.GetMethod('ReleaseIdle')
 $stop0.Invoke($null,$null)
 Start-Sleep -Milliseconds 300

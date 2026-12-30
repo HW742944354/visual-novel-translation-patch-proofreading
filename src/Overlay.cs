@@ -218,7 +218,7 @@ partial class App {
  static void DisplayFast(string fastText){
   lastFastText=fastText??"";
   string spk=CurrentSpeakerDisplay();
-  string tag=p.FastMtEngine==0?"Google快译":"MyMemory快译";
+  string tag=p.FastMtEngine==0?"Google快译":p.FastMtEngine==1?"MyMemory快译":"Argos离线快译";
   if(fastSpeakerLabel!=null){
    fastSpeakerLabel.Text=String.IsNullOrEmpty(spk)?("["+tag+"]"):("["+tag+"] 【"+spk+"】");
    fastSpeakerLabel.Visibility=Visibility.Visible;
@@ -460,7 +460,7 @@ partial class App {
    if(p.FastMtEnabled&&fastOverlay==null)ToggleFastOverlay();
   };
   var fastSel=Get<ComboBox>("FastEngine");
-  fastSel.SelectedIndex=(p.FastMtEngine==1?1:0);
+  fastSel.SelectedIndex=(p.FastMtEngine>=0&&p.FastMtEngine<=2)?p.FastMtEngine:0;
   fastSel.SelectionChanged+=delegate{p.FastMtEngine=fastSel.SelectedIndex;Save();DisplayFast(lastFastText);};
   Get<CheckBox>("SmartRole").IsChecked=p.SmartRole;
   Get<CheckBox>("SmartRole").Click+=delegate{p.SmartRole=Get<CheckBox>("SmartRole").IsChecked==true;Save();};

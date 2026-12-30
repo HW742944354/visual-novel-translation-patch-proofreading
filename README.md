@@ -1,6 +1,6 @@
 ﻿# 视觉小说翻译,补丁及校对整合软件开发
 
-VNTranslate 1.7.4（逐版本重新确认中；尚未达成 v2.0.0 门槛）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、可选 **Argos 离线翻译（CPU）**、可选 **HOOK 文本钩子（Textractor v5.2.0）**、可选 **RapidOCR（ONNX 离线深度学习）** 与本地/系统 OCR。
+VNTranslate 1.8.0（逐版本重新确认中；尚未达成 v2.0.0 门槛）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、**全可配翻译引擎（在线 LLM API / 在线翻译引擎 / Python 扩展 / Argos 双向离线）与语言方向（日↔中 / 英↔中 / 中→日 / 中→英等）**、可选 **HOOK 文本钩子（Textractor v5.2.0）**、可选 **RapidOCR（ONNX 离线深度学习）** 与本地/系统 OCR。
 
 ## 从这里开始
 
@@ -40,7 +40,11 @@ VNTranslate 1.7.4（逐版本重新确认中；尚未达成 v2.0.0 门槛）· W
 可选测试命令为 powershell -NoProfile -ExecutionPolicy Bypass -File tests/TestRenpy.ps1 -Sdk "SDK目录"。
 
 ### 模型与资源规则
-翻译设置可选择 OpenAI 兼容、Claude Messages（https://api.anthropic.com/v1）和 Gemini（https://generativelanguage.googleapis.com/v1beta）。切换服务地址前请保留自己的密钥。备用模型可留空，填写后主模型返回 HTTP 429 或 5xx 时向同一地址重试一次，可能额外计费，受请求上限约束。连接测试只测试主模型。Claude 和 Gemini 使用本地模拟接口验证。
+翻译设置支持自由组合 **9 种翻译引擎通道** 与 **双向语言方向**：
+- **在线 LLM API**：OpenAI 兼容（含 DeepSeek / OpenAI / Ollama / llama.cpp / 硅基流动预设）、Claude Messages（`https://api.anthropic.com/v1`）、Gemini GenerateContent（`https://generativelanguage.googleapis.com/v1beta`），并可独立配置 **采样温度（`0.0–1.5`）**、**请求超时（`5–180s`）**、**流式输出开关**、**翻译风格预设**、**备用模型** 与 **请求上限**。
+- **在线翻译引擎**：内置免密钥 **Google 翻译（gtx）** / **MyMemory**、自备密钥 **DeepL API**（Free/Pro 自动识别）、自定义端点 **LibreTranslate**，以及可选安装的 **Python 翻译扩展（`deep-translator`，运行 `scripts/install-online-mt.ps1` 安装至独立 `online_runtime\`）**（支持 Google / MyMemory / PONS / Linguee / LibreTranslate）。
+- **离线翻译（Argos 本地 CTranslate2）**：支持 **英→中 / 日→中（自动检测） / 中→英 / 中→日 / 日→英 / 英→日**（`scripts/install-mt.ps1` 支持 `-Japanese` / `-Reverse` / `-All` 按需安装与 SHA256 校验）。
+- **语言转换方向与实时页快捷条**：支持 `自动 / 日语 / 英语 / 简体中文 / 繁体中文` → `简体中文 / 英语 / 日语 / 繁体中文` 及一键互换 `⇄`；实时翻译页顶部提供引擎与方向快捷条，切换立即无感热切不断开 `HOOK`；副窗快译支持 `Google` / `MyMemory` / `离线 Argos`。切换服务地址前请保留自己的密钥。非默认语言方向自动隔离 SQLite 缓存键，不破坏历史 `Saku` 中文缓存。Claude 和 Gemini 使用本地模拟接口验证。
 
 “翻译设置 → 适配规则目录”支持放置 UTF-8 JSON 文件，例如
 ```json

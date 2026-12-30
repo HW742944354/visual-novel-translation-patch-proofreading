@@ -80,7 +80,9 @@ partial class App {
    new Extraction{Engine="窗口对白 · "+Path.GetFileNameWithoutExtension(path)};
   if(model==null||model.Rows==null||model.Rows.Any(x=>x==null||x.History==null||x.Text==null||x.Location==null))throw new IOException("记录格式无效。");
   session=model;sessionFile=target;sessionKey=path;
-  foreach(var r in model.Rows.Where(x=>!String.IsNullOrWhiteSpace(x.Target))){liveMemory[r.Text]=r.Target;canonicalKeys.Add(r.Text);}
+  if(Lang.IsDefaultToZh(p.SourceLang,p.TargetLang)){
+   foreach(var r in model.Rows.Where(x=>!String.IsNullOrWhiteSpace(x.Target))){liveMemory[r.Text]=r.Target;canonicalKeys.Add(r.Text);}
+  }
   JournalStatus();
  }
  static void JournalStatus(){
@@ -93,6 +95,7 @@ partial class App {
  static bool StoreLine(string source,string target,bool manual,out string lockedTarget){
   lockedTarget=null;
   if(session==null||!(IsBound||IsHookMode)||sessionKey!=boundGame)return true;
+  if(!Lang.IsDefaultToZh(p.SourceLang,p.TargetLang))return true;
   if(current!=null&&String.Equals(projectFile,sessionFile,StringComparison.OrdinalIgnoreCase))throw new IOException("该游戏记录正在校对工作台打开，请先切换工程或重新开始监听。");
   var row=session.Rows.LastOrDefault(x=>x.Text==source);
   if(row!=null&&row.Locked){lockedTarget=row.Target;LiveStatus("该译文已锁定，请到校对工作台解锁。");return false;}
@@ -169,7 +172,7 @@ partial class App {
   Btn("LiveTerms").Click+=delegate{EditLiveTerms();};
   Btn("TranslateOnce").Click+=async delegate{
    if(fetching||IsListening||!IsBound||String.IsNullOrWhiteSpace(Box("LiveSource").Text)){LiveStatus("请先停止监听并预览游戏对白。");return;}
-   if(MessageBox.Show(p.Protocol>=3?"使用本机离线模型并保存至本地记录。":"仅发送预览框中的文字到 "+p.Url+"（"+p.Model+"），结果存入本地游戏记录。","翻译这一句",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+   if(MessageBox.Show(IsOfflineProtocol(p.Protocol)?"使用本机离线模型并保存至本地记录。":"仅发送预览框中的文字到 "+ProtocolShortLabel(p.Protocol)+"，结果存入本地游戏记录。","翻译这一句",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
    try{
     fetching=true;PrepareLive();last="";
     await Receive(Box("LiveSource").Text.Trim(),epoch,Request);
@@ -187,6 +190,6 @@ partial class App {
    string patch=SubtitleFile(boundGame);
    if(File.Exists(patch))subtitles=Json().Deserialize<System.Collections.Generic.Dictionary<string,string>>(File.ReadAllText(patch))??new System.Collections.Generic.Dictionary<string,string>();
    liveProfile.MemoryScope=LibraryKey(boundGame);
-  }else if(current!=null)foreach(var row in current.Rows.Where(r=>!String.IsNullOrWhiteSpace(r.Target)).OrderBy(r=>r.Locked)){liveMemory[row.Text]=row.Target;canonicalKeys.Add(row.Text);}
+  }else if(current!=null&&Lang.IsDefaultToZh(p.SourceLang,p.TargetLang))foreach(var row in current.Rows.Where(r=>!String.IsNullOrWhiteSpace(r.Target)).OrderBy(r=>r.Locked)){liveMemory[row.Text]=row.Target;canonicalKeys.Add(row.Text);}
  }
 }

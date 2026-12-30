@@ -8,18 +8,42 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.InteropServices;
 
-public class Profile { public bool OverlayClickThrough,SkipLiveConfirm,OverlayAutoFont=true,FastMtEnabled,SmartRole=true;
- public int FastMtEngine;
+public class Profile {
+ public bool OverlayClickThrough,SkipLiveConfirm,OverlayAutoFont=true,FastMtEnabled,SmartRole=true,UseStream=true;
+ public int FastMtEngine,SourceLang,TargetLang,LangConfigured,OnlineMtSub,RequestTimeoutSec=60;
+ public double Temperature=0.2;
  public double OverlayFontSize=21,OverlayOpacity=0.80,OverlayLeft=double.NaN,OverlayTop=double.NaN,OverlayWidth=760,OverlayHeight=155;
  public double FastLeft=double.NaN,FastTop=double.NaN,FastWidth=660,FastHeight=115;
  public bool LibraryList;public int Order;
  public List<PlayRecord> Stats=new List<PlayRecord>();
  public List<string> Games=new List<string>();
  [XmlIgnore] public string MemoryScope="";
+ [XmlIgnore] public string CacheKeyPrefix="";
  public Profile TranslationProfile(string prompt){
-  return new Profile{Url=Protocol>=3?"offline://argos":Url,Protocol=Protocol,
-   BackupModel=Protocol>=3?"":BackupModel,Model=Protocol>=3?(Protocol==3?"en-zh":"ja-en-zh"):Model,
-   Secret=Protocol>=3?"":Secret,MemoryScope=MemoryScope,Prompt=prompt};
+  int sl=Lang.ClampSrc(SourceLang),dl=Lang.ClampDst(TargetLang);
+  int effSrc=sl;
+  if(LangConfigured==0&&Protocol==3&&sl==0)effSrc=2;
+  else if(LangConfigured==0&&Protocol==4&&sl==0)effSrc=1;
+  bool off=Protocol==3||Protocol==4;
+  bool mt=Protocol>=5&&Protocol<=9;
+  string pairPrefix=Lang.IsDefaultToZh(sl,dl)?"":(Lang.PairKey(sl,dl)+"|");
+  string outUrl=Url,outModel=Model,outSecret=Secret,outBackup=BackupModel,outCachePrefix=pairPrefix;
+  if(off){
+   outUrl="offline://argos";outSecret="";outBackup="";outCachePrefix="";
+   if(Lang.IsDefaultToZh(sl,dl))outModel=Protocol==4?"ja-en-zh":(effSrc==1?"ja-en-zh":"en-zh");
+   else outModel=Lang.PairKey(effSrc,dl);
+  }else if(mt){
+   string tag=Protocol==5?"google":Protocol==6?"mymemory":Protocol==7?"deepl":Protocol==8?"libre":("pymt:"+OnlineMt.SubEngineId(OnlineMtSub));
+   outUrl=(Protocol==7||Protocol==8||Protocol==9)?Url:("mt://"+tag);
+   outSecret=(Protocol==7||Protocol==8||Protocol==9)?Secret:"";
+   outBackup="";outCachePrefix=Lang.PairKey(sl,dl)+"|";
+   outModel=tag;
+  }
+  return new Profile{
+   Url=outUrl,Protocol=Protocol,BackupModel=outBackup,Model=outModel,Secret=outSecret,
+   MemoryScope=MemoryScope,CacheKeyPrefix=outCachePrefix,Prompt=prompt,SourceLang=effSrc,TargetLang=dl,LangConfigured=1,
+   OnlineMtSub=OnlineMtSub,Temperature=Temperature,RequestTimeoutSec=RequestTimeoutSec,UseStream=UseStream
+  };
  }
  public string BackupModel="";public int Protocol;
  public string GlobalTerms="";
@@ -29,6 +53,18 @@ public class Profile { public bool OverlayClickThrough,SkipLiveConfirm,OverlayAu
  public bool[] Locked=new bool[3];
 }
 partial class App {
+ internal static bool IsOfflineProtocol(int proto){return proto==3||proto==4;}
+ internal static bool IsOnlineMtProtocol(int proto){return proto>=5&&proto<=9;}
+ internal static bool IsLlmProtocol(int proto){return proto>=0&&proto<=2;}
+ internal static string ProtocolShortLabel(int proto){
+  if(proto==3||proto==4)return "离线 · Argos "+Lang.PairLabel(p.SourceLang,p.TargetLang);
+  if(proto==5)return "Google 翻译 · "+Lang.PairLabel(p.SourceLang,p.TargetLang);
+  if(proto==6)return "MyMemory · "+Lang.PairLabel(p.SourceLang,p.TargetLang);
+  if(proto==7)return "DeepL API · "+Lang.PairLabel(p.SourceLang,p.TargetLang);
+  if(proto==8)return "LibreTranslate · "+Lang.PairLabel(p.SourceLang,p.TargetLang);
+  if(proto==9)return "Py扩展("+OnlineMt.SubEngineId(p.OnlineMtSub)+") · "+Lang.PairLabel(p.SourceLang,p.TargetLang);
+  return String.IsNullOrWhiteSpace(p.Model)?"未选择模型":p.Model;
+ }
  static System.Threading.Mutex instance;
  static Window w;
  static Profile p=new Profile();
@@ -52,6 +88,17 @@ partial class App {
  }
  static void Load(){
   if(File.Exists(file))using(var stream=File.OpenRead(file))p=(Profile)xml.Deserialize(stream);
+  if(p.LangConfigured==0){
+   if(p.Protocol==3){p.SourceLang=2;p.TargetLang=0;}
+   else if(p.Protocol==4){p.Protocol=3;p.SourceLang=1;p.TargetLang=0;}
+  }
+  if(p.Protocol==4){p.Protocol=3;p.SourceLang=1;p.TargetLang=0;}
+  p.SourceLang=Lang.ClampSrc(p.SourceLang);
+  p.TargetLang=Lang.ClampDst(p.TargetLang);
+  if(p.OnlineMtSub<0||p.OnlineMtSub>=OnlineMt.SubEngines.Length)p.OnlineMtSub=0;
+  if(p.FastMtEngine<0||p.FastMtEngine>2)p.FastMtEngine=0;
+  if(p.RequestTimeoutSec<5||p.RequestTimeoutSec>180)p.RequestTimeoutSec=60;
+  if(Double.IsNaN(p.Temperature)||p.Temperature<0||p.Temperature>1.5)p.Temperature=0.2;
  }
  static void ListGames(){LibraryList();} static void Refresh(){
   int count=0;
@@ -79,8 +126,12 @@ partial class App {
    if(demo||current==null||current.Rows.Count==0){Get<FrameworkElement>("ProofPanel").Visibility=Visibility.Collapsed;Get<FrameworkElement>("Editor").Visibility=Visibility.Visible;}
    else FilterProof();
   }
+  if(n==2)RefreshEngineStatus();
   Get<TextBlock>("Heading").Text=Btn(nav[n]).Tag.ToString();UpdateModelBadge();
-  Say(new[]{"双击启动游戏。移出列表会保留历史时长，不删除游戏文件。","切换行或关闭窗口时自动保存译文。",p.Secret==""?"尚未保存密钥":"已保存密钥",p.Protocol>=3?"离线翻译 · Argos":"缓存未命中时将发送原文和翻译偏好至 "+(p.Url==""?"尚未配置的服务，请先保存设置":p.Url+" · "+p.Model),"仅本地读取。导出结果包含原文及来源，请留意隐私。","仅在开始监听后读取所选来源。"}[n]);
+  string trHint=IsOfflineProtocol(p.Protocol)?("离线翻译 · Argos（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"）"):
+   IsOnlineMtProtocol(p.Protocol)?("在线翻译引擎 · "+ProtocolShortLabel(p.Protocol)):
+   ("缓存未命中时将发送原文和翻译偏好至 "+(p.Url==""?"尚未配置的服务，请先保存设置":p.Url+" · "+p.Model));
+  Say(new[]{"双击启动游戏。移出列表会保留历史时长，不删除游戏文件。","切换行或关闭窗口时自动保存译文。",p.Secret==""?"尚未保存密钥":"已保存密钥",trHint,"仅本地读取。导出结果包含原文及来源，请留意隐私。","仅在开始监听后读取所选来源。"}[n]);
  }
  static void Init(){
   using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("Shell.xaml"))w=(Window)XamlReader.Load(s);
@@ -90,7 +141,8 @@ partial class App {
    lines.Items.Add(new ListBoxItem());
   }
   Btn("TranslatePage").Click+=delegate{Page(3);};Btn("Demo").Click+=delegate{Page(1,true);};
-  SetupLive();SetupOverlay();SetupPatch();SetupProof();SetupExtraction();SetupRenpy();SetupLibrary();SetupLauncher();lines.SelectionChanged+=delegate{
+  SetupLive();SetupOverlay();SetupPatch();SetupProof();SetupExtraction();SetupRenpy();SetupLibrary();SetupLauncher();SetupSettingsUi();
+  lines.SelectionChanged+=delegate{
    if(lines.SelectedIndex<0)return;
    if(row>=0){Capture();Save();}
    row=lines.SelectedIndex;
@@ -100,14 +152,6 @@ partial class App {
    Capture();Refresh();if(Save()&&row<2)lines.SelectedIndex=row+1;
   };
   Btn("Lock").Click+=delegate{Capture();p.Locked[row]=!p.Locked[row];Refresh();Save();};
-  Btn("MtEn").Click+=delegate{try{Offline.Install(false);}catch(Exception e){Say(e.Message);}};
-  Btn("MtJa").Click+=delegate{try{Offline.Install(true);}catch(Exception e){Say(e.Message);}};
-  Get<ComboBox>("Protocol").SelectionChanged+=delegate{
-   var mode=Get<ComboBox>("Protocol").SelectedIndex;
-   Get<Expander>("CloudSettings").IsExpanded=mode<3;
-   Get<TextBlock>("AddressHint").Text=mode>=3?"离线模式 · 无需密钥，忽略下方服务配置和提示词":"服务地址示例  "+new[]{"https://api.deepseek.com","https://api.anthropic.com/v1","https://generativelanguage.googleapis.com/v1beta"}[mode];
-  };
-  Get<ComboBox>("Protocol").SelectedIndex=p.Protocol;Box("Backup").Text=p.BackupModel;Box("Limit").Text=p.RequestLimit.ToString();Box("Url").Text=p.Url;Box("Model").Text=p.Model;Box("Prompt").Text=p.Prompt;
   Btn("Save").Click+=delegate{Configure();};
   Get<PasswordBox>("Key").PasswordChanged+=delegate{if(Get<PasswordBox>("Key").Password.Length>0)Get<CheckBox>("ClearKey").IsChecked=false;};
   Btn("Test").Click+=async delegate{await Translate(true,false);};

@@ -201,15 +201,20 @@ partial class App {
    try{RequestStream(stale,"hello",null,System.Threading.CancellationToken.None).GetAwaiter().GetResult();}catch(OperationCanceledException){blockedStream=true;}
    if(!blockedReq||!blockedStream)return 68;
   }finally{p.Protocol=savedProto;}
-  // Verify v1.7.3 HOOK Location prefix vs OCR prefix alignment
-  string savedStream=streamPath;var savedSession=session;string savedSessionFile=sessionFile;string savedSessionKey=sessionKey;string savedBound=boundGame;
+  // Verify v1.7.3 HOOK Location prefix vs OCR prefix alignment (and non-default direction doesn't pollute default journal)
+  string savedStream=streamPath;var savedSession=session;string savedSessionFile=sessionFile;string savedSessionKey=sessionKey;string savedBound=boundGame;int savedS69=p.SourceLang,savedD69=p.TargetLang;
   try{
+   p.SourceLang=2;p.TargetLang=0;
    boundGame="hook-test.exe";streamPath="HOOK";sessionKey=boundGame;
    sessionFile=Path.Combine(Path.GetDirectoryName(file),"hook-align.vnproj");
    session=new Extraction{Engine="hook-test"};
    StoreLine("「Hello there.」","「你好。」",false);
    if(session.Rows.Count!=1||!session.Rows[0].Location.StartsWith("HOOK/"))return 69;
-  }finally{streamPath=savedStream;session=savedSession;sessionFile=savedSessionFile;sessionKey=savedSessionKey;boundGame=savedBound;}
+   p.SourceLang=3;p.TargetLang=2;
+   string lk;
+   session.Rows[0].Locked=true;
+   if(!StoreLine("「Hello there.」","「こんにちは。」",false,out lk)||lk!=null||session.Rows.Count!=1)return 69;
+  }finally{p.SourceLang=savedS69;p.TargetLang=savedD69;streamPath=savedStream;session=savedSession;sessionFile=savedSessionFile;sessionKey=savedSessionKey;boundGame=savedBound;}
   // Verify v1.7.4 seamless hot-switch keeps HOOK listening, refreshes liveProfile/MemoryScope, and clears stale caches
   string swStream=streamPath,swBound=boundGame,swModel=p.Model;bool swHook=hookListening,swPaused=paused;int swProto=p.Protocol;var swProf=liveProfile;var swSess=session;string swSessFile=sessionFile;
   try{
@@ -222,6 +227,43 @@ partial class App {
    HotSwitchLiveProfile();
    if(!hookListening||!paused||epoch<=ep1||liveProfile.Protocol!=0||liveProfile.Model!="deepseek-flash"||liveProfile.MemoryScope!=LibraryKey("hot.exe"))return 70;
   }finally{streamPath=swStream;boundGame=swBound;hookListening=swHook;paused=swPaused;p.Protocol=swProto;p.Model=swModel;liveProfile=swProf;session=swSess;sessionFile=swSessFile;}
+  // Verify v1.8.0 configurable language routes, swap, script detection, and cache-key compatibility
+  if(Lang.DetectScript("今日はいい天気")!="ja"||Lang.DetectScript("今天天气真好")!="zh"||Lang.DetectScript("Good morning")!="en")return 71;
+  if(!Lang.IsDefaultToZh(0,0)||!Lang.IsDefaultToZh(1,0)||!Lang.IsDefaultToZh(2,0)||Lang.IsDefaultToZh(3,1)||Lang.IsDefaultToZh(3,2)||Lang.IsDefaultToZh(0,3))return 71;
+  if(!Lang.IsSupportedArgosRoute(1,0)||!Lang.IsSupportedArgosRoute(2,0)||!Lang.IsSupportedArgosRoute(3,1)||!Lang.IsSupportedArgosRoute(3,2)||Lang.IsSupportedArgosRoute(1,2))return 71;
+  int nSrc,nDst;
+  Lang.Swap(1,0,out nSrc,out nDst);if(nSrc!=3||nDst!=2)return 71;
+  Lang.Swap(3,1,out nSrc,out nDst);if(nSrc!=2||nDst!=0)return 71;
+  if(Lang.DeepLCode("zt",false)!="ZH-HANT"||Lang.GoogleCode("zt")!="zh-TW"||Lang.LibreCode("zt")!="zh-Hant")return 71;
+  // Verify v1.8.0 TranslationProfile separates non-default directions, keeps legacy cache keys, and classifies protocols cleanly
+  if(!IsOfflineProtocol(3)||!IsOfflineProtocol(4)||IsOfflineProtocol(5)||!IsOnlineMtProtocol(5)||!IsOnlineMtProtocol(9)||!IsLlmProtocol(0)||IsLlmProtocol(5))return 72;
+  var lp=new Profile{Protocol=0,Url="https://api.deepseek.com",Model="deepseek-flash",SourceLang=0,TargetLang=0,LangConfigured=1};
+  if(lp.TranslationProfile("p").Model!="deepseek-flash"||lp.TranslationProfile("p").CacheKeyPrefix!="")return 72;
+  lp.SourceLang=3;lp.TargetLang=2;
+  var lpRev=lp.TranslationProfile("p");
+  if(lpRev.Model!="deepseek-flash"||lpRev.CacheKeyPrefix!="zh-ja|")return 72;
+  // Calling TranslationProfile twice must never double-prefix CacheKeyPrefix or pollute Model
+  if(lpRev.TranslationProfile("p2").Model!="deepseek-flash"||lpRev.TranslationProfile("p2").CacheKeyPrefix!="zh-ja|")return 72;
+  lp.Protocol=3;lp.SourceLang=2;lp.TargetLang=0;
+  if(lp.TranslationProfile("p").Model!="en-zh"||lp.TranslationProfile("p").Url!="offline://argos"||lp.TranslationProfile("p").CacheKeyPrefix!="")return 72;
+  lp.SourceLang=3;lp.TargetLang=1;
+  if(lp.TranslationProfile("p").Model!="zh-en"||lp.TranslationProfile("p").Secret!="")return 72;
+  lp.Protocol=5;lp.SourceLang=3;lp.TargetLang=2;
+  if(lp.TranslationProfile("p").Model!="google"||lp.TranslationProfile("p").CacheKeyPrefix!="zh-ja|"||lp.TranslationProfile("p").Secret!="")return 72;
+  // Verify v1.8.0 offline isolation blocks OnlineMt and online FastMt, and UI quick controls exist & switch cleanly
+  int savedP8=p.Protocol,savedS8=p.SourceLang,savedD8=p.TargetLang;
+  try{
+   p.Protocol=3;
+   bool blockMt=false,blockFast=false;
+   try{OnlineMt.Translate(new Profile{Protocol=5}, "hello", 2, 0, 0, 10, System.Threading.CancellationToken.None).GetAwaiter().GetResult();}catch(OperationCanceledException){blockMt=true;}
+   try{FastMt.Translate("hello", 0, 2, 0, System.Threading.CancellationToken.None).GetAwaiter().GetResult();}catch(OperationCanceledException){blockFast=true;}
+   if(!blockMt||!blockFast)return 73;
+   Btn("DirZhJa").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+   if(Get<System.Windows.Controls.ComboBox>("SrcLang").SelectedIndex!=3||Get<System.Windows.Controls.ComboBox>("DstLang").SelectedIndex!=2)return 73;
+   Btn("SwapLang").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+   if(Get<System.Windows.Controls.ComboBox>("SrcLang").SelectedIndex!=1||Get<System.Windows.Controls.ComboBox>("DstLang").SelectedIndex!=0)return 73;
+   if(Get<System.Windows.Controls.ComboBox>("Protocol").Items.Count!=9||Get<System.Windows.Controls.ComboBox>("FastEngine").Items.Count!=3)return 73;
+  }finally{p.Protocol=savedP8;p.SourceLang=savedS8;p.TargetLang=savedD8;SyncQuickSelectors();SetDirection(savedS8,savedD8);}
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

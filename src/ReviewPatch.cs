@@ -42,14 +42,14 @@ partial class App {
  static async void CompareLine(){
   var row=focus;
   if(row==null||row.Locked||busy||fetching||IsListening){Say("请选择未锁定行并停止监听。");return;}
-  if(p.Protocol>=3){Say("请先保存在线协议和模型。离线候选使用本机英中包。");return;}
-  if(MessageBox.Show("本机英中翻译，并发送当前原文至 "+p.Url+" 获取候选，可能产生费用。","对照翻译",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+  if(IsOfflineProtocol(p.Protocol)){Say("请先保存在线协议或在线翻译引擎。离线候选使用本机英中包。");return;}
+  if(MessageBox.Show("本机英中翻译，并发送当前原文至 "+ProtocolShortLabel(p.Protocol)+" 获取候选。","对照翻译",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
   Flush();var before=row.Target;
   Btn("CompareLine").IsEnabled=false;
   try{
    var cfg=Context(current.Rows.IndexOf(row));
    string local=await Offline.Run(3,row.Text,System.Threading.CancellationToken.None);
-   if(p.Protocol>=3||p.Protocol!=cfg.Protocol||p.Url!=cfg.Url||p.Model!=cfg.Model){
+   if(IsOfflineProtocol(p.Protocol)||p.Protocol!=cfg.Protocol||p.Url!=cfg.Url||p.Model!=cfg.Model){
     Say("协议或模型已切换，已取消在线候选请求。");return;
    }
    string remote=null;

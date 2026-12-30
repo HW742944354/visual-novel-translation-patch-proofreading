@@ -19,6 +19,19 @@ static class Offline {
   foreach(char ch in s){if((ch>='\ue000'&&ch<='\uf8ff')||ch=='\ufffd')return true;}
   return false;
  }
+ public static bool RuntimeInstalled {
+  get{return File.Exists(Path.Combine(root,@"runtime\Scripts\python.exe"));}
+ }
+ public static bool ModelInstalled(string folder){
+  return File.Exists(Path.Combine(root,folder,"sentencepiece.model"))&&Directory.Exists(Path.Combine(root,folder,"model"));
+ }
+ public static bool RouteInstalled(string route){
+  if(!RuntimeInstalled)return false;
+  var req=Lang.RequiredArgosFolders(route);
+  if(req.Length==0)return false;
+  foreach(var f in req)if(!ModelInstalled(f))return false;
+  return true;
+ }
  static void KillTree(int pid){
   if(pid<=0)return;
   try{
@@ -95,9 +108,10 @@ static class Offline {
  static string FriendlyError(string code){
   if(String.IsNullOrEmpty(code))return "离线翻译失败，请检查语言包。";
   if(code=="MISSING_DEPS"||code.StartsWith("MISSING_DEPS:"))return "离线依赖缺失或无法初始化（ctranslate2 / sentencepiece），请在翻译设置重新安装离线翻译包。";
-  if(code.StartsWith("MISSING_MODEL:"))return "缺少离线模型目录（"+code.Substring(14)+"），请重新运行安装脚本（日语需勾选/加 -Japanese）。";
+  if(code.StartsWith("MISSING_MODEL:"))return "缺少离线模型目录（"+code.Substring(14)+"），请在翻译设置安装对应离线语言包（英中 / 日中 / 中英日反向）。";
   if(code.StartsWith("CORRUPT_MODEL:"))return "离线模型已损坏或无法加载（"+code.Substring(14)+"），请删除对应模型目录后重新安装。";
-  if(code=="INPUT_TOO_LONG")return "原文（或日语转译中间句）过长（超过 400 分词），请分句后重试。";
+  if(code.StartsWith("BAD_ROUTE:"))return "离线 Argos 暂不支持该语言方向（"+code.Substring(10)+"），请切换为在线 API 或在线翻译引擎。";
+  if(code=="INPUT_TOO_LONG")return "原文（或转译中间句）过长（超过 400 分词），请分句后重试。";
   if(code=="INVALID_OUTPUT")return "离线模型输出异常（含未知词、私用区乱码或被截断），建议缩短原文或改用在线模型复核。";
   if(code=="EMPTY_INPUT")return "原文不能为空。";
   if(code=="BAD_REQUEST")return "离线翻译请求格式无效。";
@@ -109,11 +123,21 @@ static class Offline {
   return await p.StandardOutput.ReadLineAsync().ConfigureAwait(false);
  }
  public static void Install(bool japanese){
-  Process.Start(new ProcessStartInfo("powershell.exe","-NoProfile -ExecutionPolicy Bypass -NoExit -File \""+Extract("install-mt.ps1")+"\""+(japanese?" -Japanese":"")){WorkingDirectory=root});
+  Install(japanese?"-Japanese":"");
  }
- public static async Task<string> Run(int mode,string text,CancellationToken ct){
+ public static void Install(string flags){
+  Process.Start(new ProcessStartInfo("powershell.exe","-NoProfile -ExecutionPolicy Bypass -NoExit -File \""+Extract("install-mt.ps1")+"\""+(String.IsNullOrEmpty(flags)?"":" "+flags)){WorkingDirectory=root});
+ }
+ public static Task<string> Run(int mode,string text,CancellationToken ct){
   if(mode!=3&&mode!=4)throw new ArgumentOutOfRangeException("mode","不支持的离线翻译模式。");
+  return RunRoute(mode==4?"ja-zh":"en-zh",text,ct);
+ }
+ public static async Task<string> RunRoute(string route,string text,CancellationToken ct){
+  if(String.IsNullOrWhiteSpace(route))throw new ArgumentOutOfRangeException("route","不支持的离线语言方向。");
   if(String.IsNullOrWhiteSpace(text))throw new ArgumentException("原文不能为空。");
+  string r=route.Trim().ToLowerInvariant();
+  if(r=="en-en"||r=="ja-ja"||r=="zh-zh"||r=="zt-zt")return text;
+  if(Lang.RequiredArgosFolders(r).Length==0)throw new ArgumentOutOfRangeException("route",FriendlyError("BAD_ROUTE:"+r));
   await gate.WaitAsync(ct).ConfigureAwait(false);
   lock(stateLock){busyRun=true;releasePending=false;}
   try{
@@ -121,12 +145,12 @@ static class Offline {
    if(worker==null||worker.HasExited){
     Stop(true);
     var exe=Path.Combine(root,@"runtime\Scripts\python.exe");
-    if(!File.Exists(exe))throw new Exception("请先在模型页安装离线翻译包。");
+    if(!File.Exists(exe))throw new Exception("请先在翻译设置安装离线翻译包。");
     Extract("mt_worker.py");
     worker=Process.Start(new ProcessStartInfo(exe,"-I -X utf8 -u mt_worker.py"){WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=new System.Text.UTF8Encoding(false)});
     if(worker==null)throw new IOException("无法启动离线翻译进程。");
    }
-   var data=Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(json.Serialize(new object[]{mode,text})));
+   var data=Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(json.Serialize(new object[]{r,text})));
    using(var linked=CancellationTokenSource.CreateLinkedTokenSource(ct)){
     linked.CancelAfter(60000);
     var ioTask=WriteAndReadAsync(worker,data);

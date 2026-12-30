@@ -1,7 +1,15 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线：`v1.7.4`（`longlong/saku-flow`）
+# 当前基线：`v1.8.0`（`longlong/saku-flow`）
+
+- **全可配翻译引擎、双向语言方向与快捷热切条（2026-12-30，`v1.8.0`）**：
+  - 9 种引擎通道：`0..2`（OpenAI 兼容含 DeepSeek/OpenAI/Claude/Gemini/Ollama/llama.cpp/硅基流动预设、Claude、Gemini）、`5..9`（Google gtx / MyMemory 含 HTML 解码 / DeepL API / LibreTranslate / 可选安装 Python `deep-translator==1.11.4` 扩展至 `online_runtime\`）、`3`（Argos 双向离线，已补齐并固化 `zh_en-1_9`、`en_ja-1_1` 官方 SHA256，`System32\curl.exe` 防 MSYS2 CA 冲突）。
+  - 全可配参数：源/目标语言（自动/日/英/简中/繁中互转 + `⇄` + 快捷按钮）、采样温度（`0.0–1.5`）、超时（`5–180s`）、流式开关、风格预设、实时页顶部快捷条（无感热切不掉 `HOOK`）、副窗快译新增离线 Argos。
+  - 经两轮 Codex CLI (`gpt-6.3-astra low`) 审查整改：`CacheKeyPrefix` 与 `Model` 分离、`Transcript`/`Live`（含 `StoreLine`）仅默认中文方向回填/匹配锁定字幕与缓存、`OnlineMt.cs` `exiting` 同步与锁外 `TerminateProcess`、`gate.WaitAsync()` 后全包 `try/finally` 防泄漏、写入前核验 `curWorker == worker`、`SendAsync` 前复查 `IsOfflineMode`。
+  - 全套隔离验证通过：`package.ps1`（`Setup` `6B0D93F7…` / `exe` `8173E25A…` / `Portable` `90A4548F…`）、`TestApi.ps1`、`TestOffline.ps1`（9 项含双向路由）、`TestLauncher.ps1`（断言 1–73 + RapidOCR EN `99`/JA `100`）、`TestExtraction.ps1`、`TestPatchRoundtrip.ps1 -Offline`、`TestSakuPair.ps1` `182/182 Review 0 ElapsedMs 8688`（前一轮等价翻译模块）；`online_runtime\` 实测 `Protocol=6/9` 通过且零残留。
+  - **协作更新约定**：用户要求**后续每次更新均直接关闭旧 `VNTranslate.exe` 并部署重启新程序**以加快测试（勿杀游戏进程）。
+  - **待验收项**：用户桌面实点 `v1.8.0` UI 与 `zh→ja`/`zh→en` 实机体验、以及 `ACCEPTANCE.md` 《Saku Saku》连续 OCR/HOOK 验收。
 
 - **在线/离线无感热切与进程回收（2026-12-30，`v1.7.4`）**：`Configure()` 切换协议/地址/模型/密钥/备用模型/提示词不再 `detach` `HOOK` 进程，在 `Save()` 成功后调用 `HotSwitchLiveProfile()` 无感热切（取消在途正文/快译/说话人请求、先 `epoch++` 并清旧缓存再重建带 `MemoryScope` 的 `liveProfile`、`FlushSession()` 独立 `try/catch`）；切回在线自动 `Offline.ReleaseIdle()`（`stateLock` 内原子摘取并登记 `cleaningProcs`/`pendingCleanups`，`ProcessExit` 等待 2500ms 且超时强杀兜底）。经 `gpt-6.3-astra (low)` 复核整改；全套回归通过（`TestOffline` 8 项含并发 `Run()+ReleaseIdle()` 与重启、`TestLauncher` 1–70、`TestSakuPair` `173/173 Review 0`；SHA256：`Setup` `6765A559…` / `exe` `B06D3B84…` / `Portable` `F9CBBE08…`）。
 

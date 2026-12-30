@@ -3,7 +3,30 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.7.4`（当前 · 在线/离线无感热切与离线引擎自动回收）
+## `v1.8.0`（当前 · 全可配翻译引擎、双向语言方向与快捷热切条）
+
+- **全可配翻译引擎通道（`src/App.cs`、`src/Translation.cs`、`src/OnlineMt.cs`、`src/SettingsUi.cs`、`src/Shell.xaml`）**：
+  - 将原单一 `Protocol` 扩展为清晰分类的 **9 个可选通道**（保留 `Protocol=0..4` 向后兼容与 `IsOfflineProtocol` / `IsOnlineMtProtocol` / `IsLlmProtocol` 严格分流）：
+    - **在线 LLM API**：OpenAI 兼容（含 DeepSeek / OpenAI / Ollama / llama.cpp / 硅基流动快捷预设）、Claude Messages、Gemini GenerateContent；新增独立可配 **采样温度（`0.0–1.5`）**、**请求超时（`5–180s`）**、**流式输出开关** 及 **翻译风格预设按钮**（自然流畅 / 雅致文学 / 保留敬语 / 直译校对）。
+    - **在线翻译引擎**：内置免密钥 **Google 翻译（gtx）** / **MyMemory**（含 HTML 实体解码与 429 友好中文提示）、自备密钥 **DeepL API**（Free/Pro 自动识别）、自定义端点 **LibreTranslate**，以及可选安装的 **Python 扩展 `deep-translator==1.11.4`**（独立安装至 `%LOCALAPPDATA%\VNTranslate\mt\online_runtime\`，附 `src/online_mt_worker.py` 与 `scripts/install-online-mt.ps1`，支持 Google / MyMemory / PONS / Linguee / LibreTranslate）。
+    - **离线翻译（Argos 本地 CTranslate2）**：扩充为 **英→中 / 日→中（自动检测）/ 中→英 / 中→日 / 日→英 / 英→日** 全双向路由（`src/mt_worker.py`、`src/Offline.cs`、`scripts/install-mt.ps1` 固化 `zh_en-1_9` 与 `en_ja-1_1` 官方 SHA256 并优先使用 `System32\curl.exe` / `tar.exe` 避免 MSYS2 CA 冲突）。
+- **语言方向与无感快捷条（`src/Lang.cs`、`src/Live.cs`、`src/Overlay.cs`）**：
+  - 新增 `SrcLang`（自动/日语/英语/简体中文/繁体中文）、`DstLang`（简体中文/英语/日语/繁体中文）、一键互换 `⇄` 与快捷方向按钮（日→中 / 英→中 / 中→日 / 中→英 / 自动→中）；实时翻译页顶部新增 `LiveEngineQuick` / `LiveDirQuick` 快捷条，切换立即无感热切且不断开 `HOOK`；副窗 `FastEngine` 新增「离线 Argos 快译」选项（在线主译可用；离线主译严格拦截外网快译）。
+- **审查整改（Codex CLI `gpt-6.3-astra low`）**：
+  - 新增 `[XmlIgnore] CacheKeyPrefix` 专供 SQLite 缓存隔离，避免非默认方向前缀污染请求 `Model` 名及二次叠加；
+  - `Transcript.cs` 与 `Live.cs` 限制仅默认中文方向回填旧对白缓存与锁定字幕，杜绝跨方向串译；
+  - `OnlineMt.cs` 增加 `exiting` 同步标志并将 `TerminateProcess` 移至锁外，`gate.WaitAsync()` 后全部复查纳入 `try/finally` 确保信号量零泄漏，中止启动时先入 `cleaningProcs` 并在写入前核验 `curWorker == worker`；`Translation.cs` 在 `SendAsync` 前复查 `IsOfflineMode` 与 `linked.Token`；`Transcript.cs` `StoreLine()` 在非默认方向跳过写入与锁定拦截（断言 69 已覆盖）。
+- **本轮验证通过（`v1.8.0`，隔离构建目录）**：
+  - `scripts/package.ps1`：`PASS`（`Setup` `6B0D93F7…` / `exe` `8173E25A…` / `Portable` `90A4548F…`，便携包已纳入 `install-online-mt.ps1`）
+  - `tests/TestApi.ps1`（含 Claude/Gemini 流式路由与 429 回退）：`PASS`
+  - `tests/TestOffline.ps1`（9 项，含 `zh-en` / `zh-ja` / `ja-en` / `en-ja` 双向路由、多句角括号对齐与并发 `ReleaseIdle()` 零残留）：`PASS`
+  - `tests/TestLauncher.ps1`（断言 **1–73** + Tesseract 中/英/日 + RapidOCR EN `99` / JA `100`）：`PASS`（`Warm cache ms: 0.838436`）
+  - `tests/TestExtraction.ps1` & `tests/TestPatchRoundtrip.ps1 -Offline`：`PASS`（修订前跑通，相关模块未改）
+  - `tests/TestSakuPair.ps1 -MinExpected 150`：`Total 182 Expected 182 Skipped 0 Chinese 182 Review 0 PriorPairs 182 Identical 12 NewDeepSeek 0 ElapsedMs 8688`
+  - 在线扩展实测：`online_runtime\` 已安装 `deep-translator==1.11.4`，`Protocol=6`（MyMemory）与 `Protocol=9`（mymemory）均返回正常译文且 `ReleaseIdle()` 零残留；Google gtx 当前代理 IP 返回 429（已加友好提示）。
+- **诚实待验收边界**：用户桌面实点 `v1.8.0` 新界面与真实 DeepSeek `zh→ja`/`zh→en` 实测、以及《Saku Saku》连续实机验收（`ACCEPTANCE.md`）仍待继续确认；未达成双主线验收前严禁跨入 `v2.0.0`。
+
+## `v1.7.4`（在线/离线无感热切与离线引擎自动回收）
 
 - **无感热切（`src/Live.cs`、`src/Translation.cs`）**：切换协议/地址/模型保存时不再调用 `StopLive()` 强制 `detach` 并杀掉 `TextractorCLI.exe`，改为 `HotSwitchLiveProfile()`：取消在途正文/快译/说话人请求、递增 `epoch`、刷新本轮内存缓存并重建带 `MemoryScope` 的 `liveProfile`，保持 `HOOK` 监听不断开、不丢失会话、避免 `Textractor` 反复 `detach → attach` 卡顿。
 - **离线引擎内存回收（`src/Offline.cs`）**：新增非阻塞 `ReleaseIdle()`（原子接管并在后台销毁进程树），切回在线模式时自动释放闲置的 `mt_worker` Python 进程内存。

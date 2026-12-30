@@ -1,12 +1,22 @@
-﻿param([switch]$Japanese)
+﻿param([switch]$Japanese,[switch]$Reverse,[switch]$All)
 $ErrorActionPreference='Stop'
 $root="$env:LOCALAPPDATA\VNTranslate\mt"
 New-Item -ItemType Directory -Force -Path $root | Out-Null
 Set-Location -LiteralPath $root
 
-# Tool prechecks with clear Chinese errors
-if(!(Get-Command curl.exe -ErrorAction SilentlyContinue)){throw '缺少系统工具 curl.exe（请确认 Windows 10/11 环境完整）。'}
-if(!(Get-Command tar.exe -ErrorAction SilentlyContinue)){throw '缺少系统工具 tar.exe（请确认 Windows 10/11 环境完整）。'}
+# Prefer Windows built-in curl.exe / tar.exe (avoid MSYS2 CA bundle conflicts)
+$curlCmd=Join-Path $env:SystemRoot 'System32\curl.exe'
+if(!(Test-Path -LiteralPath $curlCmd)){
+ $found=Get-Command curl.exe -ErrorAction SilentlyContinue
+ if(!$found){throw '缺少系统工具 curl.exe（请确认 Windows 10/11 环境完整）。'}
+ $curlCmd=$found.Source
+}
+$tarCmd=Join-Path $env:SystemRoot 'System32\tar.exe'
+if(!(Test-Path -LiteralPath $tarCmd)){
+ $found=Get-Command tar.exe -ErrorAction SilentlyContinue
+ if(!$found){throw '缺少系统工具 tar.exe（请确认 Windows 10/11 环境完整）。'}
+ $tarCmd=$found.Source
+}
 
 $pyExe=$null
 $pyArgs=@()
@@ -50,7 +60,7 @@ function Install-TranslationModel($id,$folder,$sha){
  $file="$id.zip"
  if(!(Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file).Hash -ne $sha){
   $part="$file.part"
-  & curl.exe -fL --retry 2 -o $part "https://argos-net.com/v1/translate-$id.argosmodel"
+  & $curlCmd -fL --retry 2 -o $part "https://argos-net.com/v1/translate-$id.argosmodel"
   if($LASTEXITCODE){Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue;throw "下载失败：$id"}
   if((Get-FileHash -LiteralPath $part).Hash -ne $sha){
    Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue
@@ -64,7 +74,7 @@ function Install-TranslationModel($id,$folder,$sha){
  if(Test-Path -LiteralPath $stage){Remove-Item -LiteralPath $stage -Recurse -Force}
  New-Item -ItemType Directory -Force -Path $stage | Out-Null
  try{
-  & tar.exe -xf $file -C $stage "$folder/model" "$folder/sentencepiece.model"
+  & $tarCmd -xf $file -C $stage "$folder/model" "$folder/sentencepiece.model"
   if($LASTEXITCODE){throw "解包失败：$id"}
   $srcDir=Join-Path $stage $folder
   if(!(Test-Path -LiteralPath (Join-Path $srcDir 'sentencepiece.model')) -or !(Test-Path -LiteralPath (Join-Path $srcDir 'model'))){
@@ -87,5 +97,11 @@ function Install-TranslationModel($id,$folder,$sha){
  }
 }
 Install-TranslationModel en_zh-1_9 translate-en_zh-1_9 433E7C4F034D87FBE2353161E05F18646D7999452F801A4E1F0378522B9850AB
-if($Japanese){Install-TranslationModel ja_en-1_1 ja_en 623E3477959A815EB0A5EF53E09079AE8F1F9D3BBCD230473BAF28C03FB83335}
-'安装完成，请保存所选协议并测试。'
+if($Japanese -or $All){
+ Install-TranslationModel ja_en-1_1 ja_en 623E3477959A815EB0A5EF53E09079AE8F1F9D3BBCD230473BAF28C03FB83335
+}
+if($Reverse -or $All){
+ Install-TranslationModel zh_en-1_9 translate-zh_en-1_9 62E7AF5A3A48B530E47B7B3E5C78C2DE79073ECD815750D2BF3AB35B4A67DA2D
+ Install-TranslationModel en_ja-1_1 en_ja 16300CC4EAA85320520CABCF433B63D01BE40EF6966251DE72043A083408F716
+}
+'安装完成，请保存所选引擎与语言方向并测试。'

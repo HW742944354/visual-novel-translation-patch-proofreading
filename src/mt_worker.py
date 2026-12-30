@@ -16,6 +16,15 @@ EN_SPLIT_RX = re.compile(r'(?<=[.!?…])\s+(?=[A-Z0-9"“‘\'「『（(])')
 JA_SPLIT_RX = re.compile(r'(?<=[。！？])(?=\S)')
 TERM_PUNCT = '。！？…，；.!?,;：:'
 
+ROUTES = {
+    'en-zh': [('translate-en_zh-1_9', 'en', 'zh')],
+    'ja-en': [('ja_en', 'ja', 'en')],
+    'ja-zh': [('ja_en', 'ja', 'en'), ('translate-en_zh-1_9', 'en', 'zh')],
+    'zh-en': [('translate-zh_en-1_9', 'zh', 'en')],
+    'en-ja': [('en_ja', 'en', 'ja')],
+    'zh-ja': [('translate-zh_en-1_9', 'zh', 'en'), ('en_ja', 'en', 'ja')],
+}
+
 def split_outer_brackets(text):
     s = text.strip()
     for op, cl in OUTER_PAIRS:
@@ -39,15 +48,17 @@ def split_en_sentences(text):
             merged.append(seg)
     return merged if merged else [s]
 
-def split_ja_sentences(text):
+def split_cjk_sentences(text):
     s = text.strip()
     if not s:
         return []
     return [seg.strip() for seg in JA_SPLIT_RX.split(s) if seg.strip()]
 
-def join_zh_segments(src_segs, dst_segs):
+def join_segments(src_segs, dst_segs, dst_lang):
     if len(dst_segs) == 1:
         return dst_segs[0]
+    if dst_lang == 'en':
+        return ' '.join(d.strip() for d in dst_segs if d.strip())
     out = []
     for i, d in enumerate(dst_segs):
         d = d.strip()
@@ -91,17 +102,19 @@ def translate_unit(folder, text):
         raise ValueError('INVALID_OUTPUT')
     return out
 
-def translate_aligned(lang, text):
+def translate_aligned(route, text):
+    steps = ROUTES.get(route)
+    if not steps:
+        raise ValueError('BAD_ROUTE:' + str(route))
     op, inner, cl = split_outer_brackets(text)
     if not inner:
         return op + cl
-    if lang == 4:
-        ja_segs = split_ja_sentences(inner)
-        en_segs = [translate_unit('ja_en', s) for s in ja_segs]
-        inner = ' '.join(en_segs)
-    en_segs = split_en_sentences(inner)
-    zh_segs = [translate_unit('translate-en_zh-1_9', s) for s in en_segs]
-    return op + join_zh_segments(en_segs, zh_segs) + cl
+    cur = inner
+    for folder, s_lang, d_lang in steps:
+        segs = split_en_sentences(cur) if s_lang == 'en' else split_cjk_sentences(cur)
+        dst_segs = [translate_unit(folder, s) for s in segs]
+        cur = join_segments(segs, dst_segs, d_lang)
+    return op + cur + cl
 
 for line in sys.stdin:
     try:
@@ -113,17 +126,33 @@ for line in sys.stdin:
         if not isinstance(payload, list) or len(payload) != 2:
             emit({"error": "BAD_REQUEST"})
             continue
-        lang, text = payload
-        if lang not in (3, 4) or not isinstance(text, str):
+        mode, text = payload
+        if isinstance(mode, int) and not isinstance(mode, bool):
+            if mode == 3:
+                route = 'en-zh'
+            elif mode == 4:
+                route = 'ja-zh'
+            else:
+                emit({"error": "BAD_REQUEST"})
+                continue
+        elif isinstance(mode, str):
+            route = mode.strip().lower()
+            if route not in ROUTES:
+                emit({"error": "BAD_REQUEST"})
+                continue
+        else:
+            emit({"error": "BAD_REQUEST"})
+            continue
+        if not isinstance(text, str):
             emit({"error": "BAD_REQUEST"})
             continue
         if not text.strip():
             emit({"error": "EMPTY_INPUT"})
             continue
-        emit(translate_aligned(lang, text))
+        emit(translate_aligned(route, text))
     except Exception as error:
         msg = str(error)
-        if msg.startswith('MISSING_MODEL') or msg.startswith('CORRUPT_MODEL') or msg in ('INPUT_TOO_LONG', 'INVALID_OUTPUT'):
+        if msg.startswith('MISSING_MODEL') or msg.startswith('CORRUPT_MODEL') or msg.startswith('BAD_ROUTE') or msg in ('INPUT_TOO_LONG', 'INVALID_OUTPUT'):
             emit({"error": msg})
         else:
             print(type(error).__name__, file=sys.stderr, flush=True)

@@ -150,11 +150,11 @@ partial class App {
  }
  static async void TranslateSpeakerAsync(string name,int id){
   try{
-   if(liveProfile==null||id!=epoch||(p.Protocol>=3&&liveProfile.Protocol<3))return;
+   if(liveProfile==null||id!=epoch||(IsOfflineMode&&!IsOfflineProtocol(liveProfile.Protocol)))return;
    var snap=liveProfile;
    var old=speakerCts;if(old!=null){try{old.Cancel();}catch{}try{old.Dispose();}catch{}}
    var local=new CancellationTokenSource();speakerCts=local;
-   var prof=snap.TranslationProfile("将以下视觉小说角色姓名译为固定、自然的简体中文译名（只输出中文姓名本身，如 Yuma=悠马、Yuri=由梨，不要标点、符号、解释或括号）。");
+   var prof=IsLlmProtocol(snap.Protocol)?snap.TranslationProfile("将以下视觉小说角色姓名译为固定、自然的简体中文译名（只输出中文姓名本身，如 Yuma=悠马、Yuri=由梨，不要标点、符号、解释或括号）。"):snap;
    string zh=await Request(prof,name,false,local.Token);
    if(id!=epoch||liveProfile!=snap||local.IsCancellationRequested||String.IsNullOrWhiteSpace(zh))return;
    zh=NormalizeSpeakerKey(zh);
@@ -178,7 +178,7 @@ partial class App {
  }
  static void UpdateModelBadge(){
   if(w==null)return;
-  string m=p.Protocol>=3?(p.Protocol==3?"离线 · 英中":"离线 · 日英中"):String.IsNullOrWhiteSpace(p.Model)?"未选择模型":p.Model;
+  string m=ProtocolShortLabel(p.Protocol);
   Get<TextBlock>("ModelLabel").Text=IsListening?(paused?"已暂停 · ":"● 监听中 · ")+m:m;
  }
  static void LiveStatus(string message){Get<TextBlock>("LiveState").Text=message;}
@@ -200,8 +200,10 @@ partial class App {
  }
  static void HotSwitchLiveProfile(){
   CancelLiveRequest();CancelSpeakerRequest();
-  fastMemory.Clear();DisplayFast(p.Protocol>=3?"离线模式已禁用在线快译":"");
-  if(p.Protocol<3)Offline.ReleaseIdle();
+  fastMemory.Clear();DisplayFast(IsOfflineProtocol(p.Protocol)?"离线模式已禁用在线快译":"");
+  if(!IsOfflineProtocol(p.Protocol))Offline.ReleaseIdle();
+  if(p.Protocol!=9)OnlineMt.ReleaseIdle();
+  SyncQuickSelectors();
   if(!IsListening){
    liveProfile=null;
    return;
@@ -215,7 +217,7 @@ partial class App {
   string flushWarn="";
   try{FlushSession();}catch(Exception e){flushWarn="（记录落盘失败："+e.Message+"）";}
   UpdateModelBadge();
-  string label=p.Protocol>=3?(p.Protocol==3?"离线 · 英中":"离线 · 日英中"):p.Model;
+  string label=ProtocolShortLabel(p.Protocol);
   LiveStatus("已无感热切至 "+label+flushWarn+(paused?"（当前已暂停，点「继续监听」恢复）":" · 保持监听中，等待新对白…"));
  }
  static void StopLive(){
@@ -252,6 +254,7 @@ partial class App {
   return best;
  }
  static Profile LiveRequestProfile(string text){
+  if(liveProfile==null||!IsLlmProtocol(liveProfile.Protocol))return liveProfile;
   if(!(IsBound||IsHookMode||streamPath=="OCR"))return liveProfile;
   var terms=String.Join("\n",((p.GlobalTerms??"")+"\n"+(session!=null?session.Terms??"":"")).Split('\n').Where(x=>x.Contains("=")&&text.Contains(x.Split('=')[0].Trim())));
   var hint=IsHookMode?"输入来自游戏文本，请保留控制符。":"输入来自视觉小说 OCR，可能因阴影或花哨字体存在少量误识（如破损引号、| 误作 I、背景噪点符号或个别字母错漏）。请结合语境与前文静默推测正确原文后再译为自然简体中文，仅输出中文译文。";
@@ -280,7 +283,7 @@ partial class App {
   if(!subtitles.ContainsKey(text)&&(IsBound||streamPath=="OCR")&&!String.IsNullOrEmpty(last)&&IsFuzzyMatch(last,text))return;
   last=text;Box("LiveSource").Text=text;Box("LiveTarget").Clear();Display();
   string value;bool fuzzyHit=false;
-  if(subtitles.TryGetValue(text,out value)){
+  if(Lang.IsDefaultToZh(liveProfile.SourceLang,liveProfile.TargetLang)&&subtitles.TryGetValue(text,out value)){
    Box("LiveTarget").Text=value;Display();LiveStatus("已命中锁定字幕");return;
   }
   if(!liveMemory.TryGetValue(text,out value)){
@@ -297,7 +300,7 @@ partial class App {
    catch(OperationCanceledException){if(ct.IsCancellationRequested||id!=epoch)return;last="";throw;}
    catch{if(id==epoch&&!ct.IsCancellationRequested)last="";throw;}
    if(id!=epoch||ct.IsCancellationRequested)return;
-   if(askRoleTag){
+   if(askRoleTag&&IsLlmProtocol(liveProfile.Protocol)){
     string kind;
     value=StripRoleTag(value,false,out kind);
     if(kind!=null)currentLineKind=kind;
@@ -311,16 +314,20 @@ partial class App {
   if(recentLines.Count==0||OutlinedText.Similarity(recentLines[recentLines.Count-1],text)<0.90){
    recentLines.Add(text);if(recentLines.Count>2)recentLines.RemoveAt(0);
   }
-  Box("LiveTarget").Text=value;Display();LiveStatus("正在监听 · "+(liveProfile.Protocol>=3?"离线 Argos":liveProfile.Model)+(fuzzyHit?" · 相似复用":""));
+  Box("LiveTarget").Text=value;Display();LiveStatus("正在监听 · "+ProtocolShortLabel(liveProfile.Protocol)+(fuzzyHit?" · 相似复用":""));
  }
  static async void DispatchFastTranslate(string text,int id,CancellationToken ct){
-  if(p.Protocol>=3||liveProfile==null||liveProfile.Protocol>=3)return;
+  if(liveProfile==null)return;
   if(!p.FastMtEnabled&&fastOverlay==null)return;
+  if(IsOfflineMode||IsOfflineProtocol(liveProfile.Protocol)){
+   if(p.FastMtEngine==2)DisplayFast("主译已为离线 Argos");
+   return;
+  }
   string cached;
   if(fastMemory.TryGetValue(text,out cached)){DisplayFast(cached);return;}
   DisplayFast("快译中…");
   try{
-   string result=await FastMt.Translate(text,p.FastMtEngine,ct);
+   string result=await FastMt.Translate(text,p.FastMtEngine,p.SourceLang,p.TargetLang,ct);
    if(ct.IsCancellationRequested||id!=epoch||String.IsNullOrWhiteSpace(result))return;
    fastMemory[text]=result;
    DisplayFast(result);
@@ -352,7 +359,7 @@ partial class App {
   Action<string> onDelta=partial=>{
    if(local.IsCancellationRequested||id!=epoch)return;
    string kind=null;
-   string clean=askRoleTag?StripRoleTag(partial,true,out kind):partial;
+   string clean=(askRoleTag&&liveProfile!=null&&IsLlmProtocol(liveProfile.Protocol))?StripRoleTag(partial,true,out kind):partial;
    if(kind==null&&clean.Length==0)return;
    var now=DateTime.UtcNow;
    if(kind==null&&(now-lastUi).TotalMilliseconds<35)return;
@@ -394,7 +401,7 @@ partial class App {
    try{HookEngine.Attach(boundGame);}catch(Exception e){LiveStatus(e.Message);return;}
   }
   if(streamPath==null){LiveStatus("请先选择来源。");return;}
-  if(!p.SkipLiveConfirm&&MessageBox.Show(p.Protocol>=3?"仅用本机离线模型，已禁用在线快译。":"启动后，新识别且未缓存的对白会自动发送给 "+p.Url+" / "+p.Model+"，可能持续计费。只选择可信的游戏对白来源。\n"+(IsBound?boundGame+" "+Box("Crop").Text:streamPath),"实时翻译",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+  if(!p.SkipLiveConfirm&&MessageBox.Show(IsOfflineProtocol(p.Protocol)?"仅用本机离线模型（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），已禁用在线快译。":IsOnlineMtProtocol(p.Protocol)?"启动后，新识别且未缓存的对白会自动通过 "+ProtocolShortLabel(p.Protocol)+" 翻译。\n"+(IsBound?boundGame+" "+Box("Crop").Text:streamPath):"启动后，新识别且未缓存的对白会自动发送给 "+p.Url+" / "+p.Model+"（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），可能持续计费。只选择可信的游戏对白来源。\n"+(IsBound?boundGame+" "+Box("Crop").Text:streamPath),"实时翻译",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
   sessionGame=launch?Selected:null;
   if(launch&&!running.ContainsKey(Selected)){Launch();if(!running.ContainsKey(Selected))return;}
   try{PrepareLive();}catch(Exception e){LiveStatus(e.Message);return;}
