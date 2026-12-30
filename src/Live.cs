@@ -443,7 +443,7 @@ partial class App {
  }
  static void SetupLive(){
   RefreshSourceOptions();
-  SetupTranscript();SetupCapture();SetupOcr();SetupHook();Btn("LivePage").Click+=delegate{Page(5);};
+  SetupTranscript();SetupCapture();SetupOcr();SetupHook();Btn("LivePage").Click+=delegate{Page(4);};
   Btn("SelectStream").Click+=delegate{
    if(fetching){LiveStatus("请等待当前请求结束后再切换来源。");return;}
    var d=new Microsoft.Win32.OpenFileDialog{Filter="对白文件|*.txt;*.log"};

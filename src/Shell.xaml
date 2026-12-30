@@ -13,8 +13,8 @@
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#0C1522" Width="186" Padding="12,26"><DockPanel>
 <StackPanel DockPanel.Dock="Top" Margin="12,0,0,30"><TextBlock FontSize="22" FontWeight="Bold"><Run Foreground="#5CD6F3">VN</Run>Translate</TextBlock><TextBlock Foreground="#738CA8" Margin="0,6" FontSize="12">视觉小说翻译助手</TextBlock></StackPanel>
-<TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.9.4</TextBlock>
-<StackPanel><Button Name="Library" Tag="游戏库" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE80F;</TextBlock><TextBlock>游戏库</TextBlock></StackPanel></Button><Button Name="ExtractPage" Tag="文本提取" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE8B7;</TextBlock><TextBlock>文本提取</TextBlock></StackPanel></Button><Button Name="TranslatePage" Tag="文本翻译" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE8C1;</TextBlock><TextBlock>文本翻译</TextBlock></StackPanel></Button><Button Name="Review" Tag="校对工作台" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE70F;</TextBlock><TextBlock>校对工作台</TextBlock></StackPanel></Button><Button Name="LivePage" Tag="实时翻译" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE7F4;</TextBlock><TextBlock>实时翻译</TextBlock></StackPanel></Button><Button Name="Settings" Tag="翻译设置" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE713;</TextBlock><TextBlock>翻译设置</TextBlock></StackPanel></Button></StackPanel></DockPanel></Border>
+<TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.9.5</TextBlock>
+<StackPanel><Button Name="Library" Tag="游戏库" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE80F;</TextBlock><TextBlock>游戏库</TextBlock></StackPanel></Button><Button Name="ExtractPage" Tag="文本提取" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE8B7;</TextBlock><TextBlock>文本提取</TextBlock></StackPanel></Button><Button Name="Review" Tag="翻译与校对" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12" ToolTip="单句即时翻译、成片批量直翻、筛选精修、双候选对比与补丁导出"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE70F;</TextBlock><TextBlock>翻译与校对</TextBlock></StackPanel></Button><Button Name="LivePage" Tag="实时翻译" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE7F4;</TextBlock><TextBlock>实时翻译</TextBlock></StackPanel></Button><Button Name="Settings" Tag="翻译设置" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE713;</TextBlock><TextBlock>翻译设置</TextBlock></StackPanel></Button></StackPanel></DockPanel></Border>
 <DockPanel Margin="26,20,26,16">
 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,15"><TextBlock Name="ModelLabel" DockPanel.Dock="Right" FontSize="13" Foreground="#91BFDB" VerticalAlignment="Center"/><TextBlock Name="Heading" FontSize="24" FontWeight="Bold"/></DockPanel>
 <TextBlock Name="Status" MaxHeight="56" DockPanel.Dock="Bottom" Foreground="#9BB3CE" Margin="0,12,0,0" TextWrapping="Wrap"/>
@@ -39,7 +39,7 @@
 <TextBlock Name="GameName" FontSize="29" FontWeight="Bold" TextTrimming="CharacterEllipsis" Margin="0,8"/>
 <TextBlock Name="Stats" Foreground="#DAE8FF"/>
 <TextBlock Name="GamePath" Foreground="#A1BCD6" TextTrimming="CharacterEllipsis" Margin="0,6,0,13" FontSize="12"/>
-<StackPanel Orientation="Horizontal"><Button Name="Add" Content="＋ 添加游戏" Background="#167CBD" ToolTip="添加本地游戏可执行文件 (.exe) 到游戏库"/><Button Name="Launch" Padding="24,10" Background="#137F70" ToolTip="启动游戏并自动记录游玩时长"/><Button Name="PatchWizardLib" Content="补丁向导" Background="#137F70" ToolTip="推荐入口：自动检测游戏类型与已有旧工程，一步步引导「开/建工程 → 生成初稿 → 人工精修 → 导出补丁」"/><Button Name="Scan" Content="识别并提取" ToolTip="直接扫描所选游戏目录下的明文脚本（XP3 游戏推荐点「补丁向导」）"/><Button Name="LiveGo" Content="实时翻译" Background="#304766" ToolTip="使用 OCR 或 HOOK 实时翻译游玩并记录对白"/><Button Name="Demo" Content="体验校对示例" Background="#354962"/></StackPanel>
+<StackPanel Orientation="Horizontal"><Button Name="Add" Content="＋ 添加游戏" Background="#167CBD" ToolTip="添加本地游戏可执行文件 (.exe) 到游戏库"/><Button Name="Launch" Padding="24,10" Background="#137F70" ToolTip="启动游戏并自动记录游玩时长"/><Button Name="PatchWizardLib" Content="补丁向导" Background="#137F70" ToolTip="推荐入口：自动检测游戏类型与已有旧工程，一步步引导「开/建工程 → 生成初稿 → 人工精修 → 导出补丁」"/><Button Name="Scan" Content="识别并提取" ToolTip="直接扫描所选游戏目录下的明文脚本（XP3 游戏推荐点「补丁向导」）"/><Button Name="LiveGo" Content="实时翻译" Background="#304766" ToolTip="使用 OCR 或 HOOK 实时翻译游玩并记录对白"/></StackPanel>
 </StackPanel>
 </Grid></Border>
 <DockPanel DockPanel.Dock="Top" Margin="0,16,0,10">
@@ -72,7 +72,7 @@
 <WrapPanel><Button Name="SmartScan" Content="智能发现文本" Background="#137F70" ToolTip="选择已解包/无保护目录，自动筛查脚本、计算正文密度与引用链、预识别对白/旁白/心声/选项并勾选导入"/><Button Name="OpenProject" Content="打开工程" ToolTip="打开已保存的 .vnproj 工程存档（若旁有 .workbench.json 会自动连回 XP3 源副本）"/><Button Name="RecordedLines" Content="打开所选游戏对白" Background="#246CB4" ToolTip="打开游戏库所选游戏当前语言方向的实时翻译记录"/><Button Name="Batch" Content="批量续翻" ToolTip="使用当前引擎翻译工程中的未锁定空行（支持随时暂停与断点续跑）"/><Button Name="SaveProject" Content="保存工程" ToolTip="将当前列表保存为 .vnproj 工程存档"/><Button Name="Terms" Content="工程术语" ToolTip="设置仅对当前工程生效的 原文=译名 术语表"/></WrapPanel>
 <StackPanel Orientation="Horizontal" Margin="0,8">
 <Button Name="Import" Content="导入文件" ToolTip="手动导入本地 .rpy / .ks / .json / .csv / .txt 文件"/>
-<Button Name="Use" Content="送至文本翻译" ToolTip="将选中行原文发送到「文本翻译」页单句试译"/>
+<Button Name="Use" Content="送至翻译与校对" ToolTip="将选中行原文填入「翻译与校对」页的单句即时翻译框"/>
 <Button Name="Export" Content="导出 JSON" Background="#526681" IsEnabled="False" ToolTip="导出当前工程为 JSON（含原文与来源，只创建新文件）"/>
 </StackPanel>
 <Expander Header="高级 · 手动补丁制作与恢复"><StackPanel><TextBlock Foreground="#A1BCD6" TextWrapping="Wrap" Text="XP3 游戏推荐直接走上方「① 识别/开工程 → ④ 导出/应用」；以下为散装明文目录或手动单包工具。"/>
@@ -117,6 +117,26 @@
 <Button Name="ProofFailedList" Content="查看失败" Padding="10,5" Margin="0,2,8,2" Background="#324860" ToolTip="在下方表格中仅筛选出本轮批量失败的行"/>
 <TextBlock Name="ProofBatchStatus" VerticalAlignment="Center" Foreground="#87D4F5" FontSize="12" Text="待译空行：—"/>
 </WrapPanel></Border>
+<Expander DockPanel.Dock="Top" Name="QuickTranslateExpander" Header="单句即时翻译（直接输入/粘贴文本，或从提取页送入 · 保存后写入本地缓存）" IsExpanded="True" Margin="0,0,0,6" Padding="4">
+<StackPanel Name="Translator">
+<Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
+<DockPanel Grid.Column="0">
+<TextBlock DockPanel.Dock="Top" Foreground="#9EDBFF" FontSize="12" Margin="0,0,0,2" Text="原文 / 输入或粘贴日语、英语、中文等文本"/>
+<TextBox Name="Input" Height="64" Margin="0,0,0,4" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" ToolTip="输入或粘贴待译原文"/>
+</DockPanel>
+<DockPanel Grid.Column="2">
+<TextBlock DockPanel.Dock="Top" Foreground="#FFD59A" FontSize="12" Margin="0,0,0,2" Text="译文 / 可直接编辑，保存后覆盖该条本地缓存"/>
+<TextBox Name="Output" Height="64" Margin="0,0,0,4" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" ToolTip="译文结果，可编辑后保存校对缓存"/>
+</DockPanel>
+</Grid>
+<WrapPanel>
+<Button Name="Go" Content="翻译" Padding="14,5" Margin="0,2,6,2" Background="#137F70" ToolTip="使用当前引擎翻译左侧原文（命中本地缓存时不发请求）"/>
+<Button Name="Manual" Content="保存校对结果" Padding="12,5" Margin="0,2,6,2" Background="#576B89" ToolTip="将右侧译文写入 SQLite 本地缓存，后续优先复用"/>
+<Button Name="SendFocusToQuick" Content="填入当前行原文" Padding="12,5" Margin="0,2,8,2" Background="#273B52" ToolTip="把下方校对表选中行的原文和当前译文填入单句翻译框"/>
+<TextBlock Name="QuickTranslateHint" VerticalAlignment="Center" Foreground="#8CA9C7" FontSize="12" Text="未加载工程时可直接使用；加载工程后自动折叠以留出更大表格空间"/>
+</WrapPanel>
+</StackPanel>
+</Expander>
 <WrapPanel DockPanel.Dock="Top">
 <TextBox Name="Query" Width="170" ToolTip="按关键字搜索原文、译文、位置（文件名）或角色名"/>
 <ComboBox Name="ProofFilter" Width="136" Margin="4,4,4,8" VerticalAlignment="Center" SelectedIndex="0" ToolTip="按校对状态或补丁缺陷筛选（导出时始终校验完整工程）">
@@ -201,19 +221,6 @@
 <TextBox Name="LiveTarget" Height="76" TextWrapping="Wrap" AcceptsReturn="True"/>
 <WrapPanel><Button Name="Correct" Content="保存纠错"/><CheckBox Name="Dual" VerticalAlignment="Center" IsChecked="True" Content="双语显示"/></WrapPanel>
 </StackPanel></ScrollViewer>
-<DockPanel Name="Editor">
-<TextBlock Name="Count" DockPanel.Dock="Top" Margin="0,0,0,14"/>
-<StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0"><TextBlock Name="Original" FontSize="18"/><TextBox Name="Draft" AcceptsReturn="True" TextWrapping="Wrap" Height="85" VerticalScrollBarVisibility="Auto"/><StackPanel Orientation="Horizontal"><Button Name="Next" Content="保存并下一条"/><Button Name="Lock" Background="#576B89"/></StackPanel></StackPanel>
-<ListBox Name="Lines"/>
-</DockPanel>
-<Grid Name="Translator">
-<Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-<TextBlock Text="原文   /   输入或粘贴日语、英语等文本"/>
-<TextBox Grid.Row="1" Name="Input" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
-<TextBlock Grid.Row="2" Text="译文   /   可直接编辑，保存后覆盖该条缓存"/>
-<TextBox Grid.Row="3" Name="Output" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
-<StackPanel Grid.Row="4" Orientation="Horizontal"><Button Name="Go" Content="翻译"/><Button Name="Manual" Content="保存校对结果" Background="#576B89"/></StackPanel>
-</Grid>
 <ScrollViewer Name="ConfigScroll" VerticalScrollBarVisibility="Auto"><StackPanel Name="Config">
 <TextBlock Text="翻译引擎" FontWeight="Bold" Foreground="#9EDBFF" Margin="0,0,0,6"/>
 <ComboBox Name="Protocol" Padding="8" Margin="0,0,0,10">

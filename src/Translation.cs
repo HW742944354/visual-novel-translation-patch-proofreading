@@ -318,7 +318,6 @@ partial class App {
    p.RequestLimit=limit;p.Protocol=nextProto;p.Prompt=nextPrompt;p.DsSeparated=1;
    p.SourceLang=nextSrc;p.TargetLang=nextDst;p.LangConfigured=1;p.OnlineMtSub=nextSub;
    p.Temperature=temp;p.RequestTimeoutSec=timeoutSec;p.UseStream=nextStream;
-   Capture();
    if(!Save()){
     p.RequestLimit=oldLimit;p.Protocol=oldProto;p.Url=oldUrl;p.Secret=oldSecret;p.Model=oldModel;p.BackupModel=oldBackup;p.Prompt=oldPrompt;
     p.DsUrl=oldDsUrl;p.DsModel=oldDsModel;p.DsBackupModel=oldDsBackup;p.DsSecret=oldDsSecret;
@@ -358,8 +357,12 @@ partial class App {
   return false;
  }
  static async Task Translate(bool test,bool manual){
+  if(busy){Say("批量翻译进行中，请先暂停再进行单句翻译或测试。");return;}
   var input=Box("Input");var output=Box("Output");
   var panel=Get<Panel>(test?"Config":"Translator");
+  var pb=w.FindName("ProofBatch") as Button;
+  var prf=w.FindName("ProofRetryFailed") as Button;
+  bool prevPrfEnabled=prf!=null&&prf.IsEnabled;
   try{
    if(test&&!Configure())return;
    if(!test&&String.IsNullOrWhiteSpace(input.Text))throw new Exception("请输入原文。");
@@ -373,6 +376,8 @@ partial class App {
     if(cached!=null){output.Text=cached;Say("已读取本地译文，未发送请求。");return;}
    }
    panel.IsEnabled=false;
+   if(pb!=null)pb.IsEnabled=false;
+   if(prf!=null)prf.IsEnabled=false;
    foreach(string item in nav)Btn(item).IsEnabled=false;
    Say(test?"正在测试连接…":"正在翻译…");
    var sw=System.Diagnostics.Stopwatch.StartNew();
@@ -384,6 +389,13 @@ partial class App {
   catch(HttpRequestException e){Say("无法连接服务："+(e.InnerException!=null?e.InnerException.Message:e.Message));}
   catch(FormatException){Say("请求格式错误，请检查 API 密钥。");}
   catch(Exception e){Say(e.Message);}
-  finally{panel.IsEnabled=true;foreach(string item in nav)Btn(item).IsEnabled=true;}
+  finally{
+   panel.IsEnabled=true;
+   if(!busy){
+    if(pb!=null)pb.IsEnabled=true;
+    if(prf!=null)prf.IsEnabled=prevPrfEnabled;
+    foreach(string item in nav)Btn(item).IsEnabled=true;
+   }
+  }
  }
 }

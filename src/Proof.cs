@@ -109,6 +109,16 @@ partial class App {
    UpdateProofBatchSummary();
   };
   var gdc=w.FindName("GenDualCand") as Button;if(gdc!=null)gdc.Click+=delegate{CompareLine();};
+  var sfq=w.FindName("SendFocusToQuick") as Button;if(sfq!=null)sfq.Click+=delegate{
+   if(focus==null||String.IsNullOrWhiteSpace(focus.Text)){Say("请先在表格中选中一行。");return;}
+   if((Box("Input").Text.Length>0&&Box("Input").Text!=focus.Text)||(Box("Output").Text.Length>0&&Box("Output").Text!=(focus.Target??""))){
+    if(MessageBox.Show("替换「单句即时翻译」中现有的原文和译文？","VNTranslate",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+   }
+   Box("Input").Text=focus.Text;
+   Box("Output").Text=focus.Target??"";
+   var qte=w.FindName("QuickTranslateExpander") as Expander;if(qte!=null)qte.IsExpanded=true;
+   Say("已将当前行原文和译文填入「单句即时翻译」。");
+  };
   var ao=w.FindName("AdoptOffline") as Button;if(ao!=null)ao.Click+=delegate{AdoptFromPanel(true);};
   var an=w.FindName("AdoptOnline") as Button;if(an!=null)an.Click+=delegate{AdoptFromPanel(false);};
   var pf=Get<ComboBox>("ProofFilter");if(pf!=null)pf.SelectionChanged+=delegate{if(current!=null)FilterProof();};
@@ -138,21 +148,25 @@ partial class App {
    focus.Target=focus.History.Last();focus.History.RemoveAt(focus.History.Count-1);ShowProof();Checkpoint();proof.Items.Refresh();
   };
   Btn("Replace").Click+=delegate{
+   if(current==null||current.Rows==null||current.Rows.Count==0){Say("请先打开工程。");return;}
    string q=Box("Query").Text;if(q==""){Say("请在搜索框输入待替换内容。");return;}
    var value=EditText("替换全部未锁定译文中的「"+q+"」为","");if(value==null)return;
    foreach(var r in current.Rows.Where(x=>!String.IsNullOrEmpty(x.Target)))Change(r,r.Target.Replace(q,value));
    ShowProof();Checkpoint();FilterProof();
   };
   Btn("Check").Click+=delegate{
+   if(current==null||current.Rows==null||current.Rows.Count==0){Say("请先打开工程。");return;}
    var issues=current.Rows.Select(x=>new{Row=x,Error=Issue(x)}).Where(x=>x.Error!="").ToList();
    Say(issues.Count+" 条待检查。"+String.Join("  ",issues.Take(3).Select(x=>x.Row.Location+" "+x.Error)));
    if(issues.Count>0){proof.ItemsSource=issues.Select(x=>x.Row).ToList();proof.SelectedIndex=0;}
   };
   Btn("Share").Click+=delegate{
+   if(current==null||current.Rows==null||current.Rows.Count==0){Say("请先打开工程。");return;}
    var d=new Microsoft.Win32.SaveFileDialog{Filter="Excel 工作簿|*.xlsx|CSV|*.csv",FileName="proof"};
    try{if(d.ShowDialog(w)==true){if(d.FileName.EndsWith(".xlsx",StringComparison.OrdinalIgnoreCase))Book(d.FileName);else WriteRows(d.FileName);Say("已导出校对表。");}}catch(Exception e){Say(e.Message);}
   };
   Btn("Exchange").Click+=delegate{
+   if(current==null||current.Rows==null||current.Rows.Count==0){Say("请先打开工程。");return;}
    var d=new Microsoft.Win32.OpenFileDialog{Filter="校对表|*.csv;*.xlsx"};
    try{if(d.ShowDialog(w)==true){int n=d.FileName.EndsWith(".xlsx",StringComparison.OrdinalIgnoreCase)?MergeBook(d.FileName):Merge(d.FileName);ShowProof();Checkpoint();FilterProof();Say("已更新 "+n+" 条。");}}catch(Exception e){Say(e.Message);}
   };

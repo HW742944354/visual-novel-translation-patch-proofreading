@@ -83,7 +83,7 @@ partial class App {
    var d=new Microsoft.Win32.OpenFileDialog{Filter="封面|*.png;*.jpg;*.jpeg;*.bmp"};
    if(d.ShowDialog(w)==true){Stats(Selected).Cover=d.FileName;Save();LibraryList();}
   };
-  Btn("LiveGo").Click+=delegate{Page(5);if(!IsListening&&!fetching)ResetSourceView(null,"尚未选择来源");};
+  Btn("LiveGo").Click+=delegate{Page(4);if(!IsListening&&!fetching)ResetSourceView(null,"尚未选择来源");};
   Get<DockPanel>("Games").Drop+=(s,e)=>{var paths=e.Data.GetData(DataFormats.FileDrop) as string[];if(paths!=null)foreach(string path in paths)AddGame(path);};
  }
 }

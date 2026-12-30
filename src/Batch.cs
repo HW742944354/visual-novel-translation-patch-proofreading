@@ -99,7 +99,7 @@ partial class App {
  }
  static void SetBatchControlsEnabled(bool enabled){
   foreach(var n in nav)Btn(n).IsEnabled=enabled;
-  foreach(var n in new[]{"Use","ImportPatchWork","RebuildPatch","ProofNext","ProofLock","Undo","Replace","Exchange","CompareLine","LoadAlignedCandidates","GenDualCand","AdoptOffline","AdoptOnline","ProofRetryFailed","ProofFailedList","SetSub","UnsetSub","ResetList","WizS1Ex","WizS2Ex","WizS3Ex","WizS4Ex","WizS1Pr","WizS2Pr","WizS3Pr","WizS4Pr"}){
+  foreach(var n in new[]{"Use","ImportPatchWork","RebuildPatch","ProofNext","ProofLock","Undo","Replace","Exchange","CompareLine","LoadAlignedCandidates","GenDualCand","AdoptOffline","AdoptOnline","ProofRetryFailed","ProofFailedList","Go","Manual","SendFocusToQuick","SetSub","UnsetSub","ResetList","WizS1Ex","WizS2Ex","WizS3Ex","WizS4Ex","WizS1Pr","WizS2Pr","WizS3Pr","WizS4Pr"}){
    var b=w.FindName(n) as Button;if(b!=null)b.IsEnabled=enabled;
   }
   foreach(var n in new[]{"ProofEngineQuick","ProofDirQuick","ProofScope","ProofFilter"}){
@@ -107,6 +107,8 @@ partial class App {
   }
   var oo=w.FindName("OnlyOpen") as CheckBox;if(oo!=null)oo.IsEnabled=enabled;
   var qr=w.FindName("Query") as TextBox;if(qr!=null)qr.IsEnabled=enabled;
+  var qi=w.FindName("Input") as TextBox;if(qi!=null)qi.IsReadOnly=!enabled;
+  var qo=w.FindName("Output") as TextBox;if(qo!=null)qo.IsReadOnly=!enabled;
   var pt=w.FindName("ProofText") as TextBox;if(pt!=null)pt.IsReadOnly=!enabled||(focus!=null&&focus.Locked);
   if(proof!=null)proof.IsEnabled=enabled;
  }

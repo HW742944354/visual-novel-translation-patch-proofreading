@@ -324,7 +324,7 @@ partial class App {
    return;
   }
   var goLive=MessageBox.Show("当前游戏类型（"+gameType+"）暂无可直接识别的明文脚本。\n- 若你已有解包后的明文目录，点「否」后再点「智能发现文本」即可自动筛查并识别对白/旁白/心声/选项；\n- 若为受保护封包，推荐点「是」跳转「实时翻译」（OCR 或 HOOK）。","未发现明文脚本",MessageBoxButton.YesNo);
-  if(goLive==MessageBoxResult.Yes)Page(5);
+  if(goLive==MessageBoxResult.Yes)Page(4);
  }
  static void RunPatchWizard(){
   if(busy||IsListening||fetching){Say("请先停止实时监听或等待当前任务结束。");return;}

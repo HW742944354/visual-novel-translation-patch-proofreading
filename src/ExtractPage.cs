@@ -21,7 +21,7 @@ partial class App {
   }
   if(IsListening||fetching){Say("请先停止实时翻译。");return;}
   Flush();
-  if(busy||!Checkpoint())return;Page(4);focus=null;proof.ItemsSource=null;projectFile=null;
+  if(busy||!Checkpoint())return;Page(3);focus=null;proof.ItemsSource=null;projectFile=null;
   ResetBatchState();ClearLoadedCandidates();
   Btn("OpenProject").IsEnabled=Btn("Scan").IsEnabled=Btn("Import").IsEnabled=Btn("Export").IsEnabled=false;
   var ssBtn=w.FindName("SmartScan") as Button;if(ssBtn!=null)ssBtn.IsEnabled=false;
@@ -62,15 +62,16 @@ partial class App {
    if(Selected==null||busy||fetching||IsListening||!Btn("Scan").IsEnabled){Say("请选择游戏并停止监听，等待扫描完成。");return;}
    OpenRecordedLines(Selected);
   };
-  SetupBatch();Btn("ExtractPage").Click+=delegate{Page(4);};
+  SetupBatch();Btn("ExtractPage").Click+=delegate{Page(3);};
   var ss=w.FindName("SmartScan") as Button;if(ss!=null)ss.Click+=delegate{OpenSmartExtractDialog();};
   Btn("Scan").Click+=delegate{Extract(true);};
   Btn("Import").Click+=delegate{Extract(false);};
   Btn("Use").Click+=delegate{
    var seg=grid.SelectedItem as Segment;
    if(seg==null){Say("请先选择一条文本。");return;}
-   if(Box("Input").Text.Length>0&&Box("Input").Text!=seg.Text&&MessageBox.Show("替换文本翻译页的原文及当前译文？","VNTranslate",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-   Box("Input").Text=seg.Text;Page(3);
+   if(Box("Input").Text.Length>0&&Box("Input").Text!=seg.Text&&MessageBox.Show("替换「单句即时翻译」中的原文及当前译文？","VNTranslate",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+   Box("Input").Text=seg.Text;Page(1,false);
+   var qte=w.FindName("QuickTranslateExpander") as Expander;if(qte!=null)qte.IsExpanded=true;
   };
   Btn("Export").Click+=delegate{
    if(current==null)return;

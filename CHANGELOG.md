@@ -3,7 +3,15 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.9.4`（当前 · 智能剧本发现与要素识别预览：自动筛查/评分/调用链/对白·旁白·心声·选项）
+## `v1.9.5`（当前 · 整合「文本翻译」与「校对工作台」为「翻译与校对」并移除使用样例）
+
+- **合并「文本翻译」与「校对工作台」（`src/Shell.xaml`、`src/App.cs`、`src/ExtractPage.cs`、`src/Proof.cs`、`src/Batch.cs`、`src/Translation.cs`）**：
+  - 侧边栏由 6 项精简为 **5 项**（`游戏库` / `文本提取` / **`翻译与校对`** / `实时翻译` / `翻译设置`），同步重排 `Page(n)` 索引（`Library=0, Review=1, Settings=2, ExtractPage=3, LivePage=4`），包括 `Library.cs`、`Live.cs`、`Overlay.cs`、`WorkflowWizard.cs`、`tests/Features.cs` 与 `tests/RealGame.cs`。
+  - 在 `ProofPanel` 内嵌折叠式 **`单句即时翻译`**（`QuickTranslateExpander`，保留 `Translator`/`Input`/`Output`/`Go`/`Manual` 控件名并新增 `填入当前行原文` `SendFocusToQuick` 含防覆盖确认）：无工程时自动展开直接使用，已保存工程自动折叠保持表格空间；`Btn("Use")` 改名「送至翻译与校对」，跳转未保存提取工程时不开放可编辑 `ProofGrid` 以防丢稿。
+- **移除「雨后的车站」使用样例**：删除 `Editor`（`Lines`/`Count`/`Original`/`Draft`/`Next`/`Lock`）与游戏库 `体验校对示例`（`Demo`）；`Profile.Draft` / `Profile.Locked` 保留字段名以兼容旧 `profile.xml`，但新配置默认置空数组不再带样例文本。
+- **加固与审查**：补齐 `Replace`/`Check`/`Share`/`Exchange` 空工程守卫与单句/批翻互斥；经龙龙（`gpt-6.3-astra`）只读审查并修复 **3 项阻断**与 **4 项次要意见**；`tests/Features.cs` 更新旧检查并新增断言 **85**；[Setup.cs](scripts/Setup.cs) 与界面版本同步为 `1.9.5`。
+
+## `v1.9.4`（智能剧本发现与要素识别预览：自动筛查/评分/调用链/对白·旁白·心声·选项）
 
 - **新增智能剧本发现与预览窗口（`src/ScriptDiscovery.cs`、`src/ExtractPage.cs`、`src/Shell.xaml`、`src/WorkflowWizard.cs`）**：
   - 在「文本提取」页新增 **`智能发现文本`** 入口（仅面向已解包/无保护的明文目录）：自动跳过媒体、`.tjs` 与 `tl/cache/saves` 目录，严格识别编码并计算无分配正文密度，单遍提取 `.ks` `storage=` 与 `.rpy` `label`/`jump`/`call` 引用链，自动标注入口/已引用/未见引用/疑似非目标（`*_en`/`*_en_XX`/`test`/`debug`/`backup`）与配置 JSON。

@@ -1,7 +1,18 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v1.9.4 · longlong/saku-flow
+# 当前基线 v1.9.5 · longlong/saku-flow
+
+## 2026-12-31 02:41 猫猫 & 龙龙完成 `v1.9.5` 整合「翻译与校对」并移除使用样例
+
+- **核心交付**：
+  - 移除独立「文本翻译」页签、「雨后的车站」示例页（`Editor`）与「体验校对示例」按钮（`Demo`）；侧边栏精简为 **5 项**（`0=游戏库 / 1=翻译与校对 / 2=翻译设置 / 3=文本提取 / 4=实时翻译`），同步更新全部 `Page(n)` 索引（含 `tests/Features.cs` 与 `tests/RealGame.cs`）。
+  - 在 `ProofPanel` 内嵌折叠式 **`QuickTranslateExpander`**（保留 `Translator`/`Input`/`Output`/`Go`/`Manual` 名称，新增 `SendFocusToQuick` 填入当前行原文并确认防覆盖）：未加载工程自动展开、已加载已保存工程自动折叠、未保存提取工程通过 `Btn("Use")` 跳转时保持 `ProofGrid` 只读空白并提示先保存工程，杜绝丢稿。
+  - 新建 `Profile.Draft` / `Profile.Locked` 改为空数组（保留字段兼容历史 `profile.xml`）；`Replace`/`Check`/`Share`/`Exchange` 补空工程守卫；`Translate` 与批量翻译互斥防并发。
+- **龙龙（`gpt-6.3-astra`）审查修复**：3 项阻断（`tests/Features.cs:116` 旧 `Page(5)`、`Replace`/`Check` 空工程空引用、`Btn("Use")` 跳过 `Ready()` 可编辑未保存行）与 4 项次要意见（`tests/RealGame.cs:25` 旧 `Page(4)`、`SendFocusToQuick` 覆盖确认、单句/批翻互斥、清零新 `Profile` 样例默认文本）全部修复。
+- **下一步（`v1.9.6`）**：双主线（《Saku Saku》全程实时 + 《三色绘恋》隔离副本补丁）完整实机验收与回滚演练；三方复核并获用户确认后晋升 `v2.0.0`。
+
+# 上一基线 v1.9.4 · longlong/saku-flow
 
 ## 2026-12-31 02:26 猫猫 & 龙龙完成 `v1.9.4` 智能剧本发现与要素识别预览
 

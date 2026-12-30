@@ -9,7 +9,8 @@ partial class App {
   if(SpeakerTarget(role187,"【候选】『本文』",map187)!="【工程】『本文』"||map187.ContainsKey("忽略"))return 187;
   role187.Locked=true;
   if(SpeakerTarget(role187,"【既定】『本文』",map187)!="【既定】『本文』")return 188;
-  if(Get<FrameworkElement>("Editor").IsVisible)return 19;
+  if(w.FindName("Editor")!=null||w.FindName("Demo")!=null||w.FindName("TranslatePage")!=null||w.FindName("Draft")!=null||w.FindName("Lines")!=null)return 19;
+  if(Get<FrameworkElement>("ProofPanel")==null||Get<System.Windows.Controls.Panel>("Translator")==null)return 19;
   var area=GameCapture.Crop(1280,720,8,73,92,93);
   if(area.X!=102||area.Y!=525||area.Width!=1075||area.Height!=144)return 26;
   if(GameCapture.Clean("One\n  word.")!="One word.")return 27;
@@ -112,7 +113,7 @@ partial class App {
   ResetSourceView(null,"未选择文件");
   if(session!=null||sessionFile!=null||sessionKey!=null||liveProfile!=null)return 38;
   // Restore clean state before stream latency check
-  Page(5);streamPath=null;session=null;liveMemory.Clear();
+  Page(4);streamPath=null;session=null;liveMemory.Clear();
   var stream=Path.Combine(root,"stream.txt");File.WriteAllText(stream,"test\n雨");
   liveProfile=p;Floating();
   Receive(Latest(stream),epoch,(c,s,t)=>Task.FromResult("rain")).Wait();
@@ -625,6 +626,25 @@ partial class App {
   var sdBuilt=ScriptDiscovery.BuildExtractionFromSelection(sdRep,new[]{sdCh1},null);
   if(sdBuilt.Rows.Count!=5||sdBuilt.Rows[0].Role!="澪"||sdBuilt.Rows[4].Role!="选项"||sdBuilt.FileEncodings.Count!=1)return 84;
   if(Btn("SmartScan")==null||Get<System.Windows.Controls.ComboBox>("ProofFilter").Items.Count!=10)return 84;
+  // Verify v1.9.5 merged Text Translation + Proofreading Workbench & removal of sample demo
+  if(nav.Length!=5||panels.Length!=5)return 85;
+  var qte85=Get<System.Windows.Controls.Expander>("QuickTranslateExpander");
+  if(qte85==null||Btn("SendFocusToQuick")==null||Btn("Go")==null||Btn("Manual")==null||Box("Input")==null||Box("Output")==null)return 85;
+  var svCur85=current;string svPf85=projectFile;
+  try{
+   current=null;projectFile=null;
+   Page(1);
+   if(Get<FrameworkElement>("ProofPanel").Visibility!=Visibility.Visible||!qte85.IsExpanded)return 85;
+   current=sdBuilt;projectFile=Path.Combine(wzRoot,"sd85.vnproj");
+   Page(1);
+   if(Get<FrameworkElement>("ProofPanel").Visibility!=Visibility.Visible||qte85.IsExpanded)return 85;
+   proof.SelectedIndex=0;ShowProof();
+   Box("Input").Clear();Box("Output").Clear();
+   Btn("SendFocusToQuick").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+   if(!qte85.IsExpanded||Box("Input").Text!=sdBuilt.Rows[0].Text)return 85;
+   Page(3);if(Get<FrameworkElement>("ExtractionPanel").Visibility!=Visibility.Visible)return 85;
+   Page(4);if(Get<FrameworkElement>("LiveScroll").Visibility!=Visibility.Visible)return 85;
+  }finally{current=svCur85;projectFile=svPf85;Page(0);}
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){
