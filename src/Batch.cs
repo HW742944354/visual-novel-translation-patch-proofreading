@@ -132,6 +132,7 @@ partial class App {
     current=model;projectFile=d.FileName;grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=true;
     TryRestoreWorkbench(d.FileName);
     ProgressInfo(String.IsNullOrEmpty(xpFolder)?"已打开":"已打开（补丁工作台）");
+    UpdateWorkflowBanner();
    }catch(Exception e){Say(e.Message);}
   };
   Btn("Terms").Click+=delegate{

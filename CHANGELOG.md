@@ -3,7 +3,16 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.9.0`（当前 · 一体化补丁人工精修工作台 + 非默认语言方向独立记录）
+## `v1.9.1`（当前 · 一站式 4 步补丁向导、自动检测旧工程/游戏类型、基础初稿衔接与全按钮指引）
+
+- **一站式补丁向导（`src/WorkflowWizard.cs`、`src/Shell.xaml`、`src/App.cs`、`src/ExtractPage.cs`、`src/Proof.cs`、`src/Batch.cs`、`src/Transcript.cs`）**：
+  - 在「游戏库」主操作栏新增 **`补丁向导`** 主入口，并在「文本提取」与「校对工作台」顶部统一嵌入 **4 步引导条**（`① 识别/开工程 → ② 生成初稿 → ③ 人工精修 → ④ 导出/应用`），根据当前工程状态实时高亮步骤并显示动态下一步提示。
+  - **自动判定游戏类型与旧工程**：只读扫描 `%LOCALAPPDATA%\VNTranslate\patch-work-*\project.vnproj`、`dialogues\<hash>*.vnproj`（含非默认方向）与游戏根目录顶层 `*.vnproj`（拒绝重解析点与超 32 MB 文件）；自动筛选源脚本 XP3（跳过 `patch*`、`bgm`/`bgimage`/`evimage`/`voice`/`video*` 等媒体包，把 `data.xp3` 排在首位并检测同名 `.sig` 保护标记）。有旧工程时询问「**① 读取选中旧工程继续** / **② 解包或扫描生成新工程** / 手动浏览」，无脚本/加密包时引导转入「实时翻译」。
+  - **基础翻译稿衔接**：当工程仍有未译空行时，弹窗引导「**用当前引擎批量生成初稿** / **导入已有 `.vnpatch` 严格回填** / **用本机实时翻译记录精确填充空行**（`BackfillFromJournal`：只填未锁定空行，跳过冲突重复源，校验控制符一致）/ **跳过直接人工校对**」。
+  - **智能导出与全按钮提示**：点步骤 `④ 导出/应用` 会按工程类型自动走正确出口（XP3 工作台→扁平 `patchN.xp3` 隔离导出；实时记录→应用锁定字幕；明文散装→生成 `.vnpatch`）；折叠低频「高级 · 手动补丁制作与恢复」区域，并为「文本提取」与「校对工作台」核心按钮补齐简洁中文 `ToolTip` 指引。
+- **验证与审查**：`tests/Features.cs` 新增断言 **81**（覆盖 XP3 过滤、`.sig` 保护探测、旧工程自动发现、`BackfillFromJournal` 防覆盖/防冲突/控符校验、4 步引导文案与控件 `ToolTip` 完备性）；经龙龙（`gpt-6.3-astra`）只读代码 diff 审查（3 项阻断：当前方向/工程归属隔离并先合并再检冲突、`RunDraftStepDialog` 互斥与 `Flush`、`RunNewProjectFromWizard` 退出 `finally` 后再弹初稿框；外加目录访问异常捕获、防时间戳碰撞、禁用非 XP3 回填与统一 `patchN` 文案），全部修完并复验通过。
+
+## `v1.9.0`（一体化补丁人工精修工作台 + 非默认语言方向独立记录）
 
 - **一体化补丁人工精修工作台（`src/PatchWorkbench.cs`、`src/Proof.cs`、`src/Batch.cs`、`src/Patch.cs`、`src/Shell.xaml`）**：
   - 新增「**导入补丁工作台**」：在 GUI 内多选源 `.xp3`（如 `data.xp3` + `append_animate.xp3`）并可选载入已有 `.vnpatch`，复用 `XpLegacy` 编码回退，在隔离新目录提取合并、显式拒绝同名冲突并保留 `scenario-encodings.json`；回填严格要求位置、文件 SHA256 与唯一键三匹配。

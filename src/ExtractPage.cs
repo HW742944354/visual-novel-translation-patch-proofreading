@@ -49,6 +49,7 @@ partial class App {
     (current.Errors.Count>0?"    ·    "+current.Errors.Count+" 项异常，悬停查看":report!=null?"\n"+report:current.Rows.Count==0?"    ·    未发现可读对白，可手动导入源码":"");
    if(current.Errors.Count>0)summary.ToolTip=String.Join("\n",current.Errors);
    Btn("Export").IsEnabled=current.Rows.Count>0;
+   UpdateWorkflowBanner();
   }catch(Exception e){summary.Text="读取失败："+e.Message;}
   finally{Btn("OpenProject").IsEnabled=Btn("Scan").IsEnabled=Btn("Import").IsEnabled=true;}
  }

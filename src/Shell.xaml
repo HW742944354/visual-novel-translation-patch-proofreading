@@ -13,7 +13,7 @@
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#0C1522" Width="186" Padding="12,26"><DockPanel>
 <StackPanel DockPanel.Dock="Top" Margin="12,0,0,30"><TextBlock FontSize="22" FontWeight="Bold"><Run Foreground="#5CD6F3">VN</Run>Translate</TextBlock><TextBlock Foreground="#738CA8" Margin="0,6" FontSize="12">视觉小说翻译助手</TextBlock></StackPanel>
-<TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.9.0</TextBlock>
+<TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.9.1</TextBlock>
 <StackPanel><Button Name="Library" Tag="游戏库" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE80F;</TextBlock><TextBlock>游戏库</TextBlock></StackPanel></Button><Button Name="ExtractPage" Tag="文本提取" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE8B7;</TextBlock><TextBlock>文本提取</TextBlock></StackPanel></Button><Button Name="TranslatePage" Tag="文本翻译" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE8C1;</TextBlock><TextBlock>文本翻译</TextBlock></StackPanel></Button><Button Name="Review" Tag="校对工作台" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE70F;</TextBlock><TextBlock>校对工作台</TextBlock></StackPanel></Button><Button Name="LivePage" Tag="实时翻译" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE7F4;</TextBlock><TextBlock>实时翻译</TextBlock></StackPanel></Button><Button Name="Settings" Tag="翻译设置" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE713;</TextBlock><TextBlock>翻译设置</TextBlock></StackPanel></Button></StackPanel></DockPanel></Border>
 <DockPanel Margin="26,20,26,16">
 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,15"><TextBlock Name="ModelLabel" DockPanel.Dock="Right" FontSize="13" Foreground="#91BFDB" VerticalAlignment="Center"/><TextBlock Name="Heading" FontSize="24" FontWeight="Bold"/></DockPanel>
@@ -39,7 +39,7 @@
 <TextBlock Name="GameName" FontSize="29" FontWeight="Bold" TextTrimming="CharacterEllipsis" Margin="0,8"/>
 <TextBlock Name="Stats" Foreground="#DAE8FF"/>
 <TextBlock Name="GamePath" Foreground="#A1BCD6" TextTrimming="CharacterEllipsis" Margin="0,6,0,13" FontSize="12"/>
-<StackPanel Orientation="Horizontal"><Button Name="Add" Content="＋ 添加游戏" Background="#167CBD"/><Button Name="Launch" Padding="24,10" Background="#137F70"/><Button Name="Scan" Content="识别并提取"/><Button Name="LiveGo" Content="实时翻译" Background="#304766"/><Button Name="Demo" Content="体验校对示例" Background="#354962"/></StackPanel>
+<StackPanel Orientation="Horizontal"><Button Name="Add" Content="＋ 添加游戏" Background="#167CBD" ToolTip="添加本地游戏可执行文件 (.exe) 到游戏库"/><Button Name="Launch" Padding="24,10" Background="#137F70" ToolTip="启动游戏并自动记录游玩时长"/><Button Name="PatchWizardLib" Content="补丁向导" Background="#137F70" ToolTip="推荐入口：自动检测游戏类型与已有旧工程，一步步引导「开/建工程 → 生成初稿 → 人工精修 → 导出补丁」"/><Button Name="Scan" Content="识别并提取" ToolTip="直接扫描所选游戏目录下的明文脚本（XP3 游戏推荐点「补丁向导」）"/><Button Name="LiveGo" Content="实时翻译" Background="#304766" ToolTip="使用 OCR 或 HOOK 实时翻译游玩并记录对白"/><Button Name="Demo" Content="体验校对示例" Background="#354962"/></StackPanel>
 </StackPanel>
 </Grid></Border>
 <DockPanel DockPanel.Dock="Top" Margin="0,16,0,10">
@@ -57,18 +57,30 @@
 </Grid></DockPanel>
 <DockPanel Name="ExtractionPanel">
 <StackPanel DockPanel.Dock="Top">
-<WrapPanel><Button Name="OpenProject" Content="打开工程"/><Button Name="RecordedLines" Content="打开所选游戏对白" Background="#137F70"/><Button Name="Batch" Content="批量续翻"/><Button Name="SaveProject" Content="保存工程"/><Button Name="Terms" Content="工程术语"/></WrapPanel>
-<StackPanel Orientation="Horizontal" Margin="0,12">
-<Button Name="Import" Content="导入文件"/>
-<Button Name="Use" Content="送至文本翻译"/>
-<Button Name="Export" Content="导出 JSON" Background="#526681" IsEnabled="False"/>
+<Border Background="#162436" CornerRadius="6" Padding="10,7" Margin="0,0,0,10"><StackPanel>
+<WrapPanel VerticalAlignment="Center">
+<Button Name="WizS1Ex" Content="① 识别/开工程" Padding="10,5" Background="#137F70" ToolTip="补丁向导：自动识别游戏类型与已有旧工程，选择读取旧工程或解包新建"/>
+<TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
+<Button Name="WizS2Ex" Content="② 生成初稿" Padding="10,5" Background="#28384C" ToolTip="选择批量翻译生成初稿、导入 .vnpatch、从实时记录填充，或直接跳过"/>
+<TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
+<Button Name="WizS3Ex" Content="③ 人工精修" Padding="10,5" Background="#28384C" ToolTip="跳转校对工作台，用 10 项筛选快速定位并锁定确认译文"/>
+<TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
+<Button Name="WizS4Ex" Content="④ 导出/应用" Padding="10,5" Background="#28384C" ToolTip="自动按当前工程类型导出扁平 patchN.xp3、生成 .vnpatch 或应用锁定字幕"/>
+</WrapPanel>
+<TextBlock Name="WizHintEx" Foreground="#87D4F5" FontSize="12" Margin="2,4,0,0" TextWrapping="Wrap" Text="第 1 步：点「① 识别/开工程」，自动检测游戏类型与旧工程。"/>
+</StackPanel></Border>
+<WrapPanel><Button Name="OpenProject" Content="打开工程" ToolTip="打开已保存的 .vnproj 工程存档（若旁有 .workbench.json 会自动连回 XP3 源副本）"/><Button Name="RecordedLines" Content="打开所选游戏对白" Background="#137F70" ToolTip="打开游戏库所选游戏当前语言方向的实时翻译记录"/><Button Name="Batch" Content="批量续翻" ToolTip="使用当前引擎翻译工程中的未锁定空行（支持随时暂停与断点续跑）"/><Button Name="SaveProject" Content="保存工程" ToolTip="将当前列表保存为 .vnproj 工程存档"/><Button Name="Terms" Content="工程术语" ToolTip="设置仅对当前工程生效的 原文=译名 术语表"/></WrapPanel>
+<StackPanel Orientation="Horizontal" Margin="0,8">
+<Button Name="Import" Content="导入文件" ToolTip="手动导入本地 .rpy / .ks / .json / .csv / .txt 文件"/>
+<Button Name="Use" Content="送至文本翻译" ToolTip="将选中行原文发送到「文本翻译」页单句试译"/>
+<Button Name="Export" Content="导出 JSON" Background="#526681" IsEnabled="False" ToolTip="导出当前工程为 JSON（含原文与来源，只创建新文件）"/>
 </StackPanel>
-<Expander Header="补丁制作与恢复"><StackPanel><TextBlock Foreground="#A1BCD6" TextWrapping="Wrap" Text="先校对，再生成差异补丁。XP3 只处理标准明文脚本，先提取到工作副本。"/>
-<WrapPanel VerticalAlignment="Center"><TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Text="旧编码回退"/><ComboBox Name="XpLegacy" Width="136" Margin="0,2,8,2" SelectedIndex="0"><ComboBoxItem Tag="auto">自动严格</ComboBoxItem><ComboBoxItem Tag="cp932">cp932（日文）</ComboBoxItem><ComboBoxItem Tag="gbk">gbk（中文）</ComboBoxItem></ComboBox><CheckBox Name="XpFlat" IsChecked="True" VerticalAlignment="Center" Margin="0,0,8,0" Content="扁平覆盖包" ToolTip="仅保留文件名平铺于 XP3 根目录，兼容 Kirikiri patchN.xp3（同名文件自动报错）"/><Button Name="XpRead" Content="提取 XP3"/><Button Name="XpWrite" Content="导出 XP3"/><Button Name="XpLeave" Content="退出工作副本"/></WrapPanel>
-<WrapPanel><Button Name="BuildPatch" Content="生成补丁"/><Button Name="ApplyPatch" Content="安装补丁"/><Button Name="Restore" Content="恢复原版"/></WrapPanel>
-<WrapPanel><Button Name="EnableRP" Background="#324860" Content="启用 Ren’Py 接口"/><Button Name="ApplyRP" Background="#324860" Content="应用游戏内译文"/><Button Name="DisableRP" Background="#324860" Content="停用接口"/></WrapPanel>
+<Expander Header="高级 · 手动补丁制作与恢复"><StackPanel><TextBlock Foreground="#A1BCD6" TextWrapping="Wrap" Text="XP3 游戏推荐直接走上方「① 识别/开工程 → ④ 导出/应用」；以下为散装明文目录或手动单包工具。"/>
+<WrapPanel VerticalAlignment="Center"><TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Text="旧编码回退"/><ComboBox Name="XpLegacy" Width="136" Margin="0,2,8,2" SelectedIndex="0" ToolTip="仅对无法识别为 UTF-8/UTF-16 的旧脚本生效（如日文 Shift-JIS 选 cp932，中文选 gbk）"><ComboBoxItem Tag="auto">自动严格</ComboBoxItem><ComboBoxItem Tag="cp932">cp932（日文）</ComboBoxItem><ComboBoxItem Tag="gbk">gbk（中文）</ComboBoxItem></ComboBox><CheckBox Name="XpFlat" IsChecked="True" VerticalAlignment="Center" Margin="0,0,8,0" Content="扁平覆盖包" ToolTip="仅保留文件名平铺于 XP3 根目录，兼容 Kirikiri patchN.xp3（同名文件自动报错）"/><Button Name="XpRead" Content="提取 XP3" ToolTip="手动提取单个未保护 XP3 到临时工作副本（多包请用「① 识别/开工程」）"/><Button Name="XpWrite" Content="导出 XP3" ToolTip="将当前工作副本打包成新 XP3（绝不覆盖原包）"/><Button Name="XpLeave" Content="退出工作副本" ToolTip="解除当前工作副本绑定，补丁目标恢复为游戏库所选游戏"/></WrapPanel>
+<WrapPanel><Button Name="BuildPatch" Content="生成补丁" ToolTip="仅生成 .vnpatch 纯差异补丁文件（不改游戏）"/><Button Name="ApplyPatch" Content="安装补丁" ToolTip="用于明文散装脚本目录：先备份原文件为 .vn-original 再应用 .vnpatch"/><Button Name="Restore" Content="恢复原版" ToolTip="根据备份校验并恢复被「安装补丁」修改的明文文件"/></WrapPanel>
+<WrapPanel><Button Name="EnableRP" Background="#324860" Content="启用 Ren’Py 接口" ToolTip="为 Ren'Py 开发工程写入只读桥接脚本"/><Button Name="ApplyRP" Background="#324860" Content="应用游戏内译文"/><Button Name="DisableRP" Background="#324860" Content="停用接口"/></WrapPanel>
 </StackPanel></Expander>
-<TextBlock Name="Summary" Text="尚未加载资源" TextWrapping="Wrap" Foreground="#87D4F5" Margin="0,0,0,12"/>
+<TextBlock Name="Summary" Text="尚未加载资源" TextWrapping="Wrap" Foreground="#87D4F5" Margin="0,0,0,10"/>
 </StackPanel>
 <TextBox DockPanel.Dock="Bottom" IsReadOnly="True" Height="68" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Text="{Binding SelectedItem.Text, ElementName=Segments, Mode=OneWay}"/><DataGrid Name="Segments" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#344B64" RowHeight="36" ColumnHeaderHeight="36" Background="#142133" BorderThickness="0">
 <DataGrid.Columns>
@@ -79,9 +91,21 @@
 </DataGrid>
 </DockPanel>
 <DockPanel Name="ProofPanel">
+<Border DockPanel.Dock="Top" Background="#162436" CornerRadius="6" Padding="10,7" Margin="0,0,0,8"><StackPanel>
+<WrapPanel VerticalAlignment="Center">
+<Button Name="WizS1Pr" Content="① 识别/开工程" Padding="10,4" Background="#245C8A" ToolTip="重新打开补丁向导：自动切换旧工程或解包新建"/>
+<TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
+<Button Name="WizS2Pr" Content="② 生成初稿" Padding="10,4" Background="#28384C" ToolTip="仍有未译空行时，可批量续翻、导入 .vnpatch 或用实时记录填充"/>
+<TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
+<Button Name="WizS3Pr" Content="③ 人工精修" Padding="10,4" Background="#137F70" ToolTip="当前页：按状态/简中独有字/纯汉字/标点差异筛选精修并锁定"/>
+<TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
+<Button Name="WizS4Pr" Content="④ 导出/应用" Padding="10,4" Background="#8A5A19" ToolTip="自动按当前工程类型导出扁平 patchN.xp3、生成 .vnpatch 或应用锁定字幕"/>
+</WrapPanel>
+<TextBlock Name="WizHintPr" Foreground="#87D4F5" FontSize="12" Margin="2,4,0,0" TextWrapping="Wrap" Text="第 3 步：筛选精修并锁定满意译文，结束后点「④ 导出/应用」。"/>
+</StackPanel></Border>
 <WrapPanel DockPanel.Dock="Top">
-<TextBox Name="Query" Width="170" ToolTip="搜索原文、译文、位置或角色"/>
-<ComboBox Name="ProofFilter" Width="136" Margin="4,4,4,8" VerticalAlignment="Center" SelectedIndex="0" ToolTip="按校对状态或补丁缺陷筛选">
+<TextBox Name="Query" Width="170" ToolTip="按关键字搜索原文、译文、位置（文件名）或角色名"/>
+<ComboBox Name="ProofFilter" Width="136" Margin="4,4,4,8" VerticalAlignment="Center" SelectedIndex="0" ToolTip="按校对状态或补丁缺陷筛选（导出时始终校验完整工程）">
 <ComboBoxItem>全部</ComboBoxItem>
 <ComboBoxItem>未锁定</ComboBoxItem>
 <ComboBoxItem>已锁定</ComboBoxItem>
@@ -93,19 +117,21 @@
 <ComboBoxItem>控制符/质量异常</ComboBoxItem>
 <ComboBoxItem>有修改历史</ComboBoxItem>
 </ComboBox>
-<CheckBox Name="OnlyOpen" VerticalAlignment="Center" Margin="6" Content="未锁定"/>
-<Button Name="ResetList" Content="全部"/><Button Name="Replace" Content="替换译文"/>
-<Button Name="Exchange" Content="导入校对"/>
-<Button Name="CompareLine" Content="英中对照翻译"/><Button Name="SetSub" Content="应用锁定字幕"/><Button Name="UnsetSub" Content="停用字幕补丁"/>
-<Button Name="Share" Content="导出校对"/>
+<CheckBox Name="OnlyOpen" VerticalAlignment="Center" Margin="6" Content="未锁定" ToolTip="勾选后仅显示未锁定行"/>
+<Button Name="ResetList" Content="全部" ToolTip="清空搜索和筛选条件"/><Button Name="Replace" Content="替换译文" ToolTip="把搜索框关键字批量替换到全部未锁定译文中"/>
+<Button Name="Exchange" Content="导入校对" ToolTip="从外部 CSV/Excel 校对表合并更新未锁定译文"/>
+<Button Name="CompareLine" Content="英中对照翻译" ToolTip="对比当前行的本地离线译文与在线译文并手动选择"/>
+<Button Name="SetSub" Content="应用锁定字幕" ToolTip="实时记录专用：仅在监听时用锁定行覆盖字幕，不改游戏文件"/>
+<Button Name="UnsetSub" Content="停用字幕补丁" ToolTip="停用当前游戏的实时锁定字幕覆盖"/>
+<Button Name="Share" Content="导出校对" ToolTip="导出当前工程为 Excel (.xlsx) 或 CSV 方便外部审校"/>
 <Button Name="ExportLockedMap" Content="导出锁定条目" ToolTip="导出锁定译文为纯映射 JSON；只创建新文件，绝不覆盖"/>
 <Button Name="LoadAlignedCandidates" Content="加载双候选" ToolTip="从当前工程旁的 .candidates.json 按对齐校验加载当前行双候选；不联网、不自动锁定"/>
 <TextBlock Name="ProofCount" VerticalAlignment="Center" Foreground="#87D4F5" FontSize="12" Margin="6,0,0,0"/>
 </WrapPanel>
 <StackPanel DockPanel.Dock="Bottom">
-<TextBox Name="ProofSource" IsReadOnly="True" Height="56" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
-<TextBox Name="ProofText" Height="76" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
-<WrapPanel><Button Name="ProofNext" Content="保存并下一条"/><Button Name="ProofLock" Content="锁定"/><Button Name="Undo" Content="撤销记录"/><Button Name="Check" Content="质量检查"/><Button Name="AuditSpeakers" Content="姓名核对"/><Button Name="AuditFonts" Content="字体预检"/><Button Name="ImportPatchWork" Content="导入补丁工作台" Background="#137F70" ToolTip="选择源 XP3（可多选）与可选已有 .vnpatch，在隔离目录建立可人工精修的补丁工程"/><Button Name="RebuildPatch" Content="导出更新补丁" Background="#8A5A19" ToolTip="基于完整工程严格校验、隔离安装、打包扁平 patchN.xp3 并回读 SHA256 验证"/></WrapPanel>
+<TextBox Name="ProofSource" IsReadOnly="True" Height="56" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" ToolTip="当前选中行原文（只读）"/>
+<TextBox Name="ProofText" Height="76" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" ToolTip="编辑当前行译文，切换行或点「保存并下一条」自动保存"/>
+<WrapPanel><Button Name="ProofNext" Content="保存并下一条" ToolTip="保存修改并跳到下一行"/><Button Name="ProofLock" Content="锁定" ToolTip="锁定已确认译文，避免后续批量操作误改"/><Button Name="Undo" Content="撤销记录" ToolTip="回退当前未锁定行的上一次修改"/><Button Name="Check" Content="质量检查" ToolTip="筛选空译文、控制符不符、数字变化、疑似重复等异常行"/><Button Name="AuditSpeakers" Content="姓名核对" ToolTip="检查并按术语统一【角色名】标签"/><Button Name="AuditFonts" Content="字体预检" ToolTip="检查本机常用字体对工程字符是否缺字（不改游戏字体）"/><Button Name="ImportPatchWork" Content="导入补丁工作台" Background="#137F70" ToolTip="手动多选源 XP3 与可选已有 .vnpatch，在隔离目录建立补丁工程"/><Button Name="RebuildPatch" Content="导出更新补丁" Background="#8A5A19" ToolTip="基于完整工程严格校验、隔离安装、打包扁平 patchN.xp3 并回读 SHA256 验证"/></WrapPanel>
 </StackPanel>
 <DataGrid Name="ProofGrid" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single" HeadersVisibility="Column" RowHeight="32" Background="#142133">
 <DataGrid.Columns>

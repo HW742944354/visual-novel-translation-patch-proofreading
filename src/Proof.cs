@@ -40,7 +40,7 @@ partial class App {
   proof.ItemsSource=list;
   var cnt=Get<TextBlock>("ProofCount");
   if(cnt!=null)cnt.Text="显示 "+list.Count+" / "+current.Rows.Count+(String.IsNullOrEmpty(xpFolder)?"":" · 已绑 XP3 工作副本");
-  proof.SelectedIndex=proof.Items.Count>0?0:-1;ShowProof();
+  proof.SelectedIndex=proof.Items.Count>0?0:-1;ShowProof();UpdateWorkflowBanner();
  }
  static string Tokens(string s){
   return String.Join("|",Regex.Matches(s,@"\\(?:[A-Za-z]+\[\d+\]|.)|\[[^\]\r\n]+\]|\{[^}\r\n]+\}|%\d*[$]?[sdif]").Cast<Match>().Select(m=>m.Value).OrderBy(x=>x));

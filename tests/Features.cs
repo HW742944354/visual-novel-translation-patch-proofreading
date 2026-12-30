@@ -404,6 +404,55 @@ partial class App {
   string jEn=JournalFileFor("saku.exe",3,1);
   if(jDef==jJa||jJa==jEn||!jJa.EndsWith(".zh-ja.vnproj")||!jEn.EndsWith(".zh-en.vnproj")||jDef.EndsWith(".en-zh.vnproj"))return 80;
   if(Get<System.Windows.Controls.ComboBox>("ProofFilter")==null||Get<System.Windows.Controls.ComboBox>("ProofFilter").Items.Count!=10)return 80;
+  // Verify v1.9.1 WorkflowWizard: XP3 filtering, .sig detection, project discovery, journal backfill, step banner & tooltips
+  string wzRoot=Path.Combine(Path.GetDirectoryName(file),"wz-test");
+  string wzGame=Path.Combine(wzRoot,"game");
+  string wzData=Path.Combine(wzRoot,"data");
+  Directory.CreateDirectory(wzGame);
+  string wzExe=Path.Combine(wzGame,"demo.exe");
+  File.WriteAllBytes(wzExe,new byte[]{0x4D,0x5A});
+  foreach(var fn in new[]{"data.xp3","append_animate.xp3","patch5.xp3","bgm.xp3","video2.xp3","voice.xp3"})
+   File.WriteAllBytes(Path.Combine(wzGame,fn),new byte[]{1});
+  var wzXp3s=WorkflowWizard.DiscoverSourceXp3s(wzGame);
+  if(wzXp3s.Length!=2||Path.GetFileName(wzXp3s[0])!="data.xp3"||Path.GetFileName(wzXp3s[1])!="append_animate.xp3")return 81;
+  if(WorkflowWizard.HasSigProtection(wzXp3s))return 81;
+  File.WriteAllBytes(Path.Combine(wzGame,"data.xp3.sig"),new byte[]{1});
+  if(!WorkflowWizard.HasSigProtection(wzXp3s))return 81;
+  string wzDlgDir=Path.Combine(wzData,"dialogues");
+  Directory.CreateDirectory(wzDlgDir);
+  string wzKey=LibraryKey(wzExe);
+  var wzJModel=new Extraction{Engine="journal"};
+  wzJModel.Rows.Add(new Segment{Location="HOOK/000001",Role="Yuma",Text="Hello",Target="你好",History=new System.Collections.Generic.List<string>()});
+  File.WriteAllText(Path.Combine(wzDlgDir,wzKey+".vnproj"),Json().Serialize(wzJModel),new System.Text.UTF8Encoding(false));
+  File.WriteAllText(Path.Combine(wzDlgDir,wzKey+".zh-ja.vnproj"),Json().Serialize(wzJModel),new System.Text.UTF8Encoding(false));
+  string wzPwDir=Path.Combine(wzData,"patch-work-20261230-000001");
+  Directory.CreateDirectory(Path.Combine(wzPwDir,"extracted","scenario"));
+  var wzPwModel=new Extraction{Engine="KAG"};
+  wzPwModel.Rows.Add(new Segment{Location="scenario\\a.ks:1.0",Text="Hello",Target="",History=new System.Collections.Generic.List<string>()});
+  string wzPwProj=Path.Combine(wzPwDir,"project.vnproj");
+  File.WriteAllText(wzPwProj,Json().Serialize(wzPwModel),new System.Text.UTF8Encoding(false));
+  PatchWorkbench.SaveMeta(wzPwProj,new WorkbenchMeta{Version=1,ProjectId=wzPwModel.Id,XpFolder=Path.Combine(wzPwDir,"extracted"),SourceArchives=new[]{Path.Combine(wzGame,"data.xp3")}});
+  var wzFound=WorkflowWizard.DiscoverProjects(wzExe,wzData);
+  if(wzFound.Count!=3||wzFound[0].Kind!="patch-workbench"||!wzFound[0].MatchesGame||!wzFound[0].HasWorkbench)return 81;
+  if(!wzFound.Exists(x=>x.Kind=="journal"&&x.DirectionTag=="zh-ja"))return 81;
+  var wzTarget=new Extraction{Engine="KAG"};
+  wzTarget.Rows.Add(new Segment{Location="s:1",Text="Hello",Target="",History=new System.Collections.Generic.List<string>()});
+  wzTarget.Rows.Add(new Segment{Location="s:2",Text="Keep",Target="已有",History=new System.Collections.Generic.List<string>()});
+  wzTarget.Rows.Add(new Segment{Location="s:3",Text="Dup",Target="",History=new System.Collections.Generic.List<string>()});
+  wzTarget.Rows.Add(new Segment{Location="s:4",Text="Tag[r]",Target="",History=new System.Collections.Generic.List<string>()});
+  var wzSrcJ=new Extraction{Engine="journal"};
+  wzSrcJ.Rows.Add(new Segment{Location="HOOK/1",Text="Hello",Target="你好",History=new System.Collections.Generic.List<string>()});
+  wzSrcJ.Rows.Add(new Segment{Location="HOOK/2",Text="Keep",Target="不要覆盖",History=new System.Collections.Generic.List<string>()});
+  wzSrcJ.Rows.Add(new Segment{Location="HOOK/3",Text="Dup",Target="甲",History=new System.Collections.Generic.List<string>()});
+  wzSrcJ.Rows.Add(new Segment{Location="HOOK/4",Text="Dup",Target="乙",History=new System.Collections.Generic.List<string>()});
+  wzSrcJ.Rows.Add(new Segment{Location="HOOK/5",Text="Tag[r]",Target="坏控制符",History=new System.Collections.Generic.List<string>()});
+  if(WorkflowWizard.BackfillFromJournal(wzTarget,wzSrcJ,Tokens)!=1||wzTarget.Rows[0].Target!="你好"||wzTarget.Rows[1].Target!="已有"||wzTarget.Rows[2].Target!=""||wzTarget.Rows[3].Target!="")return 81;
+  int stp;
+  WorkflowWizard.DescribeActiveStep(false,0,false,false,out stp);if(stp!=1)return 81;
+  WorkflowWizard.DescribeActiveStep(true,5,true,false,out stp);if(stp!=2)return 81;
+  WorkflowWizard.DescribeActiveStep(true,0,false,true,out stp);if(stp!=3)return 81;
+  WorkflowWizard.DescribeActiveStep(true,0,true,false,out stp);if(stp!=4)return 81;
+  if(Btn("PatchWizardLib")==null||Btn("WizS1Ex")==null||Btn("WizS4Pr")==null||String.IsNullOrWhiteSpace(Btn("OpenProject").ToolTip as string)||String.IsNullOrWhiteSpace(Btn("RebuildPatch").ToolTip as string))return 81;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){
