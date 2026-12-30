@@ -23,7 +23,7 @@ partial class App {
  [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hWnd,int id,uint fsModifiers,uint vk);
  [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hWnd,int id);
  static Border overlayCard,fastCard;
- static TextBlock speakerLabel,dragHint,resizeGlyph;
+ static TextBlock speakerLabel,dragHint,resizeGlyph,sourceCaption;
  static Button overlayCloseBtn,fastCloseBtn;
  static Window fastOverlay;
  static TextBlock fastCaption,fastSpeakerLabel,fastDragHint,fastResizeGlyph;
@@ -68,10 +68,37 @@ partial class App {
  static void ApplyFittedFont(Window win,TextBlock target,TextBlock spk,bool autoFit,double manualFs){
   ApplyFittedFont(win,target,spk,null,autoFit,manualFs);
  }
+ static double FitDualFontSize(string srcText,string tgtText,FontFamily family,double availW,double availH,double minFs,double maxFs){
+  if(String.IsNullOrEmpty(srcText))return FitFontSize(tgtText,family,FontWeights.Medium,availW,availH,minFs,maxFs);
+  if(String.IsNullOrEmpty(tgtText))return FitFontSize(srcText,family,FontWeights.Normal,availW,availH,minFs,maxFs);
+  if(availW<60||availH<28)return Math.Min(maxFs,18);
+  var pSrc=new TextBlock{Text=srcText,FontFamily=family,FontWeight=FontWeights.Normal,TextWrapping=TextWrapping.Wrap};
+  var pTgt=new TextBlock{Text=tgtText,FontFamily=family,FontWeight=FontWeights.Medium,TextWrapping=TextWrapping.Wrap};
+  double lo=minFs,hi=maxFs,best=minFs;
+  for(int i=0;i<14;i++){
+   double mid=(lo+hi)*0.5;
+   double sFs=Math.Max(8.5,mid*0.72);
+   pSrc.FontSize=sFs;pSrc.LineHeight=sFs*1.20;pSrc.Measure(new Size(availW,Double.PositiveInfinity));
+   pTgt.FontSize=mid;pTgt.LineHeight=mid*1.25;pTgt.Measure(new Size(availW,Double.PositiveInfinity));
+   if(pSrc.DesiredSize.Height+3.0+pTgt.DesiredSize.Height<=availH){best=mid;lo=mid;}else hi=mid;
+  }
+  double fs=Math.Max(minFs,Math.Floor(best*10.0)/10.0);
+  while(fs>minFs){
+   double sFs=Math.Max(8.5,fs*0.72);
+   pSrc.FontSize=sFs;pSrc.LineHeight=sFs*1.20;pSrc.Measure(new Size(availW,Double.PositiveInfinity));
+   pTgt.FontSize=fs;pTgt.LineHeight=fs*1.25;pTgt.Measure(new Size(availW,Double.PositiveInfinity));
+   if(pSrc.DesiredSize.Height+3.0+pTgt.DesiredSize.Height<=availH)break;
+   fs=Math.Max(minFs,Math.Round(fs-0.2,1));
+  }
+  return fs;
+ }
  static void ApplyFittedFont(Window win,TextBlock target,TextBlock spk,TextBlock hint,bool autoFit,double manualFs){
   if(win==null||target==null)return;
+  TextBlock src=(target==caption)?sourceCaption:null;
+  bool hasSrc=src!=null&&src.Visibility==Visibility.Visible&&!String.IsNullOrEmpty(src.Text);
   if(!autoFit){
    target.FontSize=manualFs;target.LineHeight=manualFs*1.32;
+   if(hasSrc){double sFs=Math.Max(10,Math.Round(manualFs*0.72,1));src.FontSize=sFs;src.LineHeight=sFs*1.20;}
    if(spk!=null)spk.FontSize=Math.Max(12,Math.Min(22,manualFs-2));
    return;
   }
@@ -86,7 +113,8 @@ partial class App {
   double availW=Math.Max(80.0,wVal-padH);
   double availH=Math.Max(26.0,hVal-padV-headerH);
   double maxFs=Math.Min(72.0,Math.Max(18.0,availH*0.78));
-  double fs=FitFontSize(target.Text,target.FontFamily,target.FontWeight,availW,availH,9.0,maxFs);
+  double fs=hasSrc?FitDualFontSize(src.Text,target.Text,target.FontFamily,availW,availH,9.0,maxFs):FitFontSize(target.Text,target.FontFamily,target.FontWeight,availW,availH,9.0,maxFs);
+  if(hasSrc){double sFs=Math.Max(8.5,Math.Floor(fs*0.72*10.0)/10.0);src.FontSize=sFs;src.LineHeight=sFs*1.20;}
   target.FontSize=fs;target.LineHeight=fs*1.25;
   if(spk!=null)spk.FontSize=Math.Max(12.0,Math.Min(spkMaxFs,fs*0.82));
  }
@@ -176,7 +204,13 @@ partial class App {
    else{speakerLabel.Text="【"+spk+"】";speakerLabel.Foreground=brush;speakerLabel.Visibility=Visibility.Visible;}
   }
   if(caption!=null){
-   caption.Text=(Get<CheckBox>("Dual").IsChecked==true?Box("LiveSource").Text+"\n":"")+Box("LiveTarget").Text;
+   bool dual=Get<CheckBox>("Dual").IsChecked==true;
+   string srcTxt=Box("LiveSource").Text;
+   if(sourceCaption!=null){
+    if(dual&&!String.IsNullOrEmpty(srcTxt)){sourceCaption.Text=srcTxt;sourceCaption.Visibility=Visibility.Visible;}
+    else{sourceCaption.Text="";sourceCaption.Visibility=Visibility.Collapsed;}
+   }
+   caption.Text=Box("LiveTarget").Text;
    ApplyFittedFont(overlay,caption,speakerLabel,dragHint,p.OverlayAutoFont,p.OverlayFontSize);
   }
   DisplayFast(lastFastText);
@@ -258,6 +292,12 @@ partial class App {
    FontSize=11,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,
    IsHitTestVisible=false,Margin=new Thickness(0,1,28,0)
   };
+  sourceCaption=new TextBlock{
+   Foreground=new SolidColorBrush(Color.FromRgb(184,212,238)),FontSize=Math.Max(10,p.OverlayFontSize*0.72),FontWeight=FontWeights.Normal,
+   TextWrapping=TextWrapping.Wrap,LineHeight=Math.Max(10,p.OverlayFontSize*0.72)*1.20,Margin=new Thickness(0,0,0,3),
+   IsHitTestVisible=false,Visibility=Visibility.Collapsed,
+   Effect=new DropShadowEffect{Color=Colors.Black,BlurRadius=4,ShadowDepth=1,Opacity=0.90}
+  };
   caption=new TextBlock{
    Foreground=Brushes.White,FontSize=p.OverlayFontSize,FontWeight=FontWeights.Medium,
    TextWrapping=TextWrapping.Wrap,LineHeight=p.OverlayFontSize*1.25,IsHitTestVisible=false,
@@ -269,9 +309,10 @@ partial class App {
   header.Children.Add(speakerLabel);
   var body=new Grid{IsHitTestVisible=false};
   body.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+  body.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
   body.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
-  Grid.SetRow(header,0);Grid.SetRow(caption,1);
-  body.Children.Add(header);body.Children.Add(caption);
+  Grid.SetRow(header,0);Grid.SetRow(sourceCaption,1);Grid.SetRow(caption,2);
+  body.Children.Add(header);body.Children.Add(sourceCaption);body.Children.Add(caption);
   overlayCard=new Border{CornerRadius=new CornerRadius(10),Padding=new Thickness(16,10,16,10),Cursor=Cursors.SizeAll,Child=body};
   resizeGlyph=new TextBlock{Text="◢",Foreground=new SolidColorBrush(Color.FromArgb(180,124,218,245)),FontSize=12,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,5,3),IsHitTestVisible=false};
   overlayCloseBtn=MakeCloseBtn("关闭主字幕窗（F10 重新打开）",()=>{SaveOverlayBounds();if(overlay!=null)overlay.Close();});
@@ -299,7 +340,7 @@ partial class App {
   menu.Items.Add(miDual);menu.Items.Add(miSpk);menu.Items.Add(miAuto);menu.Items.Add(miThrough);menu.Items.Add(miHide);
   overlayCard.ContextMenu=menu;
   overlay.SourceInitialized+=delegate{ApplyOverlayStyle();};
-  overlay.Closed+=delegate{overlay=null;overlayCard=null;caption=null;speakerLabel=null;dragHint=null;resizeGlyph=null;overlayCloseBtn=null;resizeThumbs.Clear();};
+  overlay.Closed+=delegate{overlay=null;overlayCard=null;sourceCaption=null;caption=null;speakerLabel=null;dragHint=null;resizeGlyph=null;overlayCloseBtn=null;resizeThumbs.Clear();};
   Display();ApplyOverlayStyle();overlay.Show();
  }
  static void ToggleFastOverlay(){

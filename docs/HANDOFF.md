@@ -1,7 +1,9 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线：`v1.7.2`（`longlong/saku-flow`）
+# 当前基线：`v1.7.3`（`longlong/saku-flow`）
+
+- **HOOK 原文与译文全链路对齐（2026-12-30，`v1.7.3`）**：`mt_worker.py` 新增外层引号剥离/还原与按句分段翻译（修复 `Argos` 漏译第 2 句与丢 `「」` 引号）；`Overlay.cs` 拆出 `sourceCaption`（`#B8D4EE`, `0.72×`）+ `caption`（`#FFFFFF`）双行分色联合自适应对齐；`Transcript.cs` 新 `HOOK` 记录改为 `HOOK/000xxx`。`v1.7.3` 全套回归通过（`TestOffline` 8 项含多句+角括号、`TestLauncher` 1–69、`TestSakuPair` **`159/159 Review 0 ElapsedMs 10861`**；SHA256：`Setup` `F4F0F061…` / `exe` `70DDCA3C…` / `Portable` `BC996FC2…`）。
 
 - **低完整性故障闭环（2026-12-30）**：实机诊断确认 `dist\VNTranslate.exe` 因仓库目录继承 Codex 沙盒 `Low Mandatory Level` 标签（`IL=0x1000`）导致写 `profile.xml.tmp` 拒绝访问及 `SQLite 错误码 8`（`SQLITE_READONLY`）；现已不动仓库 ACL，安装至官方目录 **`%LOCALAPPDATA%\Programs\VNTranslate\VNTranslate.exe`**（`IL=0x2000`）并创建开始菜单快捷方式；同时在 `App.cs` 新增低完整性启动检测提示、`Translation.cs` 新增 `Save()` 失败完整回滚。
 - **验收边界提醒**：`v1.7.2` 尚未完成原计划《Saku Saku》实机 OCR/HOOK 连续正文、姓名、切换、暂停与重启验收（见 `ACCEPTANCE.md`），下一项按此继续实测。

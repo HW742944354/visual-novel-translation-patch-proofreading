@@ -201,6 +201,15 @@ partial class App {
    try{RequestStream(stale,"hello",null,System.Threading.CancellationToken.None).GetAwaiter().GetResult();}catch(OperationCanceledException){blockedStream=true;}
    if(!blockedReq||!blockedStream)return 68;
   }finally{p.Protocol=savedProto;}
+  // Verify v1.7.3 HOOK Location prefix vs OCR prefix alignment
+  string savedStream=streamPath;var savedSession=session;string savedSessionFile=sessionFile;string savedSessionKey=sessionKey;string savedBound=boundGame;
+  try{
+   boundGame="hook-test.exe";streamPath="HOOK";sessionKey=boundGame;
+   sessionFile=Path.Combine(Path.GetDirectoryName(file),"hook-align.vnproj");
+   session=new Extraction{Engine="hook-test"};
+   StoreLine("「Hello there.」","「你好。」",false);
+   if(session.Rows.Count!=1||!session.Rows[0].Location.StartsWith("HOOK/"))return 69;
+  }finally{streamPath=savedStream;session=savedSession;sessionFile=savedSessionFile;sessionKey=savedSessionKey;boundGame=savedBound;}
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

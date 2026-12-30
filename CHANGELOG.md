@@ -3,7 +3,14 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.7.2`（当前 · 低完整性启动检测、配置保存失败回滚与官方目录部署）
+## `v1.7.3`（当前 · HOOK 原文与译文全链路对齐）
+
+- **离线多句分段与外层引号对齐（`src/mt_worker.py`）**：诊断最近 9 条实机 `HOOK + Argos` 记录发现 `9/9` 条丢失外层 `「」` 引号、含 2 句的 97 字符长句被漏译至 9 字符（117 字符仅 22 字符）。新增 `split_outer_brackets()` 保留外层 `「」`/`『』`/`（）`/`()`，并新增 `split_en_sentences()` / `split_ja_sentences()` + `join_zh_segments()` 按句分段翻译并保真句间标点（实测 97 字符行从 `9` 字恢复至 `26` 字、117 字符行从 `22` 字恢复至 `34` 字、`9/9` 完整保留 `「」`）。
+- **主字幕窗原文/译文双行分色视觉对齐（`src/Overlay.cs`）**：新增独立 `sourceCaption`（淡青灰 `#B8D4EE`，`0.72×` 字号）位于亮白主译文 `caption` 上方，左侧严丝对齐、间距 `3 px`；新增 `FitDualFontSize()` 联合二分求解双行字号，保证双语模式永不溢出、单语模式自动折叠释放全部空间。
+- **来源记录标签对齐（`src/Transcript.cs`）**：新建对白记录按实际来源写入 `HOOK/000xxx`（不再混写为 `OCR/`），历史行保持不变以兼容 `AlignedPatch` 校验。
+- **回归扩展**：`Features.cs` 新增 69 号断言（`HOOK/` 标签校验）；`TestOffline.ps1` 新增第 8 项多句+角括号对齐断言。
+
+## `v1.7.2`（低完整性启动检测、配置保存失败回滚与官方目录部署）
 
 - **根因定位**：仓库目录 `D:\学习\毕业设计\ai学习\视觉小说翻译,补丁及校对整合软件开发` 带有 Codex 沙盒写入的 `Mandatory Label\Low Mandatory Level:(OI)(CI)(NW)` 标签，导致从 `dist\` 直接双击启动的 `VNTranslate.exe` 继承 `IL=0x1000`（低完整性），无法写入 `IL=0x2000` 的 `%LOCALAPPDATA%\VNTranslate\`（表现为 `profile.xml.tmp` 访问被拒绝与 `SQLite 错误码 8` `SQLITE_READONLY`）。不改动仓库目录 ACL，改由官方安装路径 `%LOCALAPPDATA%\Programs\VNTranslate\VNTranslate.exe` 正常运行（`IL=0x2000`）。
 - **低完整性启动提示（`src/App.cs`）**：新增 `IsLowIntegrity()` 检测（`OpenProcessToken` / `GetTokenInformation`）；若程序以 `IL < 0x2000` 启动，立即在状态栏与弹窗明确提示安装至 `%LOCALAPPDATA%\Programs\VNTranslate` 或解压至普通目录。

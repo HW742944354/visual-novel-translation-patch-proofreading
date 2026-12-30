@@ -1,4 +1,4 @@
-﻿import sys, json, base64, binascii, pathlib
+﻿import sys, json, re, base64, binascii, pathlib
 
 def emit(obj):
     print(json.dumps(obj, ensure_ascii=True), flush=True)
@@ -10,8 +10,64 @@ except Exception as exc:
     emit({"error": "MISSING_DEPS:" + type(exc).__name__})
     sys.exit(0)
 
+OUTER_PAIRS = [('「', '」'), ('『', '』'), ('（', '）'), ('(', ')')]
+ABBR_RX = re.compile(r'(?:\b(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|etc|e\.g|i\.e))\.$', re.I)
+EN_SPLIT_RX = re.compile(r'(?<=[.!?…])\s+(?=[A-Z0-9"“‘\'「『（(])')
+JA_SPLIT_RX = re.compile(r'(?<=[。！？])(?=\S)')
+TERM_PUNCT = '。！？…，；.!?,;：:'
+
+def split_outer_brackets(text):
+    s = text.strip()
+    for op, cl in OUTER_PAIRS:
+        if len(s) >= 2 and s.startswith(op) and s.endswith(cl) and s.count(op) == 1 and s.count(cl) == 1:
+            return op, s[1:-1].strip(), cl
+    return '', s, ''
+
+def split_en_sentences(text):
+    s = text.strip()
+    if not s:
+        return []
+    parts = EN_SPLIT_RX.split(s)
+    merged = []
+    for seg in parts:
+        seg = seg.strip()
+        if not seg:
+            continue
+        if merged and ABBR_RX.search(merged[-1]):
+            merged[-1] = merged[-1] + ' ' + seg
+        else:
+            merged.append(seg)
+    return merged if merged else [s]
+
+def split_ja_sentences(text):
+    s = text.strip()
+    if not s:
+        return []
+    return [seg.strip() for seg in JA_SPLIT_RX.split(s) if seg.strip()]
+
+def join_zh_segments(src_segs, dst_segs):
+    if len(dst_segs) == 1:
+        return dst_segs[0]
+    out = []
+    for i, d in enumerate(dst_segs):
+        d = d.strip()
+        if not d:
+            continue
+        if i < len(dst_segs) - 1 and d[-1] not in TERM_PUNCT:
+            src_tail = src_segs[i].strip()[-1:] if i < len(src_segs) else ''
+            if src_tail == '!':
+                d += '！'
+            elif src_tail == '?':
+                d += '？'
+            elif src_tail == '…':
+                d += '…'
+            else:
+                d += '。'
+        out.append(d)
+    return ''.join(out)
+
 models = {}
-def translate(folder, text):
+def translate_unit(folder, text):
     if folder not in models:
         spm = pathlib.Path(folder, 'sentencepiece.model')
         mdir = pathlib.Path(folder, 'model')
@@ -35,6 +91,18 @@ def translate(folder, text):
         raise ValueError('INVALID_OUTPUT')
     return out
 
+def translate_aligned(lang, text):
+    op, inner, cl = split_outer_brackets(text)
+    if not inner:
+        return op + cl
+    if lang == 4:
+        ja_segs = split_ja_sentences(inner)
+        en_segs = [translate_unit('ja_en', s) for s in ja_segs]
+        inner = ' '.join(en_segs)
+    en_segs = split_en_sentences(inner)
+    zh_segs = [translate_unit('translate-en_zh-1_9', s) for s in en_segs]
+    return op + join_zh_segments(en_segs, zh_segs) + cl
+
 for line in sys.stdin:
     try:
         try:
@@ -52,9 +120,7 @@ for line in sys.stdin:
         if not text.strip():
             emit({"error": "EMPTY_INPUT"})
             continue
-        if lang == 4:
-            text = translate('ja_en', text)
-        emit(translate('translate-en_zh-1_9', text))
+        emit(translate_aligned(lang, text))
     except Exception as error:
         msg = str(error)
         if msg.startswith('MISSING_MODEL') or msg.startswith('CORRUPT_MODEL') or msg in ('INPUT_TOO_LONG', 'INVALID_OUTPUT'):

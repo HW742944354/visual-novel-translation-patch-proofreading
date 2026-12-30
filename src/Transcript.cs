@@ -113,7 +113,7 @@ partial class App {
     }
    }
    string role=String.IsNullOrEmpty(CurrentSpeakerDisplay())?"对白":CurrentSpeakerDisplay();
-   row=new Segment{Location="OCR/"+(session.Rows.Count+1).ToString("D6"),Role=role,Text=source,Target=target};
+   row=new Segment{Location=(IsHookMode?"HOOK/":"OCR/")+(session.Rows.Count+1).ToString("D6"),Role=role,Text=source,Target=target};
    session.Rows.Add(row);
   }else if(manual||String.IsNullOrWhiteSpace(row.Target))Change(row,target);
   else return true;

@@ -66,7 +66,14 @@ if($t1.Result -notmatch '谢' -or $t2.Result -notmatch '早' -or $t3.Result -not
 }
 "PASS concurrent 3-way distinct ($($t1.Result) / $($t2.Result) / $($t3.Result))"
 
-# 7. Stop() leaves zero leftover mt_worker python processes AND restart succeeds
+# 7. Multi-sentence + outer corner-bracket alignment (fixes Argos dropping 「」 and 2nd sentence)
+$aligned=$run.Invoke($null,@(3,'「Hello! It is really nice to meet you today.」',[Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+if(!$aligned.StartsWith('「') -or !$aligned.EndsWith('」') -or $aligned.Length -lt 10){
+ throw "aligned bracket/multi-sentence failed: $aligned"
+}
+"PASS aligned multi-sentence + brackets ($aligned)"
+
+# 8. Stop() leaves zero leftover mt_worker python processes AND restart succeeds
 $stop0.Invoke($null,$null)
 Start-Sleep -Milliseconds 300
 $left=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match 'mt_worker' })
