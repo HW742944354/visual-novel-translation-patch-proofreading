@@ -169,24 +169,29 @@ partial class App {
  }
  static void SyncQuickSelectors(){
   if(w==null)return;
-  var eng=Get<ComboBox>("LiveEngineQuick");
-  var dir=Get<ComboBox>("LiveDirQuick");
-  if(eng==null||dir==null)return;
   bool prev=syncingSettings;
   syncingSettings=true;
   try{
    int pid=p.Protocol==4?3:p.Protocol;
-   for(int i=0;i<eng.Items.Count;i++){
-    var item=eng.Items[i] as ComboBoxItem;int t;
-    if(item!=null&&item.Tag!=null&&int.TryParse(item.Tag.ToString(),out t)&&t==pid){eng.SelectedIndex=i;break;}
-   }
    string key=Lang.PairKey(p.SourceLang,p.TargetLang);
-   int dirIdx=-1;
-   for(int i=0;i<dir.Items.Count;i++){
-    var item=dir.Items[i] as ComboBoxItem;
-    if(item!=null&&String.Equals(Convert.ToString(item.Tag),key,StringComparison.OrdinalIgnoreCase)){dirIdx=i;break;}
+   foreach(string engName in new[]{"LiveEngineQuick","ProofEngineQuick"}){
+    var eng=Get<ComboBox>(engName);
+    if(eng==null)continue;
+    for(int i=0;i<eng.Items.Count;i++){
+     var item=eng.Items[i] as ComboBoxItem;int t;
+     if(item!=null&&item.Tag!=null&&int.TryParse(item.Tag.ToString(),out t)&&t==pid){eng.SelectedIndex=i;break;}
+    }
    }
-   dir.SelectedIndex=dirIdx;
+   foreach(string dirName in new[]{"LiveDirQuick","ProofDirQuick"}){
+    var dir=Get<ComboBox>(dirName);
+    if(dir==null)continue;
+    int dirIdx=-1;
+    for(int i=0;i<dir.Items.Count;i++){
+     var item=dir.Items[i] as ComboBoxItem;
+     if(item!=null&&String.Equals(Convert.ToString(item.Tag),key,StringComparison.OrdinalIgnoreCase)){dirIdx=i;break;}
+    }
+    dir.SelectedIndex=dirIdx;
+   }
   }finally{syncingSettings=prev;}
  }
  static void SetDirection(int src,int dst){
@@ -258,19 +263,29 @@ partial class App {
   syncingSettings=false;
   UpdateSettingsVisibility(true);
   SyncQuickSelectors();
-  Get<ComboBox>("LiveEngineQuick").SelectionChanged+=delegate{
-   if(syncingSettings)return;
-   var item=Get<ComboBox>("LiveEngineQuick").SelectedItem as ComboBoxItem;int id;
-   if(item!=null&&item.Tag!=null&&int.TryParse(item.Tag.ToString(),out id))ApplyQuickChange(id,p.SourceLang,p.TargetLang);
-  };
-  Get<ComboBox>("LiveDirQuick").SelectionChanged+=delegate{
-   if(syncingSettings)return;
-   var item=Get<ComboBox>("LiveDirQuick").SelectedItem as ComboBoxItem;
-   if(item==null||item.Tag==null)return;
-   string[] parts=item.Tag.ToString().Split('-');
-   if(parts.Length!=2)return;
-   int s=Array.IndexOf(Lang.SrcCodes,parts[0]),d=Array.IndexOf(Lang.DstCodes,parts[1]);
-   if(s>=0&&d>=0)ApplyQuickChange(p.Protocol,s,d);
-  };
+  foreach(string engName in new[]{"LiveEngineQuick","ProofEngineQuick"}){
+   var engCb=Get<ComboBox>(engName);
+   if(engCb==null)continue;
+   engCb.SelectionChanged+=delegate{
+    if(syncingSettings)return;
+    if(busy){SyncQuickSelectors();Say("批量翻译进行中，请先暂停再切换引擎。");return;}
+    var item=engCb.SelectedItem as ComboBoxItem;int id;
+    if(item!=null&&item.Tag!=null&&int.TryParse(item.Tag.ToString(),out id))ApplyQuickChange(id,p.SourceLang,p.TargetLang);
+   };
+  }
+  foreach(string dirName in new[]{"LiveDirQuick","ProofDirQuick"}){
+   var dirCb=Get<ComboBox>(dirName);
+   if(dirCb==null)continue;
+   dirCb.SelectionChanged+=delegate{
+    if(syncingSettings)return;
+    if(busy){SyncQuickSelectors();Say("批量翻译进行中，请先暂停再切换方向。");return;}
+    var item=dirCb.SelectedItem as ComboBoxItem;
+    if(item==null||item.Tag==null)return;
+    string[] parts=item.Tag.ToString().Split('-');
+    if(parts.Length!=2)return;
+    int s=Array.IndexOf(Lang.SrcCodes,parts[0]),d=Array.IndexOf(Lang.DstCodes,parts[1]);
+    if(s>=0&&d>=0)ApplyQuickChange(p.Protocol,s,d);
+   };
+  }
  }
 }

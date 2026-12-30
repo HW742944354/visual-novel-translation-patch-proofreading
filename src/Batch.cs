@@ -32,10 +32,39 @@ partial class App {
   }
   return Checkpoint();
  }
+ static void UpdateProofBatchSummary(){
+  var lbl=Get<TextBlock>("ProofBatchStatus");
+  if(lbl==null)return;
+  if(current==null||current.Rows==null||current.Rows.Count==0){lbl.Text="待译空行：—";return;}
+  int empty=current.Rows.Count(r=>!r.Locked&&String.IsNullOrWhiteSpace(r.Target));
+  int done=current.Rows.Count-empty;
+  lbl.Text=empty==0?("全部已译（"+current.Rows.Count+" 条）"):("待译空行："+empty+" / "+current.Rows.Count+"（已填 "+done+"）");
+ }
+ static void SetBatchControlsEnabled(bool enabled){
+  foreach(var n in nav)Btn(n).IsEnabled=enabled;
+  foreach(var n in new[]{"Use","ImportPatchWork","RebuildPatch","ProofNext","ProofLock","Undo","Replace","Exchange","CompareLine","SetSub","UnsetSub","ResetList","WizS1Ex","WizS2Ex","WizS3Ex","WizS4Ex","WizS1Pr","WizS2Pr","WizS3Pr","WizS4Pr"}){
+   var b=w.FindName(n) as Button;if(b!=null)b.IsEnabled=enabled;
+  }
+  foreach(var n in new[]{"ProofEngineQuick","ProofDirQuick","ProofFilter"}){
+   var cb=w.FindName(n) as ComboBox;if(cb!=null)cb.IsEnabled=enabled;
+  }
+  var oo=w.FindName("OnlyOpen") as CheckBox;if(oo!=null)oo.IsEnabled=enabled;
+  var qr=w.FindName("Query") as TextBox;if(qr!=null)qr.IsEnabled=enabled;
+  var pt=w.FindName("ProofText") as TextBox;if(pt!=null)pt.IsReadOnly=!enabled||(focus!=null&&focus.Locked);
+  if(proof!=null)proof.IsEnabled=enabled;
+ }
+ static void SetBatchButtonText(string exText,string prText){
+  var b1=w.FindName("Batch") as Button;if(b1!=null)b1.Content=exText;
+  var b2=w.FindName("ProofBatch") as Button;if(b2!=null)b2.Content=prText;
+ }
  static void ProgressInfo(string prefix){
   var label=Get<TextBlock>("Summary");
-  label.Text=prefix+"  ·  "+current.Engine+"  ·  "+current.Rows.Count(s=>!String.IsNullOrWhiteSpace(s.Target))+" / "+current.Rows.Count+"  ·  "+Path.GetFileName(projectFile);
+  int filled=current.Rows.Count(s=>!String.IsNullOrWhiteSpace(s.Target));
+  label.Text=prefix+"  ·  "+current.Engine+"  ·  "+filled+" / "+current.Rows.Count+(projectFile!=null?"  ·  "+Path.GetFileName(projectFile):"");
   label.ToolTip=projectFile;grid.Items.Refresh();
+  if(proof!=null)proof.Items.Refresh();
+  var pl=Get<TextBlock>("ProofBatchStatus");
+  if(pl!=null)pl.Text=prefix+" · "+filled+" / "+current.Rows.Count;
  }
  static string EditText(string title,string text){
   var dialog=new Window{Owner=w,Width=540,Height=380,Title=title,WindowStartupLocation=WindowStartupLocation.CenterOwner};
@@ -107,9 +136,31 @@ partial class App {
    }
    row.Target=data;done++;
    if(done%10==0){if(!Checkpoint()){stop=true;break;}ProgressInfo("翻译中");await Task.Yield();}
-   else Get<TextBlock>("Summary").Text="正在翻译  "+(i+1)+" / "+current.Rows.Count;
+   else{
+    string msg="正在翻译  "+(i+1)+" / "+current.Rows.Count;
+    Get<TextBlock>("Summary").Text=msg;
+    var pl=Get<TextBlock>("ProofBatchStatus");if(pl!=null)pl.Text=msg;
+   }
   }
   return done;
+ }
+ static async void StartBatchTranslate(){
+  if(IsListening||fetching){Say("请先停止实时监听，再启动批量翻译。");return;}
+  if(busy){stop=true;SetBatchButtonText("正在暂停","正在暂停");return;}
+  Flush();
+  if(!Ready())return;
+  int count=current.Rows.Count(x=>!x.Locked&&String.IsNullOrWhiteSpace(x.Target));
+  if(count==0){ProgressInfo("无待译行");UpdateProofBatchSummary();UpdateWorkflowBanner();return;}
+  if(MessageBox.Show(IsOfflineProtocol(p.Protocol)?"本机离线翻译 "+count+" 条（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），不发送至云端。继续？":IsOnlineMtProtocol(p.Protocol)?"使用 "+ProtocolShortLabel(p.Protocol)+" 批量翻译 "+count+" 条。继续？":"最多 "+(count*(String.IsNullOrEmpty(p.Protocol==10?p.DsBackupModel:p.BackupModel)?1:2))+" 次请求，发送原文、角色、前两句和匹配术语到 "+(p.Protocol==10?(p.DsUrl+"（"+p.DsModel):(p.Url+"（"+p.Model))+" · "+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），可能计费。继续？","批量生成初稿",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+  busy=true;stop=false;SetBatchButtonText("暂停翻译","暂停初稿");SetBatchControlsEnabled(false);
+  try{await RunBatch(Request);ProgressInfo(BatchStatus(stop?"已暂停":"完成"));}
+  catch(Exception e){ProgressInfo(BatchStatus("中断："+e.Message));}
+  finally{
+   try{Checkpoint();}catch{}
+   busy=false;SetBatchButtonText("批量续翻","批量翻译初稿");SetBatchControlsEnabled(true);
+   try{if(proof!=null){proof.Items.Refresh();ShowProof();}}catch{}
+   UpdateProofBatchSummary();UpdateWorkflowBanner();
+  }
  }
  static void SetupBatch(){
   UpdateUsage();
@@ -132,7 +183,7 @@ partial class App {
     current=model;projectFile=d.FileName;grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=true;
     TryRestoreWorkbench(d.FileName);
     ProgressInfo(String.IsNullOrEmpty(xpFolder)?"已打开":"已打开（补丁工作台）");
-    UpdateWorkflowBanner();
+    UpdateProofBatchSummary();UpdateWorkflowBanner();
    }catch(Exception e){Say(e.Message);}
   };
   Btn("Terms").Click+=delegate{
@@ -140,18 +191,6 @@ partial class App {
    var terms=EditText("工程术语 · 每行填写 原文=译名",current.Terms);
    if(terms!=null){current.Terms=terms;Checkpoint();}
   };
-  Btn("Batch").Click+=async delegate{
-   if(IsListening||fetching){Say("请先停止实时监听，再启动批量翻译。");return;}
-   if(busy){stop=true;Btn("Batch").Content="正在暂停";return;}
-   if(!Ready())return;
-   int count=current.Rows.Count(x=>!x.Locked&&String.IsNullOrWhiteSpace(x.Target));
-   if(count==0){ProgressInfo("无待译行");return;}
-   if(MessageBox.Show(IsOfflineProtocol(p.Protocol)?"本机离线翻译 "+count+" 条（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），不发送至云端。继续？":IsOnlineMtProtocol(p.Protocol)?"使用 "+ProtocolShortLabel(p.Protocol)+" 批量翻译 "+count+" 条。继续？":"最多 "+(count*(String.IsNullOrEmpty(p.Protocol==10?p.DsBackupModel:p.BackupModel)?1:2))+" 次请求，发送原文、角色、前两句和匹配术语到 "+(p.Protocol==10?(p.DsUrl+"（"+p.DsModel):(p.Url+"（"+p.Model))+" · "+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），可能计费。继续？","批量续翻",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-   busy=true;stop=false;Btn("Use").IsEnabled=false;Btn("Batch").Content="暂停翻译";
-   foreach(var n in nav)Btn(n).IsEnabled=false;
-   try{await RunBatch(Request);ProgressInfo(BatchStatus(stop?"已暂停":"完成"));}
-   catch(Exception e){ProgressInfo(BatchStatus("中断："+e.Message));}
-   finally{Checkpoint();busy=false;Btn("Use").IsEnabled=true;Btn("Batch").Content="批量续翻";foreach(var n in nav)Btn(n).IsEnabled=true;}
-  };
+  Btn("Batch").Click+=delegate{StartBatchTranslate();};
  }
 }

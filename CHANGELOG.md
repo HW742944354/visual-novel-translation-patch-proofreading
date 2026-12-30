@@ -3,7 +3,17 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.9.1`（当前 · 一站式 4 步补丁向导、自动检测旧工程/游戏类型、基础初稿衔接与全按钮指引）
+## `v1.9.2`（当前 · 校对工作台整合「成片直翻」与 XP3 脚本包精确过滤）
+
+- **「成片直翻」整合进校对工作台（`src/Shell.xaml`、`src/SettingsUi.cs`、`src/Batch.cs`、`src/Proof.cs`、`src/App.cs`、`src/WorkflowWizard.cs`）**：
+  - 在「校对工作台」顶部 4 步引导条下方新增紧凑 **`成片直翻`** 工具条：`ProofEngineQuick`（10 种引擎：DeepSeek / OpenAI / Claude / Gemini / Google / MyMemory / DeepL / LibreTranslate / Python 扩展 / 离线 Argos）+ `ProofDirQuick`（7 种常用语言方向，与设置页及实时翻译双向同步）+ **`批量翻译初稿`**（`ProofBatch`）+ 实时待译/进度提示 **`ProofBatchStatus`**。
+  - 抽取共享 `StartBatchTranslate()`（支持随时暂停与断点续跑，开始前先 `Flush()` 保护当前编辑框，期间禁用切换引擎/方向/页签/导出，完成后刷新 `ProofGrid` 与引导条状态而**不重置滚动位置**）。
+  - 向导第 2 步选择「用当前引擎批量生成初稿」后直接留在「校对工作台」启动翻译，不再跳回「文本提取」页。
+- **修复 `v1.9.1` XP3 媒体包过滤不全（`src/WorkflowWizard.cs`）**：
+  - 收紧 `MediaXp3Rx` 排除 `bgimage*` / `bgm*` / `evimage*` / `fgimage*` / `image*` / `se\d*` / `sound*` / `voice*` / `video*` / `movie*` / `sysui*` / `rule*` / `title*` / `others*` / `patch\d*`，实测Steam《三色绘恋》目录精确只返回 **`data.xp3, append_animate.xp3`**。
+- **路线图更新与审查**：在 `docs/ROADMAP-2.md` 按用户规划重排 `v1.9.2 → v1.9.3 → v1.9.4 → v2.0.0` 四阶段闭环工作流；经龙龙（`gpt-6.3-astra`）只读审查修复 2 项阻断（批翻期间禁用校对编辑与筛选控件防并发覆盖、`finally` 中 `try { Checkpoint(); }` 防异常跳过解锁）并收窄 `MediaXp3Rx` 规则；`tests/Features.cs` 新增断言 **82**。
+
+## `v1.9.1`（一站式 4 步补丁向导、自动检测旧工程/游戏类型、基础初稿衔接与全按钮指引）
 
 - **一站式补丁向导（`src/WorkflowWizard.cs`、`src/Shell.xaml`、`src/App.cs`、`src/ExtractPage.cs`、`src/Proof.cs`、`src/Batch.cs`、`src/Transcript.cs`）**：
   - 在「游戏库」主操作栏新增 **`补丁向导`** 主入口，并在「文本提取」与「校对工作台」顶部统一嵌入 **4 步引导条**（`① 识别/开工程 → ② 生成初稿 → ③ 人工精修 → ④ 导出/应用`），根据当前工程状态实时高亮步骤并显示动态下一步提示。

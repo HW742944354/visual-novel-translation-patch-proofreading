@@ -1,7 +1,15 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v1.9.1 · longlong/saku-flow
+# 当前基线 v1.9.2 · longlong/saku-flow
+
+## 2026-12-30 21:25 猫猫完成 `v1.9.2` 校对工作台整合「成片直翻」与后续流程计划
+
+- **整合「成片直翻」**：在 `ProofPanel` 新增 `ProofEngineQuick` / `ProofDirQuick`（与设置/实时页双向同步）、`ProofBatch`（共享 `StartBatchTranslate()`，支持暂停/续跑/实时刷新且不重置滚动）与 `ProofBatchStatus`；向导第 2 步直留在工作台启动初稿翻译。
+- **龙龙审查修复**：批翻期间锁住 `ProofGrid`/`ProofText` 与筛选/操作按钮防并发覆盖、`finally` 包裹 `try { Checkpoint(); }` 保证解锁恢复、收窄 `MediaXp3Rx`；断言 **1–82** 全过。
+- **后续计划**（详见 `docs/ROADMAP-2.md`）：`v1.9.2`（本版）→ `v1.9.3`（内嵌双候选对比面板 + `FastMt` 持久化 + 批量失败重试清单与配额统计）→ `v1.9.4`（统一单轨体验瘦身 + 《Saku Saku》与《三色绘恋》双主线全程实机验收与回滚复测）→ 三方复核 + 用户确认后晋升 `v2.0.0`。
+
+# 上一基线 v1.9.1 · longlong/saku-flow
 
 ## 2026-12-30 21:15 猫猫完成 `v1.9.1` 一站式 4 步补丁向导与全按钮指引
 

@@ -13,7 +13,7 @@
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#0C1522" Width="186" Padding="12,26"><DockPanel>
 <StackPanel DockPanel.Dock="Top" Margin="12,0,0,30"><TextBlock FontSize="22" FontWeight="Bold"><Run Foreground="#5CD6F3">VN</Run>Translate</TextBlock><TextBlock Foreground="#738CA8" Margin="0,6" FontSize="12">视觉小说翻译助手</TextBlock></StackPanel>
-<TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.9.1</TextBlock>
+<TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.9.2</TextBlock>
 <StackPanel><Button Name="Library" Tag="游戏库" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE80F;</TextBlock><TextBlock>游戏库</TextBlock></StackPanel></Button><Button Name="ExtractPage" Tag="文本提取" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE8B7;</TextBlock><TextBlock>文本提取</TextBlock></StackPanel></Button><Button Name="TranslatePage" Tag="文本翻译" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE8C1;</TextBlock><TextBlock>文本翻译</TextBlock></StackPanel></Button><Button Name="Review" Tag="校对工作台" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE70F;</TextBlock><TextBlock>校对工作台</TextBlock></StackPanel></Button><Button Name="LivePage" Tag="实时翻译" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE7F4;</TextBlock><TextBlock>实时翻译</TextBlock></StackPanel></Button><Button Name="Settings" Tag="翻译设置" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE713;</TextBlock><TextBlock>翻译设置</TextBlock></StackPanel></Button></StackPanel></DockPanel></Border>
 <DockPanel Margin="26,20,26,16">
 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,15"><TextBlock Name="ModelLabel" DockPanel.Dock="Right" FontSize="13" Foreground="#91BFDB" VerticalAlignment="Center"/><TextBlock Name="Heading" FontSize="24" FontWeight="Bold"/></DockPanel>
@@ -103,6 +103,17 @@
 </WrapPanel>
 <TextBlock Name="WizHintPr" Foreground="#87D4F5" FontSize="12" Margin="2,4,0,0" TextWrapping="Wrap" Text="第 3 步：筛选精修并锁定满意译文，结束后点「④ 导出/应用」。"/>
 </StackPanel></Border>
+<Border DockPanel.Dock="Top" Background="#132030" CornerRadius="6" Padding="10,6" Margin="0,0,0,6"><WrapPanel VerticalAlignment="Center">
+<TextBlock VerticalAlignment="Center" Foreground="#9EDBFF" FontWeight="Bold" Margin="0,0,8,0" Text="成片直翻"/>
+<ComboBox Name="ProofEngineQuick" Width="210" Margin="0,2,6,2" ToolTip="直接选择生成初版译文的引擎（在线 API / 在线翻译引擎 / 离线 Argos 本地模型）">
+<ComboBoxItem Tag="10">在线 API · DeepSeek（独立）</ComboBoxItem><ComboBoxItem Tag="0">在线 API · OpenAI 兼容</ComboBoxItem><ComboBoxItem Tag="1">在线 API · Claude</ComboBoxItem><ComboBoxItem Tag="2">在线 API · Gemini</ComboBoxItem><ComboBoxItem Tag="5">在线引擎 · Google 翻译</ComboBoxItem><ComboBoxItem Tag="6">在线引擎 · MyMemory</ComboBoxItem><ComboBoxItem Tag="7">在线引擎 · DeepL API</ComboBoxItem><ComboBoxItem Tag="8">在线引擎 · LibreTranslate</ComboBoxItem><ComboBoxItem Tag="9">在线引擎 · Python 扩展</ComboBoxItem><ComboBoxItem Tag="3">离线翻译 · Argos 本地模型</ComboBoxItem>
+</ComboBox>
+<ComboBox Name="ProofDirQuick" Width="118" Margin="0,2,8,2" ToolTip="选择翻译语言方向（与设置页和实时翻译同步）">
+<ComboBoxItem Tag="auto-zh">自动 → 简中</ComboBoxItem><ComboBoxItem Tag="ja-zh">日语 → 简中</ComboBoxItem><ComboBoxItem Tag="en-zh">英语 → 简中</ComboBoxItem><ComboBoxItem Tag="zh-ja">简中 → 日语</ComboBoxItem><ComboBoxItem Tag="zh-en">简中 → 英语</ComboBoxItem><ComboBoxItem Tag="ja-en">日语 → 英语</ComboBoxItem><ComboBoxItem Tag="en-ja">英语 → 日语</ComboBoxItem>
+</ComboBox>
+<Button Name="ProofBatch" Content="批量翻译初稿" Padding="12,5" Margin="0,2,8,2" Background="#137F70" ToolTip="在本页直接对全部未锁定空行生成初版译文（支持暂停、断点续跑并实时刷新表格）"/>
+<TextBlock Name="ProofBatchStatus" VerticalAlignment="Center" Foreground="#87D4F5" FontSize="12" Text="待译空行：—"/>
+</WrapPanel></Border>
 <WrapPanel DockPanel.Dock="Top">
 <TextBox Name="Query" Width="170" ToolTip="按关键字搜索原文、译文、位置（文件名）或角色名"/>
 <ComboBox Name="ProofFilter" Width="136" Margin="4,4,4,8" VerticalAlignment="Center" SelectedIndex="0" ToolTip="按校对状态或补丁缺陷筛选（导出时始终校验完整工程）">

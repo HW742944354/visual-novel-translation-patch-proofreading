@@ -453,6 +453,30 @@ partial class App {
   WorkflowWizard.DescribeActiveStep(true,0,false,true,out stp);if(stp!=3)return 81;
   WorkflowWizard.DescribeActiveStep(true,0,true,false,out stp);if(stp!=4)return 81;
   if(Btn("PatchWizardLib")==null||Btn("WizS1Ex")==null||Btn("WizS4Pr")==null||String.IsNullOrWhiteSpace(Btn("OpenProject").ToolTip as string)||String.IsNullOrWhiteSpace(Btn("RebuildPatch").ToolTip as string))return 81;
+  // Verify v1.9.2 integrated ProofPanel batch-translation bar, selector sync, and strict XP3 media filtering
+  if(Get<System.Windows.Controls.ComboBox>("ProofEngineQuick")==null||Get<System.Windows.Controls.ComboBox>("ProofEngineQuick").Items.Count!=10)return 82;
+  if(Get<System.Windows.Controls.ComboBox>("ProofDirQuick")==null||Get<System.Windows.Controls.ComboBox>("ProofDirQuick").Items.Count!=7)return 82;
+  if(Btn("ProofBatch")==null||Get<System.Windows.Controls.TextBlock>("ProofBatchStatus")==null)return 82;
+  int svP82=p.Protocol,svS82=p.SourceLang,svD82=p.TargetLang;
+  try{
+   p.Protocol=3;p.SourceLang=3;p.TargetLang=2;
+   SyncQuickSelectors();
+   var pei=Get<System.Windows.Controls.ComboBox>("ProofEngineQuick").SelectedItem as System.Windows.Controls.ComboBoxItem;
+   var pdi=Get<System.Windows.Controls.ComboBox>("ProofDirQuick").SelectedItem as System.Windows.Controls.ComboBoxItem;
+   if(pei==null||pei.Tag.ToString()!="3"||pdi==null||pdi.Tag.ToString()!="zh-ja")return 82;
+  }finally{p.Protocol=svP82;p.SourceLang=svS82;p.TargetLang=svD82;SyncQuickSelectors();}
+  string wzMediaDir=Path.Combine(wzRoot,"media-check");
+  Directory.CreateDirectory(wzMediaDir);
+  foreach(var fn in new[]{"data.xp3","append_animate.xp3","bgimage1.xp3","bgimage2.xp3","bgminfo.xp3","others.xp3","rule.xp3","sysui.xp3","sysui1.xp3","title.xp3","video1_en.xp3","video2_en.xp3","video_en.xp3","voice1.xp3","voice2.xp3","patch5.xp3"})
+   File.WriteAllBytes(Path.Combine(wzMediaDir,fn),new byte[]{1});
+  var wzMediaOut=WorkflowWizard.DiscoverSourceXp3s(wzMediaDir);
+  if(wzMediaOut.Length!=2||Path.GetFileName(wzMediaOut[0])!="data.xp3"||Path.GetFileName(wzMediaOut[1])!="append_animate.xp3")return 82;
+  var svCur82=current;
+  try{
+   current=wzTarget;
+   UpdateProofBatchSummary();
+   if(!Get<System.Windows.Controls.TextBlock>("ProofBatchStatus").Text.Contains("待译空行：2 / 4"))return 82;
+  }finally{current=svCur82;UpdateProofBatchSummary();}
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

@@ -32,7 +32,7 @@ public class DiscoveredProject {
 }
 
 public static class WorkflowWizard {
- static readonly Regex MediaXp3Rx=new Regex(@"^(?:patch\d*|bgm|bgimage|evimage|fgimage|image|se|sound|voice|video\d*|movie\d*)\.xp3$",RegexOptions.IgnoreCase);
+ static readonly Regex MediaXp3Rx=new Regex(@"^(?:patch\d*|bgm(?:info)?|bgimage\d*|evimage\d*|fgimage\d*|image\d*|se\d*|sound\d*|voice\d*|video\w*|movie\w*|sysui\d*|rule|title|others)\.xp3$",RegexOptions.IgnoreCase);
  static JavaScriptSerializer Json(){return new JavaScriptSerializer{MaxJsonLength=int.MaxValue};}
 
  public static string[] DiscoverSourceXp3s(string gameDir){
@@ -157,7 +157,7 @@ public static class WorkflowWizard {
  }
  public static string DescribeActiveStep(bool hasProject,int emptyCount,bool hasXpFolder,bool isJournal,out int activeStep){
   if(!hasProject){activeStep=1;return "第 1 步：点「补丁向导」，自动检测游戏类型与旧工程。";}
-  if(emptyCount>0){activeStep=2;return "第 2 步：还有 "+emptyCount+" 条未译，点「生成初稿」先出基础稿，或直接跳过开始人工修正。";}
+  if(emptyCount>0){activeStep=2;return "第 2 步：还有 "+emptyCount+" 条未译，可直接在本页顶部选引擎并点「批量翻译初稿」，或先跳过开始人工精修。";}
   if(isJournal){activeStep=3;return "第 3/4 步：这是实时翻译记录，校对锁定后点「应用锁定字幕」（不改游戏文件）。";}
   if(hasXpFolder){activeStep=4;return "第 3/4 步：校对筛选完后，点「导出更新补丁」生成扁平 patchN.xp3 放入测试副本。";}
   activeStep=4;return "第 3/4 步：校对完成后，点「生成补丁」导出 .vnpatch。";
@@ -242,8 +242,8 @@ partial class App {
   sp.Children.Add(bBatch);sp.Children.Add(bPatch);sp.Children.Add(bJournal);sp.Children.Add(bSkip);
   dlg.Content=sp;dlg.ShowDialog();
   if(choice==1){
-   Page(4);UpdateWorkflowBanner();
-   Btn("Batch").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+   Page(1);SyncQuickSelectors();UpdateProofBatchSummary();UpdateWorkflowBanner();
+   StartBatchTranslate();
   }else if(choice==2){
    if(String.IsNullOrEmpty(xpFolder)){Say("回填 .vnpatch 需要关联源 XP3 工作副本，请先从「补丁向导」解包 XP3。");return;}
    var pDlg=new Microsoft.Win32.OpenFileDialog{Title="选择已有 .vnpatch",Filter="差异补丁|*.vnpatch"};

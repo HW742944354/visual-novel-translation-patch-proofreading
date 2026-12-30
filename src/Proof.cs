@@ -40,7 +40,7 @@ partial class App {
   proof.ItemsSource=list;
   var cnt=Get<TextBlock>("ProofCount");
   if(cnt!=null)cnt.Text="显示 "+list.Count+" / "+current.Rows.Count+(String.IsNullOrEmpty(xpFolder)?"":" · 已绑 XP3 工作副本");
-  proof.SelectedIndex=proof.Items.Count>0?0:-1;ShowProof();UpdateWorkflowBanner();
+  proof.SelectedIndex=proof.Items.Count>0?0:-1;ShowProof();UpdateProofBatchSummary();UpdateWorkflowBanner();
  }
  static string Tokens(string s){
   return String.Join("|",Regex.Matches(s,@"\\(?:[A-Za-z]+\[\d+\]|.)|\[[^\]\r\n]+\]|\{[^}\r\n]+\}|%\d*[$]?[sdif]").Cast<Match>().Select(m=>m.Value).OrderBy(x=>x));
@@ -89,6 +89,7 @@ partial class App {
   Btn("AuditFonts").Click+=delegate{try{AuditFonts();}catch(Exception e){Say(e.Message);}};
   Btn("ImportPatchWork").Click+=delegate{ImportPatchWorkbench();};
   Btn("RebuildPatch").Click+=delegate{RebuildPatchWorkbench();};
+  var pb=w.FindName("ProofBatch") as Button;if(pb!=null)pb.Click+=delegate{StartBatchTranslate();};
   var pf=Get<ComboBox>("ProofFilter");if(pf!=null)pf.SelectionChanged+=delegate{if(current!=null)FilterProof();};
   Btn("ExportLockedMap").Click+=delegate{ExportLockedMap();};
   Btn("LoadAlignedCandidates").Click+=delegate{LoadAlignedCandidates();};

@@ -1,6 +1,6 @@
 ﻿# 视觉小说翻译,补丁及校对整合软件开发
 
-VNTranslate 1.9.1（逐版本重新确认中；尚未达成 v2.0.0 门槛）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、**一站式 4 步补丁向导（自动检测游戏类型与旧工程 → 生成初稿 / 实时记录回填 → 10 项筛选人工精修 → 一键导出扁平 `patchN.xp3` 并回读校验）**、**全可配独立翻译通道与双向语言方向独立记录（`<hash>.<pair>.vnproj`）**、可选 **HOOK 文本钩子（Textractor v5.2.0）**、可选 **RapidOCR（ONNX 离线深度学习）** 与本地/系统 OCR。
+VNTranslate 1.9.2（逐版本重新确认中；尚未达成 v2.0.0 门槛）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、**一站式校对与翻译工作台（解包建工程 → 校对台内直选在线 API/引擎/离线批量出初稿 → 10 项筛选精修锁定 → 一键导出扁平 `patchN.xp3` 并回读校验）**、**双向语言方向独立记录（`<hash>.<pair>.vnproj`）**、可选 **HOOK 文本钩子（Textractor v5.2.0）**、可选 **RapidOCR（ONNX 离线深度学习）** 与本地/系统 OCR。
 
 ## 从这里开始
 
