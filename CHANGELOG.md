@@ -3,7 +3,22 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.8.2`（当前 · 规划文档对齐、离线路线预检、延迟指标与 `HOOK` 验收脚本加固）
+## `v1.8.3`（当前 · 明文 XP3 编码选择 UI、直扫保编码严格回写与 KAG 候选去噪）
+
+- **明文脚本保编码回写与旧编码选择（`src/Extraction.cs`、`src/Patch.cs`、`src/Shell.xaml`、`scripts/Setup.cs`）**：
+  - `Extraction.DecodeText` / `EncodeText` 统一支持 `utf-16-le-bom`、`utf-16-be-bom`、`utf-8-bom`、`utf-8` 及显式严格 `cp932` / `gbk`（拒绝 UTF-32 并验证传统编码字节级无损往返）。
+  - `PatchFile` 与 `Build` / `Render` 逐文件记录并校验编码与原换行；当 `cp932`/`gbk` 无法表示译文字符（如简体字）时立即报错定位，**严禁静默替换为 `?`**。
+  - 在补丁面板新增「旧编码回退」下拉框（`自动严格` / `cp932（日文）` / `gbk（中文）`），解包 XP3 时仅追加白名单 `--legacy` 参数，直扫与手动导入同步生效。
+- **KAG 候选去噪与统计（`src/Extraction.cs`、`src/Patch.cs`、`src/ExtractPage.cs`）**：
+  - 提取与回写共用 `SplitKagParts`，新增 `IsKagDialogueCandidate` 过滤注释、资源路径、变量赋值、TJS 残片及纯标点/引号/省略号/数字，保留所有真实对白、假名与原始行号/`parts` 下标。
+  - `Summary` 汇总显示文件数、编码分布、原始候选数、过滤数与保留条目数。
+- **本轮验证通过（`v1.8.3`，隔离构建目录）**：
+  - `scripts/package.ps1`：`PASS`（`Setup` `2C57D523…` / `exe` `7180ABB3…` / `Portable` `24EF20A2…`）
+  - `tests/TestPatchRoundtrip.ps1 -Offline`：新增 `utf-16-le-bom` / `cp932` / KAG 去噪往返用例，全部 `PASS`
+  - `tests/TestExtraction.ps1`、`tests/TestApi.ps1`、`tests/TestLauncher.ps1`（断言 **1–76** + RapidOCR EN `99`/JA `100`，`Warm cache ms: 0.802453`）：全部 `PASS`
+  - **《三色绘恋》真实脚本实测（只读原目录，隔离解压）**：`203/203` 份 KS 往返 SHA256 与编码 100% 一致（`utf-16-le-bom: 201`, `cp932: 2`）；`data.xp3`（`Files=202`, `Raw=97432`, `Filtered=2630`, `Kept=94802`, `Errors=0`）、`append_animate.xp3`（`Files=1`, `Raw=679`, `Filtered=26`, `Kept=653`, `Errors=0`），合计 `Raw=98111` / `Filtered=2656` / `Kept=95455`。两份 `cp932` 文件已核实为日文插件/系统脚本（`plugin_kag/particle.ks` 与 `system/autolabel.ks`）。
+
+## `v1.8.2`（规划文档对齐、离线路线预检、延迟指标与 `HOOK` 验收脚本加固）
 
 - **规划文档对齐（`docs/ACCEPTANCE.md`、`docs/ROADMAP-2.md`）**：修正此前文档编号与实际 `v1.8.0`/`v1.8.1` 脱节的问题，归档已完成项，并落盘 Codex 只读勘查得出的 `v1.8.3`（《三色绘恋》明文 XP3 编码回写 + KAG 候选去噪）最小改动清单。
 - **离线路线预检与实时延迟（`src/Offline.cs`、`src/Live.cs`、`src/Translation.cs`）**：

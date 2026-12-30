@@ -8,7 +8,7 @@ using System.Collections.Generic;
 using System.Security.Cryptography;
 
 public class PatchFile {
- public string Name,Hash;
+ public string Name,Hash,Encoding;
  public Dictionary<string,string> Lines=new Dictionary<string,string>();
 }
 partial class App {
@@ -23,7 +23,7 @@ partial class App {
   return root;
  }
  static List<PatchFile> Build(string root,Extraction project){
-  var fresh=Extraction.Scan(root);
+  var fresh=Extraction.Scan(root,null,project.FileEncodings);
   var index=fresh.Rows.ToDictionary(r=>r.Location);
   var result=new Dictionary<string,PatchFile>();
   foreach(var row in project.Rows){
@@ -32,7 +32,8 @@ partial class App {
    if(String.IsNullOrWhiteSpace(row.Target)||Tokens(row.Target)!=Tokens(row.Text))throw new Exception("空译文或控制符不符："+row.Location);
    if(row.Text==row.Target)continue;
    string name=row.Location.Substring(0,row.Location.LastIndexOf(!fresh.Engine.StartsWith("RPG Maker")?':':'#'));
-   if(!result.ContainsKey(name))result[name]=new PatchFile{Name=name,Hash=Hash(File.ReadAllBytes(SafePath(root,name)))};
+   string enc;fresh.FileEncodings.TryGetValue(name,out enc);
+   if(!result.ContainsKey(name))result[name]=new PatchFile{Name=name,Hash=Hash(File.ReadAllBytes(SafePath(root,name))),Encoding=enc};
    result[name].Lines.Add(row.Location,row.Target);
   }
   if(result.Count==0)throw new Exception("没有可应用的改动。");
@@ -46,20 +47,29 @@ partial class App {
   var json=Json();
   bool ks=path.EndsWith(".ks",StringComparison.OrdinalIgnoreCase);
   bool script=ks||path.EndsWith(".rpy",StringComparison.OrdinalIgnoreCase);
-  var valid=new Extraction();valid.Read(path,item.Name,!script);
+  string encHint=item.Encoding=="cp932"||item.Encoding=="gbk"?item.Encoding:null;
+  string actualEnc;
+  var text=Extraction.DecodeText(bytes,encHint,out actualEnc);
+  if(!String.IsNullOrEmpty(item.Encoding)&&actualEnc!=item.Encoding)throw new IOException("文件编码不符："+item.Name+"（实际 "+actualEnc+"，预期 "+item.Encoding+"）");
+  var valid=new Extraction();valid.Read(path,item.Name,!script,encHint);
+  if(valid.Errors.Count>0)throw new IOException("无法读取源文件："+String.Join("; ",valid.Errors));
   var map=valid.Rows.ToDictionary(x=>x.Location);
-  bool bom=bytes.Length>=3&&bytes[0]==239&&bytes[1]==187&&bytes[2]==191;
-  var text=new UTF8Encoding(false,true).GetString(bytes,bom?3:0,bytes.Length-(bom?3:0));
   var lines=script?Regex.Split(text,@"(\r\n|\r|\n)"):null;
   var data=script?null:json.DeserializeObject(text);
   foreach(var pair in item.Lines){
-   var row=map[pair.Key];var value=pair.Value;
+   Segment row;
+   if(!map.TryGetValue(pair.Key,out row))throw new IOException("位置不存在或已被过滤："+pair.Key);
+   var value=pair.Value;
    if(String.IsNullOrWhiteSpace(value)||Tokens(row.Text)!=Tokens(value)||value.Contains("\0"))throw new IOException("格式不匹配："+pair.Key);
+   if(actualEnc=="cp932"||actualEnc=="gbk"){
+    try{Extraction.EncodeText(value,actualEnc);}
+    catch(EncoderFallbackException){throw new IOException("编码 "+actualEnc+" 无法表示译文字符，已中止以防变成问号："+pair.Key);}
+   }
    var pos=pair.Key.Substring(item.Name.Length+1);
    if(ks){
     var coords=pos.Split('.');
     int index=(int.Parse(coords[0])-1)*2, part=int.Parse(coords[1]);
-    var parts=Regex.Split(lines[index],@"(\[[^\[\]]*\])");
+    var parts=Extraction.SplitKagParts(lines[index]);
     if(value.IndexOfAny(new[]{'\n','\r','[',']'})>=0||";*@#".Contains(value.TrimStart()[0]))throw new IOException("KAG 特殊字符："+pair.Key);
     string original=parts[part];
     if(original.Trim()!=row.Text)throw new IOException("KAG 定位失败");
@@ -80,7 +90,9 @@ partial class App {
     else ((Dictionary<string,object>)node)[keys.Last()]=value;
    }
   }
-  return Encoding.UTF8.GetBytes((bom?"\uFEFF":"")+(script?String.Concat(lines):json.Serialize(data)));
+  string rendered=script?String.Concat(lines):json.Serialize(data);
+  try{return Extraction.EncodeText(rendered,actualEnc);}
+  catch(EncoderFallbackException){throw new IOException("编码 "+actualEnc+" 无法无损写回："+item.Name);}
  }
  static void Install(string root,List<PatchFile> items,bool restore){
   var changes=new Dictionary<string,byte[]>(StringComparer.OrdinalIgnoreCase);
@@ -146,10 +158,17 @@ partial class App {
   }catch(Exception){return "无法检查 XP3 目录，请确认 Python 3.12 和 py 已安装。";}
   finally{if(File.Exists(script))File.Delete(script);}
  }
+ static string SelectedLegacyEncoding(){
+  var cb=Get<System.Windows.Controls.ComboBox>("XpLegacy");
+  var item=cb!=null?cb.SelectedItem as System.Windows.Controls.ComboBoxItem:null;
+  string tag=item!=null?item.Tag as string:null;
+  return tag=="cp932"||tag=="gbk"?tag:null;
+ }
  static void Archive(bool pack){
   try{
    if(busy||IsListening||fetching||!Btn("Scan").IsEnabled)return;
    string source,target;
+   string legacy=pack?null:SelectedLegacyEncoding();
    if(pack){
     if(xpFolder==null)throw new IOException("请先提取 XP3 并在工作副本安装差异补丁。");
     var save=new Microsoft.Win32.SaveFileDialog{Filter="XP3|*.xp3",FileName="patch.xp3"};
@@ -165,10 +184,11 @@ partial class App {
    try{
     using(var s=typeof(App).Assembly.GetManifestResourceStream("xp3.py"))
     using(var f=new FileStream(script,FileMode.CreateNew))s.CopyTo(f);
-    var info=new System.Diagnostics.ProcessStartInfo("py.exe","-3.12 -I \""+script+"\" "+(pack?"pack":"extract")+" \""+source+"\" \""+target+"\""){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true};
+    string args="-3.12 -I \""+script+"\" "+(pack?"pack":"extract")+" \""+source+"\" \""+target+"\""+(!pack&&legacy!=null?" --legacy "+legacy:"");
+    var info=new System.Diagnostics.ProcessStartInfo("py.exe",args){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true};
     using(var proc=System.Diagnostics.Process.Start(info)){
      string err=proc.StandardError.ReadToEnd();proc.WaitForExit();
-     if(proc.ExitCode!=0)throw new IOException("支持标准未保护 UTF-8 或带 BOM 的 UTF-16 KS。混合编码请用 scripts/xp3.py 的 --legacy 选项。输出须为新文件。"+err.Trim().Split('\n').Last());
+     if(proc.ExitCode!=0)throw new IOException("支持标准未保护 UTF-8、带 BOM 的 UTF-16 或所选旧编码（cp932 / gbk）KS。请核对「旧编码回退」下拉选项。输出须为新文件。"+err.Trim().Split('\n').Last());
     }
    }finally{File.Delete(script);}
    if(pack)Say("已导出覆盖包，请在测试副本验证加载顺序。");

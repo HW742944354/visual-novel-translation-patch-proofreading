@@ -299,6 +299,31 @@ partial class App {
   }finally{p=oldP;}
   // Verify v1.8.2 offline preflight diagnostic differentiates unsupported directions cleanly
   if(!Offline.CheckRouteReady(3,3).Contains("暂不支持")||Offline.CheckRouteReady(2,0)==null)return 75;
+  // Verify v1.8.3 encoding round-trip (UTF-16LE BOM, cp932, strict unencodable rejection) & KAG candidate denoise
+  string encRoot=Path.Combine(Path.GetDirectoryName(file),"ks-enc");
+  Directory.CreateDirectory(Path.Combine(encRoot,"scenario"));
+  string u16Path=Path.Combine(encRoot,"scenario","u16.ks");
+  byte[] u16Orig=Extraction.EncodeText("#Hero\r\n...\r\n[font]早上好[r]……[p]\r\nbg.png\r\nfoo=bar\r\n//note\r\nvar x=1;\r\n","utf-16-le-bom");
+  File.WriteAllBytes(u16Path,u16Orig);
+  string jpPath=Path.Combine(encRoot,"scenario","jp.ks");
+  byte[] jpOrig=Extraction.EncodeText("#Hero\r\nこんにちは[p]\r\n","cp932");
+  File.WriteAllBytes(jpPath,jpOrig);
+  var autoScan=Extraction.Scan(encRoot);
+  if(autoScan.Errors.Count!=1||autoScan.Rows.Count!=1||autoScan.Rows[0].Location!=@"scenario\u16.ks:3.2"||autoScan.FilteredCandidates!=6)return 76;
+  var jpScan=Extraction.Scan(encRoot,"cp932");
+  if(jpScan.Errors.Count!=0||jpScan.Rows.Count!=2||jpScan.FileEncodings[@"scenario\u16.ks"]!="utf-16-le-bom"||jpScan.FileEncodings[@"scenario\jp.ks"]!="cp932")return 76;
+  foreach(var rr in jpScan.Rows)rr.Target=rr.Text;
+  var jpRow=jpScan.Rows.Find(rr=>rr.Location.EndsWith(@"jp.ks:2.0"));
+  jpRow.Target="おはよう";
+  var jpPatch=Build(encRoot,jpScan);
+  byte[] jpOut=Render(encRoot,jpPatch[0]);
+  string outEnc;
+  if(!Extraction.DecodeText(jpOut,"cp932",out outEnc).Contains("おはよう")||outEnc!="cp932")return 76;
+  jpRow.Target="这是简体字测试";
+  bool rejected=false;
+  try{Build(encRoot,jpScan);}catch(IOException ex){rejected=ex.Message.Contains("无法表示");}
+  if(!rejected)return 76;
+  if(Get<System.Windows.Controls.ComboBox>("XpLegacy")==null||Get<System.Windows.Controls.ComboBox>("XpLegacy").Items.Count!=3)return 76;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

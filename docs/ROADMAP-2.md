@@ -1,6 +1,6 @@
 ﻿# 1.8 至 2.0 路线图与实施方案
 
-当前基线：**`v1.8.2`**（分支 `longlong/saku-flow`）。严格遵循 [AGENTS.md](../AGENTS.md) 版本号红线：完整游戏实时翻译 + 真实明文原生补丁两主线全部通过并经用户同意前，严禁使用 `v2.0.0` 或任何 `2.x` 预发布号。
+当前基线：**`v1.8.3`**（分支 `longlong/saku-flow`）。严格遵循 [AGENTS.md](../AGENTS.md) 版本号红线：完整游戏实时翻译 + 真实明文原生补丁两主线全部通过并经用户同意前，严禁使用 `v2.0.0` 或任何 `2.x` 预发布号。
 
 参考设计：[LunaTranslator](https://github.com/HIllya51/LunaTranslator)（输入与翻译引擎分离）与 [Argos Translate](https://github.com/argosopentech/argos-translate)（SentencePiece + CTranslate2 CPU 推理，不打包权重）。
 
@@ -16,19 +16,15 @@
 - **最新实测（`Saku Saku` `197` 条）**：离线 `197/197`（`avg=89.7ms` / `p50=75ms` / `p90=146ms` / `max=1086ms`，`0` 丢角括号）；DeepSeek `Protocol=10` 抽样 `6/6`（`avg=2505.2ms` / `p90=2984ms`，发现 `1` 条丢角括号，已在提示词补充保真指令）。
 - **待用户实机配合**：还原最小化的《Saku Saku》窗口进入对白，运行 `tests/TestRealHook.ps1 -GameExe "F:\SteamLibrary\steamapps\common\Saku Saku\sakusaku.exe" -OutputDirectory "$env:LOCALAPPDATA\VNTranslate\hook-verify-182" -MinLines 5 -DurationSec 180 -Scene opening` 并手动推进 5 句。
 
-## `v1.8.3` 明文补丁闭环实施清单（《三色绘恋》· Codex 勘查结论）
+## `v1.8.3` 明文补丁基础设施闭环（已完成）
 
-`scripts/xp3.py` 已实现 UTF-16LE/BE BOM、`cp932`、`gbk` 元数据往返；最小工作量为**接通 UI + 补齐直扫保编码回写 + KAG 候选去噪**：
+- 已完成 `XpLegacy` 旧编码回退 UI（`自动严格` / `cp932` / `gbk`）、`Extraction.DecodeText`/`EncodeText` 严格保编码回写（禁静默 `?`）、`SplitKagParts` + `IsKagDialogueCandidate` 去噪与汇总统计。
+- 《三色绘恋》真实脚本只读验证通过：`203/203` 份 KS SHA256 与编码往返一致（`utf-16-le-bom: 201`, `cp932: 2`），`Raw=98111` / `Filtered=2656` / `Kept=95455` / `Errors=0`。
 
-| 优先级 | 文件与位置 | 具体最小改动 |
-| --- | --- | --- |
-| P0 | `src/Patch.cs:149–175`、`scripts/xp3.py:264–272` | `Archive(false)` 增加编码下拉（自动严格 / `cp932` / `gbk`），仅解包追加白名单参数 `--legacy cp932` / `--legacy gbk`（注意两份传统文件若分属不同编码需支持逐文件覆盖）。 |
-| P0 | `src/ExtractPage.cs:25–45`、`src/Extraction.cs:55,72–84,130–139` | 传入编码选择；统一按 BOM → 严格 UTF-8 → 指定传统编码解码并记录每文件实际编码。 |
-| P0 | `src/Patch.cs:10–12,25–39,47–53,83` | 为 `Render` / `Build` 增加每文件编码标识与严格写回（保留 BOM/原换行；**cp932 无法表示简体字时必须报错定位文件与行号，禁止静默 `?`**）。 |
-| P1 | `src/Extraction.cs:73–84`、`src/Patch.cs:59–67` | 新增 `IsKagDialogueCandidate` 过滤脚本残片/赋值/路径/纯控制符，保留短对白、假名与有效标点；提取与回写共用分段逻辑，保留原始行号与 `parts` 下标。 |
-| P1 | `src/ExtractPage.cs:42–45` | 汇总显示文件数、编码分布、原始候选数、过滤数、有效候选数、异常文件数。 |
+## `v1.8.4` 批处理离线翻译加速与《三色绘恋》其他语言补丁实机闭环（下一步）
 
-- **验收门槛**：203/203 份 KS 读取（201 UTF-16LE BOM + 2 传统编码）、未改脚本往返 SHA256 一致、98,111 候选去噪抽查无误删、隔离副本走通提取→续翻→校对→`.vnpatch`→XP3 回封→实机运行→卸载恢复原哈希。
+- 为 `src/mt_worker.py` 与 `src/Offline.cs` 增加 `translate_batch` 批量推理接口（按句保角括号与单句错误隔离），显著加速本地全剧情离线翻译。
+- 在隔离副本验证 `patch5.xp3`（覆盖包）加载优先级与字体字符集（`fontcharset`），为《三色绘恋》中文剧情生成完整其他语言补丁（如日文 `zh→ja` 或英文 `zh→en`），执行质量校验、实机关键流程验证与卸载回滚 SHA256 校验（严禁改动原 Steam 目录或提交游戏资源）。
 
 ## `v1.9.x` 与 `v2.0.0`
 

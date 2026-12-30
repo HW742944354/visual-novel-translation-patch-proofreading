@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -27,20 +28,24 @@ partial class App {
   var summary=Get<TextBlock>("Summary");
   summary.Text="正在读取本地资源…";summary.ToolTip=null;
   string report=null;
+  string legacy=SelectedLegacyEncoding();
   try{
    current=await Task.Run(delegate{
     if(scan){
      string root=folder??Path.GetDirectoryName(path);
-     var model=Extraction.Scan(root);
+     var model=Extraction.Scan(root,legacy);
      if(folder==null&&model.Engine.Contains("XP3"))report=InspectArchives(root);
      return model;
     }
     var result=new Extraction();
-    foreach(string f in files)result.Read(f,f,false);
+    foreach(string f in files)result.Read(f,f,false,legacy);
     return result;
    });
    grid.ItemsSource=current.Rows;
-   summary.Text=(folder!=null?folder+" / ":scan?Path.GetFileName(path)+"   /   ":"")+current.Engine+"    ·    "+current.Rows.Count+" 条"+
+   string encDist=current.FileEncodings.Count==0?"":String.Join(", ",current.FileEncodings.Values.GroupBy(x=>x).OrderByDescending(g=>g.Count()).Select(g=>g.Key+":"+g.Count()));
+   string stats=current.FilesScanned>0?"    ·    文件 "+current.FilesScanned+(encDist.Length>0?"（"+encDist+"）":""):"";
+   string noise=current.RawCandidates>0?"    ·    候选 "+current.RawCandidates+"（过滤 "+current.FilteredCandidates+"，保留 "+current.Rows.Count+"）":"";
+   summary.Text=(folder!=null?folder+" / ":scan?Path.GetFileName(path)+"   /   ":"")+current.Engine+"    ·    "+current.Rows.Count+" 条"+stats+noise+
     (current.Errors.Count>0?"    ·    "+current.Errors.Count+" 项异常，悬停查看":report!=null?"\n"+report:current.Rows.Count==0?"    ·    未发现可读对白，可手动导入源码":"");
    if(current.Errors.Count>0)summary.ToolTip=String.Join("\n",current.Errors);
    Btn("Export").IsEnabled=current.Rows.Count>0;

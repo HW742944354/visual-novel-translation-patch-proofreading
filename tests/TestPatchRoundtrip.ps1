@@ -45,3 +45,24 @@ foreach($type in 'work','rpg'){
  if((Get-FileHash $file).Hash -ne $hash){throw 'rollback'}
  "PASS $type"
 }
+# Test UTF-16LE BOM + cp932 strict writeback + KAG denoise preserving original line/part indices
+$encDir=Join-Path $root 'kag-enc'
+New-Item -ItemType Directory -Path "$encDir\scenario"|Out-Null
+$u16Bytes=[Extraction]::EncodeText("#Hero`r`n......`r`n[font]Hello[r]World[p]`r`nvar a=1;`r`n",'utf-16-le-bom')
+[IO.File]::WriteAllBytes("$encDir\scenario\u16.ks",$u16Bytes)
+$cpBytes=[Extraction]::EncodeText("#Hero`r`nおはよう[p]`r`n",'cp932')
+[IO.File]::WriteAllBytes("$encDir\scenario\jp.ks",$cpBytes)
+$u16Hash=(Get-FileHash "$encDir\scenario\u16.ks").Hash
+$scan=[Extraction]::Scan($encDir,'cp932')
+if($scan.Errors.Count -ne 0 -or $scan.Rows.Count -ne 3 -or $scan.FilteredCandidates -ne 2){throw "kag-enc scan $($scan.Rows.Count)/$($scan.FilteredCandidates)"}
+if($scan.FileEncodings['scenario\u16.ks'] -ne 'utf-16-le-bom' -or $scan.FileEncodings['scenario\jp.ks'] -ne 'cp932'){throw 'kag-enc labels'}
+foreach($r in $scan.Rows){$r.Target=$r.Text}
+($scan.Rows | Where-Object {$_.Location -eq 'scenario\u16.ks:3.2'}).Target='你好'
+($scan.Rows | Where-Object {$_.Location -eq 'scenario\u16.ks:3.4'}).Target='世界'
+$ep=$app.GetMethod('Build',$flags).Invoke($null,@([string]$encDir,$scan))
+$app.GetMethod('Install',$flags).Invoke($null,@([string]$encDir,$ep,$false))
+$rawAfter=[IO.File]::ReadAllBytes("$encDir\scenario\u16.ks")
+if($rawAfter[0] -ne 0xFF -or $rawAfter[1] -ne 0xFE){throw 'utf16 bom lost'}
+$app.GetMethod('Install',$flags).Invoke($null,@([string]$encDir,$ep,$true))
+if((Get-FileHash "$encDir\scenario\u16.ks").Hash -ne $u16Hash){throw 'u16 rollback'}
+'PASS utf16-le-bom/cp932/denoise roundtrip'

@@ -21,7 +21,73 @@ public class Extraction {
  public string Engine="通用文件";
  public List<Segment> Rows=new List<Segment>();
  public List<string> Errors=new List<string>();
+ public Dictionary<string,string> FileEncodings=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+ public int FilesScanned,RawCandidates,FilteredCandidates;
  static readonly Encoding Utf=new UTF8Encoding(false,true);
+ static Encoding StrictLegacy(string label){
+  if(label=="cp932")return Encoding.GetEncoding(932,EncoderFallback.ExceptionFallback,DecoderFallback.ExceptionFallback);
+  if(label=="gbk")return Encoding.GetEncoding(936,EncoderFallback.ExceptionFallback,DecoderFallback.ExceptionFallback);
+  throw new IOException("不支持的传统编码："+label);
+ }
+ public static string DecodeText(byte[] raw,string legacy,out string encodingLabel){
+  if(raw.Length>=4&&((raw[0]==0xFF&&raw[1]==0xFE&&raw[2]==0x00&&raw[3]==0x00)||(raw[0]==0x00&&raw[1]==0x00&&raw[2]==0xFE&&raw[3]==0xFF)))
+   throw new IOException("不支持 UTF-32 脚本");
+  if(raw.Length>=2&&raw[0]==0xFF&&raw[1]==0xFE){
+   encodingLabel="utf-16-le-bom";
+   return new UnicodeEncoding(false,false,true).GetString(raw,2,raw.Length-2);
+  }
+  if(raw.Length>=2&&raw[0]==0xFE&&raw[1]==0xFF){
+   encodingLabel="utf-16-be-bom";
+   return new UnicodeEncoding(true,false,true).GetString(raw,2,raw.Length-2);
+  }
+  if(raw.Length>=3&&raw[0]==0xEF&&raw[1]==0xBB&&raw[2]==0xBF){
+   encodingLabel="utf-8-bom";
+   return Utf.GetString(raw,3,raw.Length-3);
+  }
+  try{
+   encodingLabel="utf-8";
+   return Utf.GetString(raw);
+  }catch(DecoderFallbackException){
+   if(legacy!="cp932"&&legacy!="gbk")throw new IOException("编码不明确，请先选择传统编码（cp932 或 gbk）");
+   var enc=StrictLegacy(legacy);
+   string text=enc.GetString(raw);
+   byte[] check=enc.GetBytes(text);
+   bool same=check.Length==raw.Length;
+   for(int i=0;same&&i<raw.Length;i++)if(check[i]!=raw[i])same=false;
+   if(!same)throw new IOException("传统编码 "+legacy+" 无法无损往返");
+   encodingLabel=legacy;
+   return text;
+  }
+ }
+ public static byte[] EncodeText(string text,string encodingLabel){
+  if(String.IsNullOrEmpty(encodingLabel)||encodingLabel=="utf-8")return Utf.GetBytes(text);
+  if(encodingLabel=="utf-8-bom"){
+   var body=Utf.GetBytes(text);var outBytes=new byte[body.Length+3];
+   outBytes[0]=0xEF;outBytes[1]=0xBB;outBytes[2]=0xBF;Buffer.BlockCopy(body,0,outBytes,3,body.Length);return outBytes;
+  }
+  if(encodingLabel=="utf-16-le-bom"){
+   var body=new UnicodeEncoding(false,false,true).GetBytes(text);var outBytes=new byte[body.Length+2];
+   outBytes[0]=0xFF;outBytes[1]=0xFE;Buffer.BlockCopy(body,0,outBytes,2,body.Length);return outBytes;
+  }
+  if(encodingLabel=="utf-16-be-bom"){
+   var body=new UnicodeEncoding(true,false,true).GetBytes(text);var outBytes=new byte[body.Length+2];
+   outBytes[0]=0xFE;outBytes[1]=0xFF;Buffer.BlockCopy(body,0,outBytes,2,body.Length);return outBytes;
+  }
+  return StrictLegacy(encodingLabel).GetBytes(text);
+ }
+ public static string[] SplitKagParts(string raw){return Regex.Split(raw,@"(\[[^\[\]]*\])");}
+ public static bool IsKagDialogueCandidate(string seg){
+  if(String.IsNullOrWhiteSpace(seg))return false;
+  string s=seg.Trim();
+  if(s.IndexOfAny(new[]{'[',']'})>=0)return false;
+  if(s.StartsWith("//"))return false;
+  if(Regex.IsMatch(s,@"^(?:\./|\.\./)?[\w/\\-]+\.(?:png|jpg|jpeg|bmp|tlg|ogg|wav|mp3|mpg|wmv|ks|tjs|csv|txt|ttf|otf)$",RegexOptions.IgnoreCase))return false;
+  if(Regex.IsMatch(s,@"^[a-zA-Z_][\w.]*\s*=\s*.+"))return false;
+  if(Regex.IsMatch(s,@"\b(?:var|function|return|if|else|for|while|tf\.|f\.|sf\.|kag\.|mp\.)")&&Regex.IsMatch(s,@"[{}=;]"))return false;
+  // Keep any line containing real linguistic letters/CJK/kana/hangul; drop pure punctuation, quotes, ellipses, and numbers.
+  return Regex.IsMatch(s,@"[\p{L}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]");
+ }
+ public static string[] SplitLines(string text){return Regex.Split(text,@"\r\n|\r|\n");}
  public static readonly Regex Speech=new Regex(@"^\s*(?:(?<who>[a-zA-Z_]\w*(?:\s+[\w.-]+)*|""(?:\\.|[^""\\])*"")\s+)?(?<q>[""'])(?<line>(?:\\.|(?!\k<q>)[^\\])*)\k<q>\s*(?<choice>(?:if\s+[^:]+)?:)?\s*(?:#.*)?$",RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
  static object Field(Obj o,string key){object v;return o!=null&&o.TryGetValue(key,out v)?v:null;}
  void Add(string id,string role,string text){
@@ -52,16 +118,23 @@ public class Extraction {
    }
   }
  }
- public void Read(string path,string name,bool rpg){
+ public void Read(string path,string name,bool rpg){Read(path,name,rpg,null);}
+ public void Read(string path,string name,bool rpg,string legacy){
   int before=Rows.Count;
+  FilesScanned++;
   try{
    if(new FileInfo(path).Length>32*1024*1024)throw new IOException("超过单文件 32 MB 限制");
    string ext=Path.GetExtension(path).ToLowerInvariant();
    if(ext==".json"){
     var json=new JavaScriptSerializer{MaxJsonLength=Int32.MaxValue};
-    Walk(json.DeserializeObject(File.ReadAllText(path,Utf)),name+"#",rpg);
+    string enc;string text=DecodeText(File.ReadAllBytes(path),legacy,out enc);
+    FileEncodings[name]=enc;
+    Walk(json.DeserializeObject(text),name+"#",rpg);
    }else if(ext==".csv"){
-    using(var csv=new TextFieldParser(path,Utf,true)){
+    string enc;string text=DecodeText(File.ReadAllBytes(path),legacy,out enc);
+    FileEncodings[name]=enc;
+    using(var sr=new StringReader(text))
+    using(var csv=new TextFieldParser(sr)){
      csv.SetDelimiters(",");csv.TrimWhiteSpace=false;
      int row=0;
      while(!csv.EndOfData){
@@ -70,23 +143,31 @@ public class Extraction {
      }
     }
    }else if(ext==".ks"){
+    string enc;string text=DecodeText(File.ReadAllBytes(path),legacy,out enc);
+    FileEncodings[name]=enc;
     string speaker="旁白";int n=0;bool script=false;
-    foreach(var raw in File.ReadLines(path,Utf)){
+    foreach(var raw in SplitLines(text)){
      n++;var line=raw.Trim();
      if(Regex.IsMatch(line,@"^(\[|@)(iscript|html|macro)\b"))script=true;
      if(Regex.IsMatch(line,@"^(\[|@)(endscript|endhtml|endmacro)\b")){script=false;continue;}
      if(script||line==""||";*@".IndexOf(line[0])>=0)continue;
      if(line.StartsWith("#")){speaker=line.Substring(1).Split(':')[0];continue;}
      if(Regex.IsMatch(raw,@"\[(?:iscript|macro|html)\b",RegexOptions.IgnoreCase))continue;
-     var parts=Regex.Split(raw,@"(\[[^\[\]]*\])");
+     var parts=SplitKagParts(raw);
      for(int i=0;i<parts.Length;i+=2){
       if(parts[i].IndexOfAny(new[]{'[',']'})>=0)continue;
-      Add(name+":"+n+"."+i,speaker,parts[i].Trim());
+      string trimmed=parts[i].Trim();
+      if(trimmed.Length==0)continue;
+      RawCandidates++;
+      if(!IsKagDialogueCandidate(trimmed)){FilteredCandidates++;continue;}
+      Add(name+":"+n+"."+i,speaker,trimmed);
      }
     }
    }else if(ext==".txt"||ext==".rpy"){
+    string enc;string text=DecodeText(File.ReadAllBytes(path),legacy,out enc);
+    FileEncodings[name]=enc;
     int n=0;
-    foreach(string line in File.ReadLines(path,Utf)){
+    foreach(string line in SplitLines(text)){
      string id=name+":"+(++n);
      if(ext==".txt"){Add(id,"文本",line);continue;}
      var m=Speech.Match(line);
@@ -98,10 +179,17 @@ public class Extraction {
    }else throw new IOException("格式不支持");
   }catch(Exception e){Rows.RemoveRange(before,Rows.Count-before);Errors.Add(name+" · "+e.Message);}
  }
+ static string PickLegacy(string name,string legacy,Dictionary<string,string> overrides){
+  string v;
+  if(overrides!=null&&overrides.TryGetValue(name,out v)&&(v=="cp932"||v=="gbk"))return v;
+  return legacy=="cp932"||legacy=="gbk"?legacy:null;
+ }
  public static bool IsXp3(string root){
   return File.Exists(Path.Combine(root,"data.xp3"))&&(File.Exists(Path.Combine(root,"plugin","KAGParserEx.dll"))||File.Exists(Path.Combine(root,"patch.xp3")));
  }
- public static Extraction Scan(string root){
+ public static Extraction Scan(string root){return Scan(root,null,null);}
+ public static Extraction Scan(string root,string legacy){return Scan(root,legacy,null);}
+ public static Extraction Scan(string root,string legacy,Dictionary<string,string> overrides){
   var result=new Extraction{Engine="未识别"};
   string game=Path.Combine(root,"game");
   string catalog=Path.Combine(game,"vntranslate_lines.vnt");
@@ -136,7 +224,8 @@ public class Extraction {
     if((File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0)continue;
     foreach(var child in Directory.GetDirectories(directory))dirs.Push(child);
     foreach(var ks in Directory.GetFiles(directory,"*.ks")){
-     result.Engine="TyranoScript / KAG";result.Read(ks,ks.Substring(root.Length+1),false);
+     string rel=ks.Substring(root.Length+1);
+     result.Engine="TyranoScript / KAG";result.Read(ks,rel,false,PickLegacy(rel,legacy,overrides));
     }
    }
    }
@@ -151,7 +240,10 @@ public class Extraction {
     foreach(string path in Directory.GetFiles(dir)){
      string ext=Path.GetExtension(path).ToLowerInvariant();
      if(ext==".rpy"||ext==".rpyc"||ext==".rpa")result.Engine="Ren'Py";
-     if(ext==".rpy"&&Path.GetFileName(path)!="vntranslate_bridge.rpy")result.Read(path,path.Substring(root.Length+1),false);
+     if(ext==".rpy"&&Path.GetFileName(path)!="vntranslate_bridge.rpy"){
+      string rel=path.Substring(root.Length+1);
+      result.Read(path,rel,false,PickLegacy(rel,legacy,overrides));
+     }
     }
    }
   }
