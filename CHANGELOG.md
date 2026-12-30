@@ -12,7 +12,8 @@
   - `tests/TestOffline.ps1`：`PASS`（`mode=3` 英中、`mode=4` 日→英→中均输出自然中文）。
   - `tests/TestSakuPair.ps1`（0 在线调用）：`Total 150 / Chinese 150 / Review 0 / ElapsedMs 9352`（约 `62 ms/句`）。
   - `tests/TestApi.ps1`、`tests/TestExtraction.ps1`、`tests/TestLauncher.ps1`（断言 1–67 + Tesseract 中/英/日 + RapidOCR EN `99` / JA `100`）、`tests/TestPatchRoundtrip.ps1 -Offline`（合成）全部 `PASS`；退出后 `mt_worker` 无残留进程。
-- **`v1.7.1` 收口修复（响应 Codex CLI `gpt-6.3-astra` 两轮只读复核）**：
+- **`v1.7.1` 收口修复（响应 Codex CLI `gpt-6.3-astra` 三轮只读复核）**：
+  - **N1 / N2 说话人回归修复（`src/Live.cs`）**：将 `CancelSpeakerRequest()` 从正文 `CancelLiveRequest()` 拆分（仅在暂停/停止/切协议时取消，避免 HOOK 模式下刚启动的姓名翻译被正文取消）；仅在 `p.Protocol >= 3 && liveProfile.Protocol < 3` 时拦截在线姓名快照，保留合法离线姓名翻译。
   - **R1 协议 1/2 实时流路由回归修复（`src/Translation.cs`、`src/App.cs`、`tests/TestApi.ps1`）**：恢复 `RequestStream` 中 `config.Protocol != 0` 转交 `Request()`（避免 Claude/Gemini 误入 OpenAI SSE 接口），并新增 `TestApi.ps1` 对 Claude/Gemini 流式路由的回归断言。
   - **C1 / C2 离线隔离硬阻断（`src/Translation.cs`、`src/Live.cs`、`src/FastMt.cs`、`src/ReviewPatch.cs`）**：保存设置切换协议/地址/模型时自动停止旧监听、失效 `liveProfile`、取消独立 `speakerCts`/`fastCts` 在途请求、清空旧快译显示与缓存；`Request`、`RequestStream` 及 `FastMt` 主/备请求前均二次校验 `IsOfflineMode`，`CompareLine` 在本地翻译返回后重核协议/地址/模型。
   - **A1–A3 离线引擎加固（`src/Offline.cs`、`src/mt_worker.py`）**：`Stop(forceFirst)` 使用 `Interlocked.Exchange` 并发保护，异常路径先执行 `taskkill /PID ... /T /F` 再关闭管道以防阻塞，正常退出 400ms 限时关闭管道；统一 linked `CancellationTokenSource(60000)` 覆盖 `WriteLineAsync` + `FlushAsync` + `ReadLineAsync`；`mt_worker.py` 捕获全部依赖初始化异常、将 Base64/JSON 解析错误归类为 `BAD_REQUEST`、输出纯 ASCII JSON 及 `U+E000..U+F8FF`/`U+FFFD` 乱码拦截，且 C# 端同步二次校验 `HasBadGlyph`（已知 Argos `en_zh-1_9` 会把 `Good evening.`/`Good night.` 误译为含 `U+E6DD` 乱码）。

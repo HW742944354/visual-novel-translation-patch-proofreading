@@ -5,16 +5,16 @@
 
 - **代码策略**：保留既有真实代码修复（显式来源选择、离线隔离、XP3 索引清点、双候选校对等），仅将产品/界面/安装包/文档版本号从 `2.0.0-preview.4` 回调至 **`1.7.1`**，并将 `scripts/install-mt.ps1` 补入 `VNTranslate-Portable.zip`。
 - **关键环境修复**：已将 `Argos` 离线翻译组件 `mt\`（533.2 MB，`ctranslate2 4.6.0` / `sentencepiece 0.2.1`，双模型 SHA256 校验通过）从 Codex MSIX `LocalCache` 同步至用户真实 `%LOCALAPPDATA%\VNTranslate\mt\`。
-- **`v1.7.1` 已验证（2026-12-30，本机隔离目录构建 · 含两轮 Codex CLI 复核整改）**：
-  - 已修复：R1 协议 1/2 实时流路由回归（恢复 `config.Protocol != 0` 转交 `Request()`，补 Claude/Gemini 流式路由回归断言）、C1/C2 离线切换硬隔离（`Configure` 自动停监听 + 独立 `speakerCts`/`fastCts` + `Request`/`RequestStream`/`FastMt` 主备全拦截 + `CompareLine` 复核）、A1–A3 `Interlocked.Exchange` 并发保护 + 异常先 `taskkill /T` 再关管道 + 全程 60s 超时 + 全异常依赖检测 + `BAD_REQUEST` 归类 + ASCII JSON/UTF-8 编码 + Python/C# 双端乱码拦截、B2 工具与 venv 位数/`pip` 预检 + `.part` 校验后覆盖 + `.bak-*` 失败回滚、E1/E2 严格断言（`-MinExpected 150`、精确异常类型、3 路并发防串句、重启零残留）。
-  - `scripts/package.ps1`：`PASS`（SHA256：`Setup` `CFDCC265…` / `exe` `AA111B40…` / `Portable` `9AC02DE0…`）
+- **`v1.7.1` 已验证（2026-12-30，本机隔离目录构建 · 含三轮 Codex CLI 复核整改）**：
+  - 已修复：N1/N2（拆分 `CancelSpeakerRequest()` 防 HOOK 误取消 + 放行合法离线姓名翻译）、R1 协议 1/2 实时流路由回归（恢复 `config.Protocol != 0` 转交 `Request()`，补 Claude/Gemini 流式路由回归断言）、C1/C2 离线切换硬隔离（`Configure` 自动停监听 + 独立 `speakerCts`/`fastCts` + `Request`/`RequestStream`/`FastMt` 主备全拦截 + `CompareLine` 复核）、A1–A3 `Interlocked.Exchange` 并发保护 + 异常先 `taskkill /T` 再关管道 + 全程 60s 超时 + 全异常依赖检测 + `BAD_REQUEST` 归类 + ASCII JSON/UTF-8 编码 + Python/C# 双端乱码拦截、B2 工具与 venv 位数/`pip` 预检 + `.part` 校验后覆盖 + `.bak-*` 失败回滚、E1/E2 严格断言（`-MinExpected 150`、精确异常类型、3 路并发防串句、重启零残留）。
+  - `scripts/package.ps1`：`PASS`（SHA256：`Setup` `18C12650…` / `exe` `95E88C23…` / `Portable` `3722998F…`）
   - `tests/TestApi.ps1`（含 Claude/Gemini 流式路由回归）：`PASS`
   - `tests/TestOffline.ps1`（7 项严格检查 + 并发防串句 + 重启零残留）：`PASS`
-  - `tests/TestSakuPair.ps1`（`-MinExpected 150` 严格零容忍，0 在线请求）：`Total 150 / Expected 150 / Skipped 0 / Chinese 150 / Review 0 / ElapsedMs 10690`
+  - `tests/TestSakuPair.ps1`（`-MinExpected 150` 严格零容忍，0 在线请求）：`Total 150 / Expected 150 / Skipped 0 / Chinese 150 / Review 0 / ElapsedMs 10251`
   - `tests/TestExtraction.ps1`、`tests/TestLauncher.ps1`（断言 1–68 + OCR）、`tests/TestPatchRoundtrip.ps1 -Offline`（合成）：全部 `PASS`
   - 已知模型局限：Argos `en_zh-1_9` 会把 `Good evening.` / `Good night.` 误输出为含 `U+E6DD` 的乱码，现已由双端 `INVALID_OUTPUT` 主动拦截提示复核（未命中 Saku 150 行）。
 - **待按顺序逐步确认（未完成不得跳号）**：
-  1. `v1.7.1` 收口：已在代码侧完成两轮 Codex CLI 复核整改（R1/C1/C2/A1-A3/B2/E1-E2）；尚待完成用户桌面手动手测（离线冷启、断网推理、缺包提示）。
+  1. `v1.7.1` 收口：已在代码侧完成三轮 Codex CLI 复核整改（N1/N2/R1/C1/C2/A1-A3/B2/E1-E2）；尚待完成用户桌面手动手测（离线冷启、断网推理、缺包提示）。
   2. `v1.7.2`：《Saku Saku》实机 OCR 与 HOOK 分别跑通连续正文、姓名、切换、暂停与重启（`tests/TestRealHook.ps1` 推进 3–5 句，不拿旧工程/OCR 冒充 HOOK）。
   3. `v1.7.3`：多场景逐句对照译质与延迟统计，修复后复测同一段。
   4. `v1.8.x`：清点受保护资源 + 获授权明文真实游戏完成完整回填、安装、关键流程运行与哈希回滚。

@@ -150,9 +150,8 @@ partial class App {
  }
  static async void TranslateSpeakerAsync(string name,int id){
   try{
-   if(liveProfile==null||id!=epoch||p.Protocol>=3)return;
+   if(liveProfile==null||id!=epoch||(p.Protocol>=3&&liveProfile.Protocol<3))return;
    var snap=liveProfile;
-   if(snap.Protocol<3&&p.Protocol>=3)return;
    var old=speakerCts;if(old!=null){try{old.Cancel();}catch{}try{old.Dispose();}catch{}}
    var local=new CancellationTokenSource();speakerCts=local;
    var prof=snap.TranslationProfile("将以下视觉小说角色姓名译为固定、自然的简体中文译名（只输出中文姓名本身，如 Yuma=悠马、Yuri=由梨，不要标点、符号、解释或括号）。");
@@ -167,13 +166,15 @@ partial class App {
    if(String.Equals(currentSpeakerSrc,name,StringComparison.OrdinalIgnoreCase)){currentSpeakerTarget=zh;Display();}
   }catch{}
  }
+ static void CancelSpeakerRequest(){
+  var sOld=speakerCts;speakerCts=null;
+  if(sOld!=null){try{sOld.Cancel();}catch{}try{sOld.Dispose();}catch{}}
+ }
  static void CancelLiveRequest(){
   var old=liveCts;liveCts=null;inflightText=null;
   if(old!=null){try{old.Cancel();}catch{}try{old.Dispose();}catch{}}
   var fOld=fastCts;fastCts=null;
   if(fOld!=null){try{fOld.Cancel();}catch{}try{fOld.Dispose();}catch{}}
-  var sOld=speakerCts;speakerCts=null;
-  if(sOld!=null){try{sOld.Cancel();}catch{}try{sOld.Dispose();}catch{}}
  }
  static void UpdateModelBadge(){
   if(w==null)return;
@@ -192,7 +193,7 @@ partial class App {
  static void TogglePause(){
   if(!IsListening)return;
   paused=!paused;lastSig=null;lastOcrSig=null;stableTicks=0;movingTicks=0;candidate=null;candidateConf=0;
-  if(paused)CancelLiveRequest();
+  if(paused){CancelLiveRequest();CancelSpeakerRequest();}
   Btn("PauseWatch").Content=paused?"继续监听":"暂停监听";
   LiveStatus(paused?"已暂停监听（不抓图、不请求模型）":"继续监听 · 等待对白…");
   UpdateModelBadge();
@@ -201,7 +202,7 @@ partial class App {
   hookListening=false;hookDebounce.Stop();
   pendingHookText="";pendingHookSpeaker="";
   if(IsHookMode)HookEngine.Stop();
-  CancelLiveRequest();FlushSession();
+  CancelLiveRequest();CancelSpeakerRequest();FlushSession();
   sessionGame=null;candidate=null;candidateConf=0;transientErrors=0;paused=false;lastSig=null;lastOcrSig=null;stableTicks=0;movingTicks=0;
   watcher.Stop();epoch++;last="";recentLines.Clear();ResetSpeaker();
   Btn("Watch").Content="开始监听";
