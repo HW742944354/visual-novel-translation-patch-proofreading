@@ -1,7 +1,24 @@
 ﻿> [!CAUTION]
-> **重要原则纠偏（2026-12-30 · 全体协作者必读）**：当前分支中出现的 `2.0.0-preview.1`–`2.0.0-preview.4` 属于**未达成 `v2.0.0` 双主线验收前的提前大版本跨越**（仅保留历史记录，不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；下次迭代/发版必须回到 **`v1.x.y`** 序列（建议从 **`v1.9.x`** 接续）。
+> **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 龙龙、猫猫、鱼鱼 · Saku 连续采集阶段
+# 当前基线：`v1.7.1`（`longlong/saku-flow`）
+
+- **代码策略**：保留既有真实代码修复（显式来源选择、离线隔离、XP3 索引清点、双候选校对等），仅将产品/界面/安装包/文档版本号从 `2.0.0-preview.4` 回调至 **`1.7.1`**，并将 `scripts/install-mt.ps1` 补入 `VNTranslate-Portable.zip`。
+- **关键环境修复**：已将 `Argos` 离线翻译组件 `mt\`（533.2 MB，`ctranslate2 4.6.0` / `sentencepiece 0.2.1`，双模型 SHA256 校验通过）从 Codex MSIX `LocalCache` 同步至用户真实 `%LOCALAPPDATA%\VNTranslate\mt\`。
+- **`v1.7.1` 已验证（2026-12-30，本机隔离目录构建）**：
+  - `scripts/package.ps1`：`PASS`（SHA256：`Setup` `43B35356…` / `exe` `6F3F1A45…` / `Portable` `39264255…`）
+  - `tests/TestOffline.ps1`：`PASS`（`mode=3` 英中、`mode=4` 日→英→中均输出中文，退出无残留 `mt_worker` 进程）
+  - `tests/TestSakuPair.ps1`（0 在线请求）：`Total 150 / Chinese 150 / Review 0 / ElapsedMs 9352`
+  - `tests/TestApi.ps1`、`tests/TestExtraction.ps1`、`tests/TestLauncher.ps1`（断言 1–67 + OCR）、`tests/TestPatchRoundtrip.ps1 -Offline`（合成）：全部 `PASS`
+- **待按顺序逐步确认（未完成不得跳号）**：
+  1. `v1.7.1` 收口：在真实用户桌面手动确认离线模式冷启、断网推理、缺包提示（以及是否需要 `taskkill /T` 清理 `Offline.cs` 子进程）。
+  2. `v1.7.2`：《Saku Saku》实机 OCR 与 HOOK 分别跑通连续正文、姓名、切换、暂停与重启（`tests/TestRealHook.ps1` 推进 3–5 句，不拿旧工程/OCR 冒充 HOOK）。
+  3. `v1.7.3`：多场景逐句对照译质与延迟统计，修复后复测同一段。
+  4. `v1.8.x`：清点受保护资源 + 获授权明文真实游戏完成完整回填、安装、关键流程运行与哈希回滚。
+  5. `v1.9.x`：双路真实候选、整部游戏全程验收与质量回归；全部通过且用户确认后方可升 `v2.0.0`。
+
+---
+# 龙龙、猫猫、鱼鱼 · Saku 连续采集阶段（历史记录）
 
 基于 5bbfa05，开发分支 longlong/saku-flow。先读 docs/SURVEY.md。龙龙协调与复核，猫猫负责 HOOK 验收和编码兼容，鱼鱼负责候选对齐。CLI 无写权限时输出补丁供审核，无需更改权限设置。
 

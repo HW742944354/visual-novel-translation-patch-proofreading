@@ -1,4 +1,4 @@
-﻿# VNTranslate 2.0 预览版
+﻿# VNTranslate 1.7.1（逐版本验收中）
 
 Windows 10/11 x64。解压到独立目录，运行 VNTranslate.exe。配置、对白与模型位于 %LOCALAPPDATA%\VNTranslate。请保护本地记录。
 
