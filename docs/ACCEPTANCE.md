@@ -20,7 +20,7 @@
 | **`v1.8.3` 明文补丁基础设施（《三色绘恋》）** | 猫猫 / Codex | **已完成（编码/去噪/往返）**：已接通 `XpLegacy` 选择、`DecodeText`/`EncodeText` 严格保编码回写（禁静默 `?`）、`IsKagDialogueCandidate` 去噪与统计；实测 `203/203` 份 KS SHA256 与编码往返一致（`utf-16-le-bom: 201`, `cp932: 2`），`Raw=98111` / `Filtered=2656` / `Kept=95455` / `Errors=0`。`TestLauncher` 1–76 与 `TestPatchRoundtrip -Offline` 通过。 |
 | **`v1.8.4` 离线批处理加速与补丁管线** | 龙龙 / 猫猫 | **已完成（引擎与管线）**：`mt_worker.py`/`Offline.cs`/`Batch.cs` 接入 `ctranslate2` `translate_batch` 批量推理与单句隔离，新增 `scripts/build-offline-patch.ps1` 无头补丁管线；`TestOffline`（含 `zh-ja`/`zh-en` 批处理、129 条跨分块）、`TestLauncher` 1–76、`TestPatchRoundtrip -Offline` 及合成双 XP3 续跑回滚均通过。 |
 | **`v1.8.5` 《三色绘恋》序章日文补丁与说话人修复** | 龙龙 / 猫猫 | **已完成（序章 `97.87%`）**：修复 `【角色名】` 误转 ASCII `[Name]`，序章 `zh→ja` 达 **`1,241 / 1,268`（`VALIDATION=0`、`INVALID_OUTPUT=27`、`sanitized=0`）**；已生成 `.vnpatch`（`B13D97B9…`）+ `patch5.xp3`（`7BE890EB…`）并写入隔离副本 `F:\VNTranslate_Sanse_Ja_Test` 拉起游戏。**待用户点开序章目视确认日文字体/对话/存读档渲染。** |
-| **`v1.8.6` 《三色绘恋》全主线其他语言补丁与回滚** | 龙龙 / 猫猫 | **待启动**：确认序章实机显示正常后，扩展至 `chapter1`–`chapter5w` 及 `side_chapter_winter.ks`（合计约 `46,461` 条，排除 `*_en/`），完成全量 `.vnpatch` + `patch5.xp3` 与卸载回滚哈希验收。 |
+| **v1.8.6 主线分片与回滚** | 龙龙 / 鱼鱼 | 主线八个范围共 46,403 条，实际改译 45,364 条（97.76%），1,039 条原文回退或未变。未纳入 *_en/。81 个 KS 的改译位置逐条回读一致。隔离工作区 204 个文件、独立游戏副本 371 个文件分别通过卸载前后 SHA256 清单对照。未进行游戏内字体、对话、选项和存读档验收。 |
 | **`v1.9.0–v1.9.1` 工作台与反向工程文件** | 龙龙 / 鱼鱼 | **待启动**：非默认方向独立 `dialogues/<hash>.<pair>.vnproj` 持久化；校对台内嵌并排双候选对比面板；`FastMt` SQLite 持久化；按需轻量增强（Backlog/正则预处理/TTS）。 |
 | **`v1.9.2–v1.9.3` 全程验收与问题回归** | 鱼鱼 / 猫猫 | **待启动**：《Saku Saku》开场至结局覆盖（场景、分支、存读档、锁定术语）+ 《三色绘恋》隔离副本补丁全流程验证；问题单逐条复测。 |
 | **`v2.0.0` 正式里程碑** | 三方复核 + 用户确认 | 上述两条真实主线全部通过，新装/升级/精简便携包复核完毕并获用户明确同意后才打标签。 |

@@ -1,6 +1,6 @@
 ﻿# 1.8 至 2.0 路线图与实施方案
 
-当前基线：**`v1.8.5`**（分支 `longlong/saku-flow`）。严格遵循 [AGENTS.md](../AGENTS.md) 版本号红线：完整游戏实时翻译 + 真实明文原生补丁两主线全部通过并经用户同意前，严禁使用 `v2.0.0` 或任何 `2.x` 预发布号。
+当前基线：**`v1.8.6`**（分支 `longlong/saku-flow`）。严格遵循 [AGENTS.md](../AGENTS.md) 版本号红线：完整游戏实时翻译 + 真实明文原生补丁两主线全部通过并经用户同意前，严禁使用 `v2.0.0` 或任何 `2.x` 预发布号。
 
 参考设计：[LunaTranslator](https://github.com/HIllya51/LunaTranslator)（输入与翻译引擎分离）与 [Argos Translate](https://github.com/argosopentech/argos-translate)（SentencePiece + CTranslate2 CPU 推理，不打包权重）。
 
@@ -30,10 +30,9 @@
 
 - 修复行首 `【角色名】` 被 Argos 误转为 `[Name]` 的问题，增加 `VN_MT_THREADS` 与 `-CheckpointEvery`；序章 `zh→ja` 覆盖率由 **`92.27%` → `97.87%`**（`1,241 / 1,268`，`VALIDATION` `72 → 0`），生成 `patch5.xp3`（`7BE890EB…`）并在隔离硬链接副本 `F:\VNTranslate_Sanse_Ja_Test` 成功拉起游戏。
 
-## `v1.8.6` 全主线章节补丁构建、画面实测与回滚核验（下一步）
+## v1.8.6 全主线构建与回滚
 
-- 由用户先在 `F:\VNTranslate_Sanse_Ja_Test` 点开序章确认日文字体渲染与对话/选项/存读档显示正常，以及还原《Saku Saku》窗口完成 `v1.8.2` `TestRealHook.ps1` 5 句连续验收。
-- 使用 `scripts/build-offline-patch.ps1` 按章分片并行跑完其余纯中文主线章节（`scenario/chapter1/`–`chapter5w/`、`scenario/side_chapter_winter.ks`，约 `45,193` 条；建议 4 路并行约 25 分钟），汇总生成全量 `.vnpatch` + `patch5.xp3` 并完成卸载回滚 SHA256 核验。
+主线八个范围共 46,403 条，实际改译 45,364 条（97.76%），1,039 条原文回退或未变。未纳入 *_en/。81 个 KS 的改译位置逐条回读一致。隔离工作区 204 个文件、独立游戏副本 371 个文件分别通过卸载前后 SHA256 清单对照。未进行游戏内字体、对话、选项和存读档验收。 详见 [构建与实测](MAINLINE.md)。
 
 ## `v1.9.x` 与 `v2.0.0`
 

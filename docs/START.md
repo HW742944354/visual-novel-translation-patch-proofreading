@@ -1,4 +1,4 @@
-﻿# VNTranslate 1.8.2（逐版本验收中）
+﻿# VNTranslate 1.8.6（逐版本验收中）
 
 Windows 10/11 x64。请将程序安装到 `%LOCALAPPDATA%\Programs\VNTranslate` 或解压便携包到桌面/普通目录后运行 `VNTranslate.exe`（勿在受沙盒保护的仓库 `dist\` 目录直接启动，否则可能因低完整性级别无法写入配置与缓存）。配置、对白与模型位于 `%LOCALAPPDATA%\VNTranslate`。请保护本地记录。
 

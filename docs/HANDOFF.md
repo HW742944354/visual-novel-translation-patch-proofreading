@@ -1,7 +1,15 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线：`v1.8.5`（`longlong/saku-flow`）
+# 当前基线 v1.8.6 · longlong/saku-flow
+
+主线八个范围共 46,403 条，实际改译 45,364 条（97.76%），1,039 条原文回退或未变。未纳入 *_en/。81 个 KS 的改译位置逐条回读一致。隔离工作区 204 个文件、独立游戏副本 371 个文件分别通过卸载前后 SHA256 清单对照。未进行游戏内字体、对话、选项和存读档验收。
+
+- 本机产物目录 F:\VNTranslate_Sanse_Ja_186，含 mainline.vnpatch、patch5.xp3、report.json、rollback.json。TestGame 是独立文件副本，未复制存档，覆盖包卸载后保留。旧序章测试副本未改动。严禁将产物、工作区与原文提交。
+- 隔离构建及分章断点在 %LOCALAPPDATA%\VNTranslate\sanse-ja-186。软件已更新到 %LOCALAPPDATA%\Programs\VNTranslate。四路分章与回滚见 docs/MAINLINE.md。
+- 用户确认尚未验证日文显示，Saku 暂缓。下次先在独立副本进行实机验收，核对实际加载路径。Saku 还原并进入对白后再运行 TestRealHook.ps1。鱼鱼独立复核计数、续跑和验收范围，猫猫上次五小时额度不足 10%，先查额度再分派。
+
+## v1.8.5 交接归档
 
 - **《三色绘恋》`【角色名】` 防误转修复、序章 97.87% 日文补丁与离线批处理（2026-12-30，`v1.8.3` → `v1.8.5`）**：
   - **`v1.8.3`（`53bae9a`）**：`XpLegacy` 旧编码回退 UI（`自动严格` / `cp932` / `gbk`）、`Extraction.DecodeText`/`EncodeText` 严格保编码回写（禁静默 `?`）、`SplitKagParts` + `IsKagDialogueCandidate` 去噪与统计；实测《三色绘恋》`203/203` 份 KS 往返 SHA256 与编码 100% 一致（`utf-16-le-bom: 201`, `cp932: 2`），`Raw=98111` / `Filtered=2656` / `Kept=95455` / `Errors=0`。

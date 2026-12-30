@@ -1,4 +1,4 @@
-param(
+﻿param(
  [Parameter(Mandatory)][string]$VnExe,
  [Parameter(Mandatory)][string[]]$Xp3Paths,
  [ValidateSet('auto','cp932','gbk')][string]$Legacy='auto',
@@ -97,7 +97,8 @@ if([IO.File]::Exists($checkpoint)){
  foreach($row in $project.Rows){
   $old=$byLocation[$row.Location]
   if(!$old -or !$old.Text.Equals($row.Text)){throw 'Checkpoint source mismatch'}
-  $row.Target=$old.Target
+  # A fallback to unchanged source is not proof of successful translation.
+  $row.Target=if(!$old.Locked -and $old.Target -ceq $old.Text){$null}else{$old.Target}
   $row.Locked=$old.Locked
   $row.History=$old.History
  }

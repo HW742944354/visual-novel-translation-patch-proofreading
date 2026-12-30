@@ -135,6 +135,26 @@ static class Offline {
    if(!allDone){foreach(var pr in procs){try{TerminateProcess(pr,true);}catch{}}}
   };
  }
+ // Parallel chapter builds must never truncate another process's running worker.
+ static string PublishWorker(){
+  Directory.CreateDirectory(root);
+  var assembly=typeof(Offline).Assembly;
+  var name="mt_worker_"+assembly.ManifestModule.ModuleVersionId.ToString("N")+".py";
+  var path=Path.Combine(root,name);
+  var tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+  byte[] bytes;
+  using(var s=assembly.GetManifestResourceStream("mt_worker.py"))
+  using(var data=new MemoryStream()){s.CopyTo(data);bytes=data.ToArray();}
+  try{
+   if(!File.Exists(path)){
+    File.WriteAllBytes(tmp,bytes);
+    try{File.Move(tmp,path);}catch(IOException){if(!File.Exists(path))throw;}
+   }
+   if(!System.Linq.Enumerable.SequenceEqual(bytes,File.ReadAllBytes(path)))
+    throw new IOException("离线工作脚本校验失败。");
+   return name;
+  }finally{if(File.Exists(tmp))File.Delete(tmp);}
+ }
  static string Extract(string name){
   Directory.CreateDirectory(root);
   string path=Path.Combine(root,name);
@@ -233,8 +253,8 @@ static class Offline {
     Stop(true);
     var exe=Path.Combine(root,@"runtime\Scripts\python.exe");
     if(!File.Exists(exe))throw new Exception("请先在翻译设置安装离线翻译包。");
-    Extract("mt_worker.py");
-    worker=Process.Start(new ProcessStartInfo(exe,"-I -X utf8 -u mt_worker.py"){WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=new System.Text.UTF8Encoding(false)});
+    string script=PublishWorker();
+    worker=Process.Start(new ProcessStartInfo(exe,"-I -X utf8 -u "+script){WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=new System.Text.UTF8Encoding(false)});
     if(worker==null)throw new IOException("无法启动离线翻译进程。");
    }
    var data=Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(json.Serialize(request)));
