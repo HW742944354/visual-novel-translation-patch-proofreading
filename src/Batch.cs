@@ -129,7 +129,9 @@ partial class App {
     if(model==null||model.Rows==null||model.Rows.Any(x=>x==null||x.Text==null||x.Location==null||x.History==null))throw new Exception("工程格式无效");
     if(sessionFile!=null&&String.Equals(d.FileName,sessionFile,StringComparison.OrdinalIgnoreCase))ClearSession();
     focus=null;proof.ItemsSource=null;
-    current=model;projectFile=d.FileName;grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=true;ProgressInfo("已打开");
+    current=model;projectFile=d.FileName;grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=true;
+    TryRestoreWorkbench(d.FileName);
+    ProgressInfo(String.IsNullOrEmpty(xpFolder)?"已打开":"已打开（补丁工作台）");
    }catch(Exception e){Say(e.Message);}
   };
   Btn("Terms").Click+=delegate{

@@ -359,6 +359,51 @@ partial class App {
   if(!(HookEngine.ScoreThread(tK1)>HookEngine.ScoreThread(tEto)&&HookEngine.ScoreThread(tEto)>HookEngine.ScoreThread(tK2)&&HookEngine.ScoreThread(tK2)>HookEngine.ScoreThread(tGep)))return 79;
   var parsedK1=HookEngine.ParseLine("[8:AB80:5240D0:52A905:16:KiriKiri1:HW-4*14:-4*0@1240D0:sakusaku.exe] 「「TThheerree''ss  aa  nnaaggggiinngg  qquueessttiioonn..」」");
   if(parsedK1==null||parsedK1.LastText!="「There's a nagging question.」"||parsedK1.Key!="KiriKiri1|HW-4*14:-4*0@1240D0:sakusaku.exe|52A905")return 79;
+  // Verify v1.9.0 PatchWorkbench filters, meta safety, backfill hash/source checks, and per-direction journals
+  if(!PatchWorkbench.ContainsScOnly("这是测试")||PatchWorkbench.ContainsScOnly("文芷の物語")||PatchWorkbench.ContainsScOnly("日本語テスト"))return 80;
+  if(!PatchWorkbench.IsHanOnly("漢字表現")||PatchWorkbench.IsHanOnly("かな漢字")||PatchWorkbench.IsHanOnly("Hello"))return 80;
+  if(!PatchWorkbench.HasPunctMismatch("「你好？」","「こんにちは。」")||!PatchWorkbench.HasPunctMismatch("【甲】乙","乙")||PatchWorkbench.HasPunctMismatch("「你好？」","「こんにちは？」"))return 80;
+  var wbSegSame=new Segment{Location="s:1",Text="ABC",Target="ABC",History=new System.Collections.Generic.List<string>()};
+  var wbSegSc=new Segment{Location="s:2",Text="你好",Target="这是测试",Locked=true,History=new System.Collections.Generic.List<string>{"旧"}};
+  var wbSegEmpty=new Segment{Location="s:3",Text="早安",Target="",History=new System.Collections.Generic.List<string>()};
+  if(!PatchWorkbench.FilterMatch(wbSegSame,4,Issue)||!PatchWorkbench.FilterMatch(wbSegSc,5,Issue)||!PatchWorkbench.FilterMatch(wbSegSc,2,Issue)||!PatchWorkbench.FilterMatch(wbSegSc,9,Issue)||!PatchWorkbench.FilterMatch(wbSegEmpty,3,Issue))return 80;
+  if(PatchWorkbench.FilterMatch(wbSegSc,1,Issue)||PatchWorkbench.FilterMatch(wbSegSame,3,Issue))return 80;
+  string wbRoot=Path.Combine(Path.GetDirectoryName(file),"wb-test");
+  string wbWork=Path.Combine(wbRoot,"extracted");
+  Directory.CreateDirectory(Path.Combine(wbWork,"scenario"));
+  string wbKs=Path.Combine(wbWork,"scenario","t.ks");
+  byte[] wbBytes=Extraction.EncodeText("早安[p]\r\n晚安[p]\r\n","utf-16-le-bom");
+  File.WriteAllBytes(wbKs,wbBytes);
+  string wbProjPath=Path.Combine(wbRoot,"project.vnproj");
+  var wbModel=Extraction.Scan(wbWork);
+  var wbPatchItems=new System.Collections.Generic.List<PatchFile>{
+   new PatchFile{Name=@"scenario\t.ks",Hash=App.HashBytes(wbBytes),Encoding="utf-16-le-bom",Lines=new System.Collections.Generic.Dictionary<string,string>{{@"scenario\t.ks:1.0","おはよう"}}}
+  };
+  var wbBf=PatchWorkbench.BackfillFromPatch(wbWork,wbModel,wbPatchItems);
+  if(wbBf.Matched!=1||wbBf.HashMismatch!=0||wbModel.Rows[0].Target!="おはよう")return 80;
+  var wbBadHash=new System.Collections.Generic.List<PatchFile>{
+   new PatchFile{Name=@"scenario\t.ks",Hash="BADHASH",Encoding="utf-16-le-bom",Lines=new System.Collections.Generic.Dictionary<string,string>{{@"scenario\t.ks:2.0","こんばんは"}}}
+  };
+  var wbBfBad=PatchWorkbench.BackfillFromPatch(wbWork,wbModel,wbBadHash);
+  if(wbBfBad.Matched!=0||wbBfBad.HashMismatch!=1||!String.IsNullOrEmpty(wbModel.Rows[1].Target))return 80;
+  var wbCrossFile=new System.Collections.Generic.List<PatchFile>{
+   new PatchFile{Name=@"scenario\t.ks",Hash=App.HashBytes(wbBytes),Encoding="utf-16-le-bom",Lines=new System.Collections.Generic.Dictionary<string,string>{{@"scenario\other.ks:2.0","injected"}}}
+  };
+  var wbBfCross=PatchWorkbench.BackfillFromPatch(wbWork,wbModel,wbCrossFile);
+  if(wbBfCross.Matched!=0||wbBfCross.SourceMismatch!=1)return 80;
+  if(PatchWorkbench.FilterMatch(wbSegEmpty,8,Issue))return 80;
+  PatchWorkbench.SaveMeta(wbProjPath,new WorkbenchMeta{Version=1,ProjectId=wbModel.Id,XpFolder=wbWork,LegacyEncoding="auto"});
+  string wbErr;
+  var wbLoaded=PatchWorkbench.LoadMeta(wbProjPath,wbModel.Id,out wbErr);
+  if(wbLoaded==null||!String.Equals(wbLoaded.XpFolder,wbWork,StringComparison.OrdinalIgnoreCase))return 80;
+  if(PatchWorkbench.LoadMeta(wbProjPath,"WRONG_ID",out wbErr)!=null||wbErr=="")return 80;
+  PatchWorkbench.SaveMeta(wbProjPath,new WorkbenchMeta{Version=1,ProjectId=wbModel.Id,XpFolder=Path.GetPathRoot(wbRoot),LegacyEncoding="auto"});
+  if(PatchWorkbench.LoadMeta(wbProjPath,wbModel.Id,out wbErr)!=null||wbErr=="")return 80;
+  string jDef=JournalFileFor("saku.exe",2,0);
+  string jJa=JournalFileFor("saku.exe",3,2);
+  string jEn=JournalFileFor("saku.exe",3,1);
+  if(jDef==jJa||jJa==jEn||!jJa.EndsWith(".zh-ja.vnproj")||!jEn.EndsWith(".zh-en.vnproj")||jDef.EndsWith(".en-zh.vnproj"))return 80;
+  if(Get<System.Windows.Controls.ComboBox>("ProofFilter")==null||Get<System.Windows.Controls.ComboBox>("ProofFilter").Items.Count!=10)return 80;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

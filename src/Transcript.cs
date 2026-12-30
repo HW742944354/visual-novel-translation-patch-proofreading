@@ -7,7 +7,7 @@ using System.Windows.Controls;
 
 partial class App {
  static Extraction session;
- static string sessionFile,sessionKey;
+ static string sessionFile,sessionKey,sessionDirTag="";
  static bool sessionDirty;
  static DateTime nextSessionFlush,lastStoreUtc;
  static bool IsPrefixContinuation(string prev,string next){
@@ -27,8 +27,21 @@ partial class App {
  static string LibraryKey(string path){
   return Hash(Encoding.UTF8.GetBytes(path.ToUpperInvariant())).Replace('/','_').Replace('+','-').TrimEnd('=');
  }
+ static string DirectionTag(int srcLang,int dstLang){
+  if(Lang.IsDefaultToZh(srcLang,dstLang))return "";
+  string pair=Lang.PairKey(srcLang,dstLang);
+  if(!System.Text.RegularExpressions.Regex.IsMatch(pair,@"^[a-z]{2,3}-[a-z]{2,3}$"))
+   throw new ArgumentException("无效的语言方向键："+pair);
+  return pair;
+ }
  static string JournalFile(string path){
-  return Path.Combine(Path.GetDirectoryName(file),"dialogues",LibraryKey(path)+".vnproj");
+  return JournalFileFor(path,p.SourceLang,p.TargetLang);
+ }
+ static string JournalFileFor(string path,int srcLang,int dstLang){
+  string baseKey=LibraryKey(path);
+  string dir=Path.Combine(Path.GetDirectoryName(file),"dialogues");
+  string tag=DirectionTag(srcLang,dstLang);
+  return Path.Combine(dir,tag==""?(baseKey+".vnproj"):(baseKey+"."+tag+".vnproj"));
  }
  static void SaveSessionTerm(string key,string value){
   if(String.IsNullOrWhiteSpace(key)||String.IsNullOrWhiteSpace(value))return;
@@ -65,7 +78,7 @@ partial class App {
  }
  static void ClearSession(){
   FlushSession();
-  session=null;sessionFile=null;sessionKey=null;sessionDirty=false;JournalStatus();
+  session=null;sessionFile=null;sessionKey=null;sessionDirTag="";sessionDirty=false;JournalStatus();
  }
  static void LoadJournal(string path){
   string target=JournalFile(path);
@@ -77,16 +90,14 @@ partial class App {
    Btn("Export").IsEnabled=false;Get<TextBlock>("Summary").Text="结束监听后，点击「校对游戏记录」查看。";
   }
   var model=File.Exists(target)?Json().Deserialize<Extraction>(File.ReadAllText(target)):
-   new Extraction{Engine="窗口对白 · "+Path.GetFileNameWithoutExtension(path)};
+   new Extraction{Engine="窗口对白 · "+Path.GetFileNameWithoutExtension(path)+(Lang.IsDefaultToZh(p.SourceLang,p.TargetLang)?"":" · "+Lang.PairKey(p.SourceLang,p.TargetLang))};
   if(model==null||model.Rows==null||model.Rows.Any(x=>x==null||x.History==null||x.Text==null||x.Location==null))throw new IOException("记录格式无效。");
-  session=model;sessionFile=target;sessionKey=path;
-  if(Lang.IsDefaultToZh(p.SourceLang,p.TargetLang)){
-   bool isLlm=IsLlmProtocol(p.Protocol);
-   foreach(var r in model.Rows.Where(x=>!String.IsNullOrWhiteSpace(x.Target)).OrderBy(x=>x.Locked)){
-    // Never let old unlocked offline/MT rows poison LLM live translation cache after switching back to DeepSeek/OpenAI
-    if(isLlm&&!r.Locked&&Memory.IsMtCached(Database,r.Text,r.Target))continue;
-    liveMemory[r.Text]=r.Target;canonicalKeys.Add(r.Text);
-   }
+  session=model;sessionFile=target;sessionKey=path;sessionDirTag=DirectionTag(p.SourceLang,p.TargetLang);
+  bool isLlm=IsLlmProtocol(p.Protocol);
+  foreach(var r in model.Rows.Where(x=>!String.IsNullOrWhiteSpace(x.Target)).OrderBy(x=>x.Locked)){
+   // Never let old unlocked offline/MT rows poison LLM live translation cache after switching back to DeepSeek/OpenAI
+   if(isLlm&&!r.Locked&&Memory.IsMtCached(Database,r.Text,r.Target))continue;
+   liveMemory[r.Text]=r.Target;canonicalKeys.Add(r.Text);
   }
   JournalStatus();
  }
@@ -100,7 +111,7 @@ partial class App {
  static bool StoreLine(string source,string target,bool manual,out string lockedTarget){
   lockedTarget=null;
   if(session==null||!(IsBound||IsHookMode)||sessionKey!=boundGame)return true;
-  if(!Lang.IsDefaultToZh(p.SourceLang,p.TargetLang))return true;
+  if(sessionDirTag!=DirectionTag(p.SourceLang,p.TargetLang))return true;
   if(current!=null&&String.Equals(projectFile,sessionFile,StringComparison.OrdinalIgnoreCase))throw new IOException("该游戏记录正在校对工作台打开，请先切换工程或重新开始监听。");
   var row=session.Rows.LastOrDefault(x=>x.Text==source);
   if(row!=null&&row.Locked){lockedTarget=row.Target;LiveStatus("该译文已锁定，请到校对工作台解锁。");return false;}
@@ -140,7 +151,7 @@ partial class App {
  static void OpenRecordedLines(string game){
   try{
    string path=JournalFile(game);
-   if(!File.Exists(path)){Say("暂无游戏记录，请先用 OCR 或 HOOK 记录对白。");return;}
+   if(!File.Exists(path)){Say(Lang.IsDefaultToZh(p.SourceLang,p.TargetLang)?"暂无游戏记录，请先用 OCR 或 HOOK 记录对白。":"当前方向（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"）暂无游戏记录，请先监听记录对白。");return;}
    Flush();
    if(current!=null&&current.Rows.Count>0&&!Ready())return;
    var saved=Json().Deserialize<Extraction>(File.ReadAllText(path));

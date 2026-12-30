@@ -31,8 +31,15 @@ partial class App {
   if(current==null)return;
   Flush();focus=null;
   var q=Box("Query").Text;
-  proof.ItemsSource=current.Rows.Where(r=>(Get<CheckBox>("OnlyOpen").IsChecked!=true||!r.Locked)&&
+  var cb=Get<ComboBox>("ProofFilter");
+  int mode=cb!=null?cb.SelectedIndex:0;
+  bool onlyOpen=Get<CheckBox>("OnlyOpen").IsChecked==true;
+  var list=current.Rows.Where(r=>(!onlyOpen||!r.Locked)&&
+   PatchWorkbench.FilterMatch(r,mode,Issue)&&
    String.Join(" ",r.Text,r.Role,r.Location,r.Target).IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0).ToList();
+  proof.ItemsSource=list;
+  var cnt=Get<TextBlock>("ProofCount");
+  if(cnt!=null)cnt.Text="显示 "+list.Count+" / "+current.Rows.Count+(String.IsNullOrEmpty(xpFolder)?"":" · 已绑 XP3 工作副本");
   proof.SelectedIndex=proof.Items.Count>0?0:-1;ShowProof();
  }
  static string Tokens(string s){
@@ -80,12 +87,15 @@ partial class App {
  static void SetupProof(){
   Btn("AuditSpeakers").Click+=delegate{try{AuditSpeakers();}catch(Exception e){Say(e.Message);}};
   Btn("AuditFonts").Click+=delegate{try{AuditFonts();}catch(Exception e){Say(e.Message);}};
+  Btn("ImportPatchWork").Click+=delegate{ImportPatchWorkbench();};
+  Btn("RebuildPatch").Click+=delegate{RebuildPatchWorkbench();};
+  var pf=Get<ComboBox>("ProofFilter");if(pf!=null)pf.SelectionChanged+=delegate{if(current!=null)FilterProof();};
   Btn("ExportLockedMap").Click+=delegate{ExportLockedMap();};
   Btn("LoadAlignedCandidates").Click+=delegate{LoadAlignedCandidates();};
   Btn("CompareLine").Click+=delegate{CompareLine();};
   Btn("SetSub").Click+=delegate{Flush();SubtitleAction(false);};
   Btn("UnsetSub").Click+=delegate{SubtitleAction(true);};
-  proof=Get<DataGrid>("ProofGrid");Btn("ResetList").Click+=delegate{Box("Query").Clear();Get<CheckBox>("OnlyOpen").IsChecked=false;FilterProof();};
+  proof=Get<DataGrid>("ProofGrid");Btn("ResetList").Click+=delegate{Box("Query").Clear();Get<CheckBox>("OnlyOpen").IsChecked=false;var cb=Get<ComboBox>("ProofFilter");if(cb!=null)cb.SelectedIndex=0;FilterProof();};
   proof.SelectionChanged+=delegate{Flush();ShowProof();};
   Box("ProofText").LostFocus+=delegate{Flush();if(focus!=null){Checkpoint();proof.Items.Refresh();}};
   Box("Query").TextChanged+=delegate{FilterProof();};

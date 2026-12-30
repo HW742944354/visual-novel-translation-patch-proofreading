@@ -215,7 +215,16 @@ partial class App {
   if((IsBound||IsHookMode)&&!String.IsNullOrEmpty(boundGame))next.MemoryScope=LibraryKey(boundGame);
   liveProfile=next;
   string flushWarn="";
-  try{FlushSession();}catch(Exception e){flushWarn="（记录落盘失败："+e.Message+"）";}
+  try{
+   FlushSession();
+   if((IsBound||IsHookMode)&&!String.IsNullOrEmpty(boundGame)&&!String.IsNullOrEmpty(sessionFile)){
+    string wantFile=JournalFile(boundGame);
+    if(!String.Equals(sessionFile,wantFile,StringComparison.OrdinalIgnoreCase)){
+     ClearSession();
+     LoadJournal(boundGame);
+    }
+   }
+  }catch(Exception e){flushWarn="（记录落盘/切换失败："+e.Message+"）";}
   UpdateModelBadge();
   string label=ProtocolShortLabel(p.Protocol);
   LiveStatus("已无感热切至 "+label+flushWarn+(paused?"（当前已暂停，点「继续监听」恢复）":" · 保持监听中，等待新对白…"));

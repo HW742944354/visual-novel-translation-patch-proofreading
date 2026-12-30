@@ -22,14 +22,19 @@ partial class App {
   }
   return root;
  }
- static List<PatchFile> Build(string root,Extraction project){
+ static List<PatchFile> Build(string root,Extraction project){return BuildEx(root,project,false);}
+ static List<PatchFile> BuildEx(string root,Extraction project,bool skipEmpty){
   var fresh=Extraction.Scan(root,null,project.FileEncodings);
   var index=fresh.Rows.ToDictionary(r=>r.Location);
   var result=new Dictionary<string,PatchFile>();
   foreach(var row in project.Rows){
    Segment original;
    if(!index.TryGetValue(row.Location,out original)||original.Text!=row.Text)throw new Exception("版本或位置不符："+row.Location);
-   if(String.IsNullOrWhiteSpace(row.Target)||Tokens(row.Target)!=Tokens(row.Text))throw new Exception("空译文或控制符不符："+row.Location);
+   if(String.IsNullOrWhiteSpace(row.Target)){
+    if(skipEmpty)continue;
+    throw new Exception("空译文或控制符不符："+row.Location);
+   }
+   if(Tokens(row.Target)!=Tokens(row.Text))throw new Exception("空译文或控制符不符："+row.Location);
    if(row.Text==row.Target)continue;
    string name=row.Location.Substring(0,row.Location.LastIndexOf(!fresh.Engine.StartsWith("RPG Maker")?':':'#'));
    string enc;fresh.FileEncodings.TryGetValue(name,out enc);

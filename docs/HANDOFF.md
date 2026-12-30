@@ -1,7 +1,16 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v1.8.11 · longlong/saku-flow
+# 当前基线 v1.9.0 · longlong/saku-flow
+
+## 2026-12-30 20:38 猫猫 & 龙龙完成 `v1.9.0` 一体化补丁工作台与非默认方向独立记录
+
+- **协同审查**：龙龙（`gpt-6.3-astra`）完成 5 项设计审查与 3 项代码 diff 阻断审查（跨文件回填绑定校验、三产物发布回滚、`ProjectId` 与工作副本标记校验、导出深拷贝与严格 `DirectionTag`），全部修复并通过断言 **80** 回归。
+- **核心交付**：新增 `src/PatchWorkbench.cs`（多 XP3 + `.vnpatch` 导入、`<project>.workbench.json` 恢复、10 项筛选 `ProofFilter`、一键隔离重打包扁平 `patchN.xp3` + 回读 SHA256 对账 + 无原文 `report.json`）；`src/Transcript.cs` / `src/Live.cs` 落地 `dialogues/<hash>.<pair>.vnproj` 独立记录与 `sessionDirTag` 防串写。
+- **验证**：《三色绘恋》真实双 XP3 + `mainline.vnpatch` 端到端回填 `46,392/46,392`（零异常），扁平重打包 `81/81` 回读 SHA256 **`F43CD65DCE6D94DD64375A3EC00E902ED570A023C34E9C404BB44F9D39DD2D16`** 与 `v1.8.8` 实机验证包字节完全一致；`TestSakuPair` **`227/227 Review 0`**（`HOOK/000219–227` 证实 `v1.8.11` 零吞字母、角色切换精准）。
+- **下一步**：`v1.9.1`（内嵌并排双候选对比面板、`FastMt` SQLite 持久化、Backlog/正则预处理/TTS）；随后进入 `v1.9.2–v1.9.3` 双主线全程验收。
+
+# 上一基线 v1.8.11 · longlong/saku-flow
 
 ## 2026-12-30 20:18 猫猫实机抓包修复（`KiriKiri1` 无损线程与 2×/3×/4× 回显折叠）
 

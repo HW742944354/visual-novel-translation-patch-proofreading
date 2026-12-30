@@ -3,7 +3,22 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.8.11`（当前 · 修复 `sakusaku.exe` KiriKiri2 双写字母/省略号丢失：广义 2×/3×/4× 回显折叠与无损 `KiriKiri1` 线程优选）
+## `v1.9.0`（当前 · 一体化补丁人工精修工作台 + 非默认语言方向独立记录）
+
+- **一体化补丁人工精修工作台（`src/PatchWorkbench.cs`、`src/Proof.cs`、`src/Batch.cs`、`src/Patch.cs`、`src/Shell.xaml`）**：
+  - 新增「**导入补丁工作台**」：在 GUI 内多选源 `.xp3`（如 `data.xp3` + `append_animate.xp3`）并可选载入已有 `.vnpatch`，复用 `XpLegacy` 编码回退，在隔离新目录提取合并、显式拒绝同名冲突并保留 `scenario-encodings.json`；回填严格要求位置、文件 SHA256 与唯一键三匹配。
+  - 新增旁路 `<project>.workbench.json`（按不可信输入处理：`Version==1`、大小限制、规范路径限制在工程目录或本机数据目录内、逐级拒绝重解析点），下次「打开工程」自动恢复关联工作副本。
+  - 新增 `ProofFilter` **10 项筛选**（`全部` / `未锁定` / `已锁定` / `缺译文` / `同文未改` / `含简中独有字` / `纯汉字` / `疑问/标点差异` / `控制符/质量异常` / `有修改历史`）与显示计数 `ProofCount`。`含简中独有字` 采用 249 个经 `iso2022_jp` 校验的非 JIS 常用简中独有字，避免误伤日文汉字与角色名（如 `芷`/`縐`）。
+  - 新增「**导出更新补丁**」：切换/导出前强制 `Flush()` + `Checkpoint()`，始终基于完整工程调用 `BuildEx(workDir, project, true)`（跳过未译空行，严格校验全部非空译文控制符与编码往返），复制至临时隔离目录 `Install` → `xp3.py pack --flat` → **回读解包逐文件 SHA256 对账**，全部通过后才创建新产物（`patch.vnpatch` + `patchN.xp3` + 无原文白名单 `report.json`）。
+  - 保留原有 `Build(root, project)` 与 `JournalFile(path)` 单签名，确保既有反射测试 100% 兼容。
+- **非默认语言方向独立记录（`src/Transcript.cs`、`src/Live.cs`）**：
+  - 新增 `JournalFileFor(path, srcLang, dstLang)`：默认方向保持 `dialogues/<hash>.vnproj`，非默认方向使用白名单 `pairKey` 隔离为 `dialogues/<hash>.<pairKey>.vnproj`（如 `.zh-ja.vnproj` / `.zh-en.vnproj`）。
+  - 解除 `StoreLine`/`LoadJournal`/`PrepareLive` 对非默认方向的硬跳过限制，新增 `sessionDirTag` 防串写校验；`HotSwitchLiveProfile` 切换方向时先落盘再清空内存并重载对应记录。
+- **真实《三色绘恋》端到端验证**：
+  - 读取 Steam 原版 `data.xp3` + `append_animate.xp3`（只读，`cp932`）与 `mainline.vnpatch`（只读）导入隔离目录：`203` 份脚本（`utf-16-le-bom:201, cp932:2`）、`95,455` 条（过滤 `2,656`），回填 **`46,392 / 46,392`（`hashMismatch=0 / missingLoc=0 / srcMismatch=0 / ambiguous=0`）**；筛选检出 `缺译文: 49,063`、`纯汉字: 1,187`、`疑问/标点差异: 5,127`；重打包扁平 `patch5.xp3` **`81/81` 回读校验通过**，产物 SHA256 **`F43CD65DCE6D94DD64375A3EC00E902ED570A023C34E9C404BB44F9D39DD2D16`** 与 `v1.8.8` 实机已验证包字节级完全一致。
+- **协作者审查**：已由龙龙（`gpt-6.3-astra`）完成设计审查（5 项）与代码 diff 审查（3 项阻断：跨文件回填绑定校验、三产物发布失败回滚、`workbench.json` `ProjectId` 与工作副本目录标记校验，外加导出前深拷贝与严格 `DirectionTag`）；全部修复并写入断言 **80** 复验通过。
+
+## `v1.8.11`（修复 `sakusaku.exe` KiriKiri2 双写字母/省略号丢失：广义 2×/3×/4× 回显折叠与无损 `KiriKiri1` 线程优选）
 
 - **实机抓包根因定位（`sakusaku.exe` `TVP(KIRIKIRI) 2.31` 对比 6 条实时 Textractor 线程）**：
   - `GetTextExtentPoint32W`（`5251CA`）与 **`KiriKiri2`（`52C313`）两条线程本身都会吞掉连续双写字母与省略号**（`nagging`→`naging`、`slipped`→`sliped`、`looks`→`loks`、`really`→`realy`、`telling`→`teling`、`...`→`.`），且 `KiriKiri2` 还会截断说话人（`Yuri「`→`i「`、`Yuma「`→`a「`）。

@@ -13,7 +13,7 @@
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#0C1522" Width="186" Padding="12,26"><DockPanel>
 <StackPanel DockPanel.Dock="Top" Margin="12,0,0,30"><TextBlock FontSize="22" FontWeight="Bold"><Run Foreground="#5CD6F3">VN</Run>Translate</TextBlock><TextBlock Foreground="#738CA8" Margin="0,6" FontSize="12">视觉小说翻译助手</TextBlock></StackPanel>
-<TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.8.11</TextBlock>
+<TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.9.0</TextBlock>
 <StackPanel><Button Name="Library" Tag="游戏库" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE80F;</TextBlock><TextBlock>游戏库</TextBlock></StackPanel></Button><Button Name="ExtractPage" Tag="文本提取" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE8B7;</TextBlock><TextBlock>文本提取</TextBlock></StackPanel></Button><Button Name="TranslatePage" Tag="文本翻译" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE8C1;</TextBlock><TextBlock>文本翻译</TextBlock></StackPanel></Button><Button Name="Review" Tag="校对工作台" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE70F;</TextBlock><TextBlock>校对工作台</TextBlock></StackPanel></Button><Button Name="LivePage" Tag="实时翻译" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE7F4;</TextBlock><TextBlock>实时翻译</TextBlock></StackPanel></Button><Button Name="Settings" Tag="翻译设置" HorizontalContentAlignment="Left" Margin="0,3" Padding="14,12"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center" Margin="0,0,13,0">&#xE713;</TextBlock><TextBlock>翻译设置</TextBlock></StackPanel></Button></StackPanel></DockPanel></Border>
 <DockPanel Margin="26,20,26,16">
 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,15"><TextBlock Name="ModelLabel" DockPanel.Dock="Right" FontSize="13" Foreground="#91BFDB" VerticalAlignment="Center"/><TextBlock Name="Heading" FontSize="24" FontWeight="Bold"/></DockPanel>
@@ -80,19 +80,32 @@
 </DockPanel>
 <DockPanel Name="ProofPanel">
 <WrapPanel DockPanel.Dock="Top">
-<TextBox Name="Query" Width="180" ToolTip="搜索原文、译文、位置或角色"/>
-<CheckBox Name="OnlyOpen" VerticalAlignment="Center" Margin="8" Content="未锁定"/>
+<TextBox Name="Query" Width="170" ToolTip="搜索原文、译文、位置或角色"/>
+<ComboBox Name="ProofFilter" Width="136" Margin="4,4,4,8" VerticalAlignment="Center" SelectedIndex="0" ToolTip="按校对状态或补丁缺陷筛选">
+<ComboBoxItem>全部</ComboBoxItem>
+<ComboBoxItem>未锁定</ComboBoxItem>
+<ComboBoxItem>已锁定</ComboBoxItem>
+<ComboBoxItem>缺译文</ComboBoxItem>
+<ComboBoxItem>同文未改</ComboBoxItem>
+<ComboBoxItem>含简中独有字</ComboBoxItem>
+<ComboBoxItem>纯汉字</ComboBoxItem>
+<ComboBoxItem>疑问/标点差异</ComboBoxItem>
+<ComboBoxItem>控制符/质量异常</ComboBoxItem>
+<ComboBoxItem>有修改历史</ComboBoxItem>
+</ComboBox>
+<CheckBox Name="OnlyOpen" VerticalAlignment="Center" Margin="6" Content="未锁定"/>
 <Button Name="ResetList" Content="全部"/><Button Name="Replace" Content="替换译文"/>
 <Button Name="Exchange" Content="导入校对"/>
 <Button Name="CompareLine" Content="英中对照翻译"/><Button Name="SetSub" Content="应用锁定字幕"/><Button Name="UnsetSub" Content="停用字幕补丁"/>
 <Button Name="Share" Content="导出校对"/>
 <Button Name="ExportLockedMap" Content="导出锁定条目" ToolTip="导出锁定译文为纯映射 JSON；只创建新文件，绝不覆盖"/>
 <Button Name="LoadAlignedCandidates" Content="加载双候选" ToolTip="从当前工程旁的 .candidates.json 按对齐校验加载当前行双候选；不联网、不自动锁定"/>
+<TextBlock Name="ProofCount" VerticalAlignment="Center" Foreground="#87D4F5" FontSize="12" Margin="6,0,0,0"/>
 </WrapPanel>
 <StackPanel DockPanel.Dock="Bottom">
 <TextBox Name="ProofSource" IsReadOnly="True" Height="56" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
 <TextBox Name="ProofText" Height="76" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
-<WrapPanel><Button Name="ProofNext" Content="保存并下一条"/><Button Name="ProofLock" Content="锁定"/><Button Name="Undo" Content="撤销记录"/><Button Name="Check" Content="质量检查"/><Button Name="AuditSpeakers" Content="姓名核对"/><Button Name="AuditFonts" Content="字体预检"/></WrapPanel>
+<WrapPanel><Button Name="ProofNext" Content="保存并下一条"/><Button Name="ProofLock" Content="锁定"/><Button Name="Undo" Content="撤销记录"/><Button Name="Check" Content="质量检查"/><Button Name="AuditSpeakers" Content="姓名核对"/><Button Name="AuditFonts" Content="字体预检"/><Button Name="ImportPatchWork" Content="导入补丁工作台" Background="#137F70" ToolTip="选择源 XP3（可多选）与可选已有 .vnpatch，在隔离目录建立可人工精修的补丁工程"/><Button Name="RebuildPatch" Content="导出更新补丁" Background="#8A5A19" ToolTip="基于完整工程严格校验、隔离安装、打包扁平 patchN.xp3 并回读 SHA256 验证"/></WrapPanel>
 </StackPanel>
 <DataGrid Name="ProofGrid" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single" HeadersVisibility="Column" RowHeight="32" Background="#142133">
 <DataGrid.Columns>
