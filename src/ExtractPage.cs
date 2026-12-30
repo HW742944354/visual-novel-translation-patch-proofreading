@@ -24,6 +24,7 @@ partial class App {
   if(busy||!Checkpoint())return;Page(4);focus=null;proof.ItemsSource=null;projectFile=null;
   ResetBatchState();ClearLoadedCandidates();
   Btn("OpenProject").IsEnabled=Btn("Scan").IsEnabled=Btn("Import").IsEnabled=Btn("Export").IsEnabled=false;
+  var ssBtn=w.FindName("SmartScan") as Button;if(ssBtn!=null)ssBtn.IsEnabled=false;
   xpFolder=folder;
   grid.ItemsSource=null;current=null;
   var summary=Get<TextBlock>("Summary");
@@ -52,7 +53,7 @@ partial class App {
    Btn("Export").IsEnabled=current.Rows.Count>0;
    UpdateWorkflowBanner();
   }catch(Exception e){summary.Text="读取失败："+e.Message;}
-  finally{Btn("OpenProject").IsEnabled=Btn("Scan").IsEnabled=Btn("Import").IsEnabled=true;}
+  finally{Btn("OpenProject").IsEnabled=Btn("Scan").IsEnabled=Btn("Import").IsEnabled=true;var ssBtn2=w.FindName("SmartScan") as Button;if(ssBtn2!=null)ssBtn2.IsEnabled=true;}
  }
  static void SetupExtraction(){
   grid=Get<DataGrid>("Segments");
@@ -62,6 +63,7 @@ partial class App {
    OpenRecordedLines(Selected);
   };
   SetupBatch();Btn("ExtractPage").Click+=delegate{Page(4);};
+  var ss=w.FindName("SmartScan") as Button;if(ss!=null)ss.Click+=delegate{OpenSmartExtractDialog();};
   Btn("Scan").Click+=delegate{Extract(true);};
   Btn("Import").Click+=delegate{Extract(false);};
   Btn("Use").Click+=delegate{

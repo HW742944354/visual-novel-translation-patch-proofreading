@@ -159,13 +159,21 @@ public class Extraction {
      if(scriptDepth>0||line[0]=='@')continue;
      if(line.StartsWith("#")){string sp=line.Substring(1).Split(':')[0].Trim();speaker=sp==""?"旁白":sp;continue;}
      var parts=SplitKagParts(raw);
-     for(int i=0;i<parts.Length;i+=2){
+     bool inChoice=false;
+     for(int i=0;i<parts.Length;i++){
+      if(i%2==1){
+       string tag=parts[i].Trim();
+       if(Regex.IsMatch(tag,@"^\[(?:link|glink|select)\b",RegexOptions.IgnoreCase))inChoice=true;
+       else if(Regex.IsMatch(tag,@"^\[(?:endlink|endselect)\b",RegexOptions.IgnoreCase))inChoice=false;
+       continue;
+      }
       if(parts[i].IndexOfAny(new[]{'[',']'})>=0)continue;
       string trimmed=parts[i].Trim();
       if(trimmed.Length==0)continue;
       RawCandidates++;
       if(!IsKagDialogueCandidate(trimmed)){FilteredCandidates++;continue;}
-      Add(name+":"+n+"."+i,speaker,trimmed);
+      string prevTag=i>0?parts[i-1]:"";
+      Add(name+":"+n+"."+i,ScriptDiscovery.ClassifyKagRole(speaker,prevTag,inChoice,trimmed),trimmed);
      }
     }
    }else if(ext==".txt"||ext==".rpy"){
@@ -179,7 +187,9 @@ public class Extraction {
      if(!m.Success)continue;
      string who=m.Groups["who"].Value.Trim('"');
      if(Regex.IsMatch(who,@"^(?:image|define|default|play|queue|voice|scene|show|hide|old|new|text|textbutton|add|style|label|jump|call|return|screen|transform|button|window|python|sound|music|if|elif|key)(?:\s|$)"))continue;
-     Add(id,m.Groups["choice"].Success?"选项":who==""?"旁白":who,m.Groups["line"].Value);
+     string lineText=m.Groups["line"].Value;
+     string role=m.Groups["choice"].Success?"选项":who!=""?who:ScriptDiscovery.IsThoughtWrapped(lineText)?"心声":"旁白";
+     Add(id,role,lineText);
     }
    }else throw new IOException("格式不支持");
   }catch(Exception e){Rows.RemoveRange(before,Rows.Count-before);Errors.Add(name+" · "+e.Message);}
