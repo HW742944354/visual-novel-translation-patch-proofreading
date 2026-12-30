@@ -224,32 +224,41 @@ partial class App {
   p.RequestLimit=limit;
   string url=Box("Url").Text.Trim().TrimEnd('/');
   var key=Get<PasswordBox>("Key");
+  bool profileChanged=false,savedOk=false;
+  string savedSecret="";
+  int nextProto=Get<ComboBox>("Protocol").SelectedIndex;
+  string nextModel=Box("Model").Text.Trim(),nextBackup=Box("Backup").Text.Trim(),nextPrompt=Box("Prompt").Text;
   try{
    string entered=key.Password.Trim();
    string secret=entered.Length>0?Protect(entered,url):Get<CheckBox>("ClearKey").IsChecked==true?"":url==p.Url?p.Secret:"";
-   int nextProto=Get<ComboBox>("Protocol").SelectedIndex;
-   string nextModel=Box("Model").Text.Trim();
-   bool endpointChanged=p.Protocol!=nextProto||url!=p.Url||p.Model!=nextModel;
-   p.Protocol=nextProto;p.BackupModel=Box("Backup").Text.Trim();
-   p.Url=url;p.Secret=secret;p.Model=nextModel;p.Prompt=Box("Prompt").Text;
+   profileChanged=p.Protocol!=nextProto||url!=p.Url||p.Model!=nextModel||secret!=oldSecret||nextBackup!=oldBackup||nextPrompt!=oldPrompt;
+   p.Protocol=nextProto;p.BackupModel=nextBackup;
+   p.Url=url;p.Secret=secret;p.Model=nextModel;p.Prompt=nextPrompt;
    Capture();
    if(!Save()){
     p.RequestLimit=oldLimit;p.Protocol=oldProto;p.Url=oldUrl;p.Secret=oldSecret;p.Model=oldModel;p.BackupModel=oldBackup;p.Prompt=oldPrompt;
     UpdateModelBadge();return false;
    }
-   if(endpointChanged||oldPrompt!=p.Prompt)Box("Output").Clear();
-   bool stoppedLive=false;
-   if(endpointChanged&&(IsListening||liveProfile!=null)){
-    StopLive();liveProfile=null;fastMemory.Clear();DisplayFast("");stoppedLive=true;
-   }
-   UpdateModelBadge();
-   key.Clear();Get<CheckBox>("ClearKey").IsChecked=false;
-   Say((stoppedLive?"已停止旧监听并失效旧配置 · ":"")+(secret==""?"已保存 · 未配置密钥":"已保存 · 密钥由 Windows 当前用户保护"));
-   return true;
+   savedOk=true;savedSecret=secret;
   }catch(Exception){
    p.RequestLimit=oldLimit;p.Protocol=oldProto;p.Url=oldUrl;p.Secret=oldSecret;p.Model=oldModel;p.BackupModel=oldBackup;p.Prompt=oldPrompt;
    UpdateModelBadge();Say("密钥保存失败，请检查 Windows 用户环境。");return false;
   }
+  if(savedOk){
+   if(profileChanged)Box("Output").Clear();
+   bool hotSwitched=false;
+   if(profileChanged&&(IsListening||liveProfile!=null)){
+    hotSwitched=IsListening;
+    HotSwitchLiveProfile();
+   }else if(p.Protocol<3&&oldProto>=3){
+    Offline.ReleaseIdle();
+   }
+   UpdateModelBadge();
+   key.Clear();Get<CheckBox>("ClearKey").IsChecked=false;
+   Say((hotSwitched?"已热切监听配置（未断开 HOOK）· ":"")+(savedSecret==""?"已保存 · 未配置密钥":"已保存 · 密钥由 Windows 当前用户保护"));
+   return true;
+  }
+  return false;
  }
  static async Task Translate(bool test,bool manual){
   var input=Box("Input");var output=Box("Output");

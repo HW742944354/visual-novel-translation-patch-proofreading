@@ -3,6 +3,7 @@ $assembly=[Reflection.Assembly]::LoadFile((Resolve-Path "$PSScriptRoot\..\dist\V
 $offline=$assembly.GetType('Offline')
 $run=$offline.GetMethod('Run')
 $stop0=$offline.GetMethod('Stop',[Reflection.BindingFlags]'Static,NonPublic',$null,[Type[]]@(),$null)
+$preIds=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match 'mt_worker' } | ForEach-Object { $_.ProcessId })
 
 # 1. Normal EN->ZH & JA->EN->ZH
 foreach($mode in 3,4){
@@ -73,15 +74,31 @@ if(!$aligned.StartsWith('「') -or !$aligned.EndsWith('」') -or $aligned.Length
 }
 "PASS aligned multi-sentence + brackets ($aligned)"
 
-# 8. Stop() leaves zero leftover mt_worker python processes AND restart succeeds
+# 8. Stop() and ReleaseIdle() leave zero leftover mt_worker python processes spawned by this test AND restart succeeds
+$release=$offline.GetMethod('ReleaseIdle')
 $stop0.Invoke($null,$null)
 Start-Sleep -Milliseconds 300
-$left=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match 'mt_worker' })
+$left=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match 'mt_worker' -and $preIds -notcontains $_.ProcessId })
 if($left.Count -gt 0){throw "leftover mt_worker processes: $($left.Count)"}
 $restart=$run.Invoke($null,@(3,'Thank you.',[Threading.CancellationToken]::None)).GetAwaiter().GetResult()
 if($restart -notmatch '谢'){throw "restart failed: $restart"}
+$release.Invoke($null,$null)
+Start-Sleep -Milliseconds 1200
+$left2=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match 'mt_worker' -and $preIds -notcontains $_.ProcessId })
+if($left2.Count -gt 0){throw "leftover mt_worker after ReleaseIdle: $($left2.Count)"}
+# Also test concurrent Run() + ReleaseIdle(): Run completes cleanly and deferred cleanup kills worker afterward
+$inFlight=$run.Invoke($null,@(3,'Thank you very much for helping me today.',[Threading.CancellationToken]::None))
+Start-Sleep -Milliseconds 20
+$release.Invoke($null,$null)
+$val=$inFlight.GetAwaiter().GetResult()
+if($val -notmatch '谢'){throw "concurrent Run+ReleaseIdle failed: $val"}
+Start-Sleep -Milliseconds 1200
+$left3=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match 'mt_worker' -and $preIds -notcontains $_.ProcessId })
+if($left3.Count -gt 0){throw "leftover mt_worker after concurrent Run+ReleaseIdle: $($left3.Count)"}
+$postRestart=$run.Invoke($null,@(3,'Good morning.',[Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+if($postRestart -notmatch '早'){throw "post-release restart failed: $postRestart"}
 $stop0.Invoke($null,$null)
-Start-Sleep -Milliseconds 250
-$left2=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match 'mt_worker' })
-if($left2.Count -gt 0){throw "leftover mt_worker after restart: $($left2.Count)"}
-'PASS zero leftover mt_worker processes + clean restart'
+Start-Sleep -Milliseconds 300
+$left4=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match 'mt_worker' -and $preIds -notcontains $_.ProcessId })
+if($left4.Count -gt 0){throw "leftover mt_worker after final stop: $($left4.Count)"}
+'PASS zero leftover mt_worker processes + clean ReleaseIdle concurrent/restart'

@@ -210,6 +210,18 @@ partial class App {
    StoreLine("「Hello there.」","「你好。」",false);
    if(session.Rows.Count!=1||!session.Rows[0].Location.StartsWith("HOOK/"))return 69;
   }finally{streamPath=savedStream;session=savedSession;sessionFile=savedSessionFile;sessionKey=savedSessionKey;boundGame=savedBound;}
+  // Verify v1.7.4 seamless hot-switch keeps HOOK listening, refreshes liveProfile/MemoryScope, and clears stale caches
+  string swStream=streamPath,swBound=boundGame,swModel=p.Model;bool swHook=hookListening,swPaused=paused;int swProto=p.Protocol;var swProf=liveProfile;var swSess=session;string swSessFile=sessionFile;
+  try{
+   streamPath="HOOK";boundGame="hot.exe";hookListening=true;paused=true;p.Protocol=3;p.Model="deepseek-flash";
+   session=new Extraction{Engine="hot"};session.Rows.Add(new Segment{Location="HOOK/000001",Text="a",Target="b"});sessionFile=null;
+   liveMemory["stale"]="old";canonicalKeys.Add("stale");fastMemory["stale"]="old";speakerMemory["Yuma"]="悠马";int ep0=epoch;
+   HotSwitchLiveProfile();
+   if(!hookListening||!paused||epoch<=ep0||liveProfile==null||liveProfile.Protocol!=3||liveProfile.Secret!=""||liveMemory.Count!=0||canonicalKeys.Count!=0||fastMemory.Count!=0||speakerMemory.Count!=0||session.Rows.Count!=1||liveProfile.MemoryScope!=LibraryKey("hot.exe"))return 70;
+   p.Protocol=0;int ep1=epoch;
+   HotSwitchLiveProfile();
+   if(!hookListening||!paused||epoch<=ep1||liveProfile.Protocol!=0||liveProfile.Model!="deepseek-flash"||liveProfile.MemoryScope!=LibraryKey("hot.exe"))return 70;
+  }finally{streamPath=swStream;boundGame=swBound;hookListening=swHook;paused=swPaused;p.Protocol=swProto;p.Model=swModel;liveProfile=swProf;session=swSess;sessionFile=swSessFile;}
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

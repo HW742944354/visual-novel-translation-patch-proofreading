@@ -3,7 +3,13 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.7.3`（当前 · HOOK 原文与译文全链路对齐）
+## `v1.7.4`（当前 · 在线/离线无感热切与离线引擎自动回收）
+
+- **无感热切（`src/Live.cs`、`src/Translation.cs`）**：切换协议/地址/模型保存时不再调用 `StopLive()` 强制 `detach` 并杀掉 `TextractorCLI.exe`，改为 `HotSwitchLiveProfile()`：取消在途正文/快译/说话人请求、递增 `epoch`、刷新本轮内存缓存并重建带 `MemoryScope` 的 `liveProfile`，保持 `HOOK` 监听不断开、不丢失会话、避免 `Textractor` 反复 `detach → attach` 卡顿。
+- **离线引擎内存回收（`src/Offline.cs`）**：新增非阻塞 `ReleaseIdle()`（原子接管并在后台销毁进程树），切回在线模式时自动释放闲置的 `mt_worker` Python 进程内存。
+- **回归扩展**：`Features.cs` 新增 70 号断言（验证 `HOOK` 热切不掉线、`epoch` 递增、`liveProfile` 密钥隔离与 `MemoryScope` 保留）。
+
+## `v1.7.3`（HOOK 原文与译文全链路对齐）
 
 - **离线多句分段与外层引号对齐（`src/mt_worker.py`）**：诊断最近 9 条实机 `HOOK + Argos` 记录发现 `9/9` 条丢失外层 `「」` 引号、含 2 句的 97 字符长句被漏译至 9 字符（117 字符仅 22 字符）。新增 `split_outer_brackets()` 保留外层 `「」`/`『』`/`（）`/`()`，并新增 `split_en_sentences()` / `split_ja_sentences()` + `join_zh_segments()` 按句分段翻译并保真句间标点（实测 97 字符行从 `9` 字恢复至 `26` 字、117 字符行从 `22` 字恢复至 `34` 字、`9/9` 完整保留 `「」`）。
 - **主字幕窗原文/译文双行分色视觉对齐（`src/Overlay.cs`）**：新增独立 `sourceCaption`（淡青灰 `#B8D4EE`，`0.72×` 字号）位于亮白主译文 `caption` 上方，左侧严丝对齐、间距 `3 px`；新增 `FitDualFontSize()` 联合二分求解双行字号，保证双语模式永不溢出、单语模式自动折叠释放全部空间。

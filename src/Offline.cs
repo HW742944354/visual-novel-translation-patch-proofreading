@@ -8,8 +8,12 @@ using System.Web.Script.Serialization;
 
 static class Offline {
  static readonly SemaphoreSlim gate=new SemaphoreSlim(1);
+ static readonly object stateLock=new object();
+ static readonly List<Task> pendingCleanups=new List<Task>();
+ static readonly List<Process> cleaningProcs=new List<Process>();
  static readonly string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"VNTranslate\mt");
  static Process worker;
+ static bool busyRun,releasePending;
  static bool HasBadGlyph(string s){
   if(String.IsNullOrEmpty(s))return true;
   foreach(char ch in s){if((ch>='\ue000'&&ch<='\uf8ff')||ch=='\ufffd')return true;}
@@ -23,9 +27,7 @@ static class Offline {
    }
   }catch{}
  }
- static void Stop(){Stop(false);}
- static void Stop(bool forceFirst){
-  var p=Interlocked.Exchange(ref worker,null);
+ static void TerminateProcess(Process p,bool forceFirst){
   if(p==null)return;
   int pid=0;try{pid=p.Id;}catch{}
   if(forceFirst){
@@ -48,7 +50,41 @@ static class Offline {
   }
   try{p.Dispose();}catch{}
  }
- static Offline(){AppDomain.CurrentDomain.ProcessExit+=delegate{Stop(true);};}
+ static void Stop(){Stop(false);}
+ static void Stop(bool forceFirst){
+  var p=Interlocked.Exchange(ref worker,null);
+  TerminateProcess(p,forceFirst);
+ }
+ static Task ScheduleCleanupLocked(Process p){
+  if(p==null)return null;
+  cleaningProcs.Add(p);
+  Task t=null;
+  t=new Task(()=>{
+   try{TerminateProcess(p,true);}
+   finally{lock(stateLock){cleaningProcs.Remove(p);pendingCleanups.Remove(t);}}
+  });
+  pendingCleanups.Add(t);
+  return t;
+ }
+ public static void ReleaseIdle(){
+  Task t=null;
+  lock(stateLock){
+   if(busyRun){releasePending=true;return;}
+   releasePending=false;
+   t=ScheduleCleanupLocked(Interlocked.Exchange(ref worker,null));
+  }
+  if(t!=null)t.Start();
+ }
+ static Offline(){
+  AppDomain.CurrentDomain.ProcessExit+=delegate{
+   Stop(true);
+   Task[] tasks;Process[] procs;
+   lock(stateLock){tasks=pendingCleanups.ToArray();procs=cleaningProcs.ToArray();}
+   bool allDone=true;
+   if(tasks.Length>0){try{allDone=Task.WaitAll(tasks,2500);}catch{allDone=false;}}
+   if(!allDone){foreach(var pr in procs){try{TerminateProcess(pr,true);}catch{}}}
+  };
+ }
  static string Extract(string name){
   Directory.CreateDirectory(root);
   string path=Path.Combine(root,name);
@@ -79,6 +115,7 @@ static class Offline {
   if(mode!=3&&mode!=4)throw new ArgumentOutOfRangeException("mode","不支持的离线翻译模式。");
   if(String.IsNullOrWhiteSpace(text))throw new ArgumentException("原文不能为空。");
   await gate.WaitAsync(ct).ConfigureAwait(false);
+  lock(stateLock){busyRun=true;releasePending=false;}
   try{
    var json=new JavaScriptSerializer();
    if(worker==null||worker.HasExited){
@@ -113,6 +150,14 @@ static class Offline {
     if(HasBadGlyph(result))throw new Exception(FriendlyError("INVALID_OUTPUT"));
     return result;
    }
-  }catch{Stop(true);throw;}finally{gate.Release();}
+  }catch{Stop(true);throw;}finally{
+   Task t=null;
+   lock(stateLock){
+    busyRun=false;
+    if(releasePending){releasePending=false;t=ScheduleCleanupLocked(Interlocked.Exchange(ref worker,null));}
+   }
+   if(t!=null)t.Start();
+   gate.Release();
+  }
  }
 }
