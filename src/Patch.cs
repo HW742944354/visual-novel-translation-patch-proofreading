@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -14,7 +14,7 @@ public class PatchFile {
 partial class App {
  static string Hash(byte[] bytes){using(var h=SHA256.Create())return Convert.ToBase64String(h.ComputeHash(bytes));}
  static string SafePath(string root,string name){
-  if(!Regex.IsMatch(name,@"\A(?:(?:www\\)?data\\(?:Map\d+|CommonEvents|Troops|Actors|Classes|Skills|Items|Weapons|Armors|Enemies|States)\.json|(?:data\\(?:scenario|scn|script)|scenario)\\(?:[^<>:|?*""/\\]+\\)*[^<>:|?*""/\\]+\.ks|game\\(?:[^<>:|?*""/\\]+\\)*[^<>:|?*""/\\]+\.rpy)\z",RegexOptions.IgnoreCase))throw new IOException("不支持的资源位置："+name);
+  if(!Regex.IsMatch(name,@"\A(?:(?:www\\)?data\\(?:Map\d+|CommonEvents|Troops|Actors|Classes|Skills|Items|Weapons|Armors|Enemies|States)\.json|(?:data\\(?:scenario|scn|script)|scenario)\\(?:[^<>:|?*""/\\]+\\)*[^<>:|?*""/\\]+\.(?:ks|txt)|game\\(?:[^<>:|?*""/\\]+\\)*[^<>:|?*""/\\]+\.rpy)\z",RegexOptions.IgnoreCase))throw new IOException("不支持的资源位置："+name);
   foreach(var part in name.Split('\\')){
    if(part.TrimEnd(' ','.')!=part||part=="")throw new IOException("路径无效");
    root=Path.Combine(root,part);
@@ -59,15 +59,20 @@ partial class App {
   var valid=new Extraction();valid.Read(path,item.Name,!script,encHint);
   if(valid.Errors.Count>0)throw new IOException("无法读取源文件："+String.Join("; ",valid.Errors));
   var map=valid.Rows.ToDictionary(x=>x.Location);
+  bool sakuText=!script&&path.EndsWith(".txt",StringComparison.OrdinalIgnoreCase)&&valid.Rows.Count>0&&valid.Rows[0].Location.LastIndexOf(':')>=0&&valid.Rows[0].Location.IndexOf('-',valid.Rows[0].Location.LastIndexOf(':'))>=0;
+  // 桐生式/KAG 文本脚本按 CP932 读取，但 CP932 无法表示简体中文；
+  // 按 KiriKiri2 原生支持的 UTF-16 LE BOM 写回（读取时由 DecodeText 自动识别）。
+  string writeEnc=sakuText?"utf-16-le-bom":actualEnc;
   var lines=script?Regex.Split(text,@"(\r\n|\r|\n)"):null;
-  var data=script?null:json.DeserializeObject(text);
+  var data=(script||sakuText)?null:json.DeserializeObject(text);
+  var sakuEdits=new List<KeyValuePair<string,string>>();
   foreach(var pair in item.Lines){
    Segment row;
    if(!map.TryGetValue(pair.Key,out row))throw new IOException("位置不存在或已被过滤："+pair.Key);
    var value=pair.Value;
    if(String.IsNullOrWhiteSpace(value)||Tokens(row.Text)!=Tokens(value)||value.Contains("\0"))throw new IOException("格式不匹配："+pair.Key);
-   if(actualEnc=="cp932"||actualEnc=="gbk"){
-    try{Extraction.EncodeText(value,actualEnc);}
+   if(writeEnc=="cp932"||writeEnc=="gbk"){
+    try{Extraction.EncodeText(value,writeEnc);}
     catch(EncoderFallbackException){throw new IOException("编码 "+actualEnc+" 无法表示译文字符，已中止以防变成问号："+pair.Key);}
    }
    var pos=pair.Key.Substring(item.Name.Length+1);
@@ -83,10 +88,12 @@ partial class App {
    }else if(script){
     int i=(Int32.Parse(pos)-1)*2;
     var m=Extraction.Speech.Match(lines[i]);var group=m.Groups["line"];
-    if(!m.Success||value.IndexOfAny(new[]{'\n','\r'})>=0||value.Contains(m.Groups["q"].Value)||value.EndsWith("\\")||
+   if(!m.Success||value.IndexOfAny(new[]{'\n','\r'})>=0||value.Contains(m.Groups["q"].Value)||value.EndsWith("\\")||
        Regex.Replace(value,@"\[[^\]]+\]|\{[^}]+\}","").IndexOfAny(new[]{'[','{','}',']'})>=0)throw new Exception("脚本特殊字符需手动校对："+pair.Key);
-    lines[i]=lines[i].Remove(group.Index,group.Length).Insert(group.Index,value);
-    if(!Extraction.Speech.IsMatch(lines[i]))throw new IOException("无效脚本行");
+   lines[i]=lines[i].Remove(group.Index,group.Length).Insert(group.Index,value);
+   if(!Extraction.Speech.IsMatch(lines[i]))throw new IOException("无效脚本行");
+   }else if(sakuText){
+    sakuEdits.Add(pair);
    }else{
     var keys=pos.TrimStart('/').Split('/');
     object node=data;
@@ -95,8 +102,29 @@ partial class App {
     else ((Dictionary<string,object>)node)[keys.Last()]=value;
    }
   }
-  string rendered=script?String.Concat(lines):json.Serialize(data);
-  try{return Extraction.EncodeText(rendered,actualEnc);}
+  sakuEdits.Sort(delegate(KeyValuePair<string,string> a,KeyValuePair<string,string> b){
+   int ai=Int32.Parse(a.Key.Substring(item.Name.Length+1).Split('-')[0]),bi=Int32.Parse(b.Key.Substring(item.Name.Length+1).Split('-')[0]);
+   return bi.CompareTo(ai);
+  });
+  foreach(var ed in sakuEdits){
+   var rng=ed.Key.Substring(item.Name.Length+1).Split('-');
+   int first=Int32.Parse(rng[0]),last=Int32.Parse(rng[1]);
+   var segs=Regex.Split(text,@"(\r\n|\r|\n)");
+   var orig=new StringBuilder();
+   for(int q=first;q<=last;q++){if(q>first)orig.Append('\n');orig.Append(segs[(q-1)*2]);}
+   Segment check;if(!map.TryGetValue(ed.Key,out check)||orig.ToString()!=check.Text)throw new IOException("Saku 文本定位失败："+ed.Key);
+   string sep="\r\n";
+   if(segs.Length>1&&(segs[1]=="\n"||segs[1]=="\r"||segs[1]=="\r\n"))sep=segs[1];
+   var sb=new StringBuilder();
+   int startAt=(first-1)*2,endAt=last*2-1;
+   for(int q=0;q<startAt&&q<segs.Length;q++)sb.Append(segs[q]);
+   string[] vl=Regex.Split(ed.Value.Replace("\r\n","\n").Replace('\r','\n'),"\n");
+   for(int q=0;q<vl.Length;q++){if(q>0)sb.Append(sep);sb.Append(vl[q]);}
+   for(int q=endAt;q<segs.Length;q++)sb.Append(segs[q]);
+   text=sb.ToString();
+  }
+  string rendered=script?String.Concat(lines):sakuText?text:json.Serialize(data);
+  try{return Extraction.EncodeText(rendered,writeEnc);}
   catch(EncoderFallbackException){throw new IOException("编码 "+actualEnc+" 无法无损写回："+item.Name);}
  }
  static void Install(string root,List<PatchFile> items,bool restore){

@@ -1,6 +1,6 @@
 ﻿# 1.8 至 2.0 路线图与实施方案
 
-当前基线：**`v1.9.8`**（分支 `longlong/saku-flow`）。严格遵循 [AGENTS.md](../AGENTS.md) 版本号红线：完整游戏实时翻译 + 真实明文原生补丁两主线全部通过并经用户同意前，严禁使用 `v2.0.0` 或任何 `2.x` 预发布号。
+当前基线：**`v1.9.9`**（分支 `longlong/saku-flow`）。严格遵循 [AGENTS.md](../AGENTS.md) 版本号红线：完整游戏实时翻译 + 真实明文原生补丁两主线全部通过并经用户同意前，严禁使用 `v2.0.0` 或任何 `2.x` 预发布号。
 
 ## 用户定型四段式主流程计划（`v1.9.2 → v2.0.0`）
 
@@ -14,7 +14,8 @@
 | **`v1.9.5`（已完成）** | **界面精简整合**：将独立「文本翻译」页整合进校对工作台并统一命名为 **`翻译与校对`**（侧边栏 6 项 → **5 项**）；内置可折叠 **`单句即时翻译`** 面板（未加载工程自动展开、加载工程自动折叠、支持「填入当前行原文」防覆盖确认）；彻底移除「雨后的车站」使用样例与「体验校对示例」按钮（保留 `Profile.Draft/Locked` 兼容旧 `profile.xml`，新配置不再预填样例文案）；同步重排页面索引并补齐空工程空指针守卫与批翻/单句互斥。 | 断言 **1–85** 全过；龙龙 `gpt-6.3-astra` 3 项阻断与 4 项次要意见全部修复；8 套回归全绿。 |
 | **`v1.9.6`（已完成）** | **四阶段清晰重组（保留「实时翻译」不动）**：侧边栏重构为 `游戏库` + **`1. 内容解包与文本搜索`** + **`2. 工程制作与自动翻译`** + **`3. 人工校对工作台`** + **`4. 重打包与还原验证`** + **`实时翻译`（原样保留）** + `翻译设置`。新增 `StageWorkbench.cs`（只读跨文件流式文本搜索、全量静态预检报告、`.vn-original` 备份状态检查、追加式操作日志 `PackLog`）。 | 断言 **1–86** 全过；龙龙 `gpt-6.3-astra` 确认 `LiveScroll` 与实时逻辑零改动，审查阻断与次要项全部修完；8 套回归全绿。 |
 | **`v1.9.7`（已完成）** | **标题去序号 + 四面板导航补齐 + 原生合规归档浏览器 & BlueKiri 工具**：去除四标题/提示/弹窗步骤编号并保留全部跳跃；为「工程与翻译」「重打包与验证」补齐 4 芯片导航栏（含 `重打包验证`）；原生 C# 集成 `KiriKiri工坊.exe` 合规非破解功能（`ArchiveWorkshop.cs` + `BlueKiriTools.cs` + `xp3.py` 时间戳/终止符选项），严格排除 `GARbro`/`krkrxp3`/`neko_vol*`/`CxEncryption`/`attempt`。 | 断言 **1–87** 全过；龙龙 `gpt-6.3-astra` 审查 10 项阻断全部修复；8 套回归全绿。 |
-| **`v1.9.8`（当前 · 自动化与安装验证通过，实机验收未做）** | **集成 KiriKiri 工坊 v2.3 全部功能 + 新运行时**：五种 XP3 加密方式（`none` / `neko_vol0` / `neko_vol0_steam` / `neko_vol1` / `neko_vol1_steam`）用于预览、解包与加密重打包（多次批量解包共用当前选择，`none` 下含加密条目的包跳过并提示）；新增 `GarSchemeDialog.cs` 方案库（搜索 / 类型筛选 / 对当前可见列表前 240 个方案调用 `garbro_bridge attempt` 自动试探 / 解包全部或选中）；新增 `ArchiveExternal.cs` 支撑 GARbro 通用归档（XP3 / ZIP 优先内置，任一内置解析失败回退 GARbro；7z / rar 等走 GARbro）；本地浏览单击快速打开、`Ctrl` / `Shift` 多选、双击目录或系统默认程序打开、批量解包 XP3 按包名同名子文件夹；新增随包 `dist\runtime`（GARbro、garbro-bridge、krkrxp3）。 | 8 套回归全部 exit 0；`TestLauncher` 断言 **1–88** 全过；`scripts/package.ps1` 输出 `PASS: install, shortcut, hash, uninstall, portable ZIP`；发布哈希与验证记录见 [ACCEPTANCE.md](ACCEPTANCE.md)；独立只读审查初查 B1/B2/B3 及主要建议已整改，第二轮独立复审通过（无阻断项）。双主线实机全流程验收尚未进行。 |
+| **`v1.9.8`（自动化与安装验证通过，实机验收未做）** | **集成 KiriKiri 工坊 v2.3 全部功能 + 新运行时**：五种 XP3 加密方式（`none` / `neko_vol0` / `neko_vol0_steam` / `neko_vol1` / `neko_vol1_steam`）用于预览、解包与加密重打包（多次批量解包共用当前选择，`none` 下含加密条目的包跳过并提示）；新增 `GarSchemeDialog.cs` 方案库（搜索 / 类型筛选 / 对当前可见列表前 240 个方案调用 `garbro_bridge attempt` 自动试探 / 解包全部或选中）；新增 `ArchiveExternal.cs` 支撑 GARbro 通用归档（XP3 / ZIP 优先内置，任一内置解析失败回退 GARbro；7z / rar 等走 GARbro）；本地浏览单击快速打开、`Ctrl` / `Shift` 多选、双击目录或系统默认程序打开、批量解包 XP3 按包名同名子文件夹；新增随包 `dist\runtime`（GARbro、garbro-bridge、krkrxp3）。 | 8 套回归全部 exit 0；`TestLauncher` 断言 **1–88** 全过；`scripts/package.ps1` 输出 `PASS: install, shortcut, hash, uninstall, portable ZIP`；发布哈希与验证记录见 [ACCEPTANCE.md](ACCEPTANCE.md)；独立只读审查初查 B1/B2/B3 及主要建议已整改，第二轮独立复审通过（无阻断项）。双主线实机全流程验收尚未进行。 |
+| **`v1.9.9`（当前 · Saku 文本翻译+补丁，自动化与隔离验证通过）** | **Saku Saku `data\scenario\*.txt` 块级提取 / 全量翻译 / UTF-16LE BOM 补丁**：`Extraction.cs` 增加 Saku 块解析（`【角色】` + 多行正文、`@`/`*`/`;` 过滤、纯标点对白放行）；`Patch.cs` 增加 `data\scenario\*.txt` 安全路径与块级 `Render`（按行范围校验原文、保留换行、写 UTF-16LE BOM）；实测 172 文件 / 49,721 行全部有译文，生成 `.vnpatch`（172 文件，5,076,949 B）并完成安装→重扫→还原验证（missing=0、mismatch=0、restore changed=0）。 | 8 套回归全部 exit 0；`TestLauncher` 断言 **1–89** 全过；package PASS；未做游戏内目视验收。 |
 | **验收收口（`v2.0.0` 前置）** | **双主线实机验收**：完整验收《Saku Saku》实时主线 + 《三色绘恋》隔离副本补丁（解包/智能发现→建工程/批翻→精修→预检与导出扁平 `patchN.xp3`→实机对话/选项/存读档/还原验证）。 | 问题单清零，形成完整实机验收报告。 |
 | **`v2.0.0`（正式里程碑）** | 两条真实主线全部通过三方复核（猫猫/龙龙/鱼鱼）并获**用户明确确认**后，发布正式 `v2.0.0`。 | 新装/升级/便携包三端校验通过。 |
 
@@ -54,6 +55,7 @@
 
 - **`v1.9.0–v1.9.1`**：一体化补丁人工精修工作台（支持读取已有 `.vnproj` 或导入 `.vnpatch` + 源 XP3、快速筛选「纯汉字/简中残留/疑问号差异/未锁定/角色名」、编辑锁定并一键生成与更新扁平 `patchN.xp3`）；非默认语言方向独立 `dialogues/<hash>.<pair>.vnproj`；校对台内嵌并排双候选对比面板；`FastMt` SQLite 持久化。
 - **`v1.9.2–v1.9.3`**：《Saku Saku》全程覆盖与《三色绘恋》补丁全流程回归复测。
+- **`v1.9.9`**：新增 Saku Saku 剧本文本块提取、全量翻译、UTF-16LE BOM 补丁写回与回滚；172 文件 49,721 行全覆盖，隔离验证 missing=0/mismatch=0/restore=0；8 套回归 exit 0、断言 1–89、package PASS。未做游戏内目视验收。
 - **`v1.9.8`**：集成 KiriKiri 工坊 v2.3 全部功能（XP3 五种加密与重打包、GARbro 方案库、GARbro 通用归档、本地浏览增强），安装版与便携包随附 `runtime\`；8 套回归 exit 0、断言 1–88、安装 / 便携包验证 PASS，发布哈希与审查记录见 [ACCEPTANCE.md](ACCEPTANCE.md)；双主线实机验收未做。
 - **`v2.0.0`**：全部验收记录经三方复核且用户明确确认后晋升。
 

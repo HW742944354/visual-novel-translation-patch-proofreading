@@ -1,7 +1,16 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v1.9.8 · longlong/saku-flow
+# 当前基线 v1.9.9 · longlong/saku-flow
+
+## 2026-12-31 06:22 龙龙完成 `v1.9.9` Saku Saku 剧情文本全量翻译 + UTF-16LE BOM 补丁闭环
+
+- **实现（未修改上游 v1.9.8 既有路径）**：`src/Extraction.cs` 新增 `LooksLikeSakuText` / `ReadSakuText`，`Scan` 识别 `data` 下 Saku 风格 `.txt` 并以行范围块 Location 产出（`【角色】`、多行正文、`@`/`*`/`;` 跳过、纯标点对白放行）；`src/Patch.cs` 的 `SafePath` 放行 `data\scenario\*.txt`，`Render` 增加 Saku 块级替换和 UTF-16LE BOM 写回，修复 Saku 文本误入 JSON 分支。`src/Shell.xaml`、`scripts/Setup.cs` 版本号 1.9.9。`tests/Features.cs` 增加断言 89，覆盖纯标点对白 / BOM / 恢复。
+- **实际工程与补丁（在游戏目录，未入 git）**：`F:\SteamLibrary\steamapps\common\Saku Saku\Saku Saku 中文翻译工程.vnproj`（172 个有效文本文件，49,721 行全部有 Target，12,430,004 B，SHA256 `658FDA11184E0E42E583E354039FCB8CB75B6BD00D138A303A63D0A6C40491B1`）；`Saku Saku 中文翻译.vnpatch`（172 文件，5,076,949 B，SHA256 `9DB2D63A271189DD7260BA536C7E63E113429642AC0BE824CD1251D07F526FA3`）。翻译用 DeepSeek `deepseek-flash`（thinking disabled、JSON 批量），1,664 次调用，失败 0；旧 `翻译工程.vnproj` 未动，并保留 `.before-targets` / `.before-linefix` / `.before-merge896.bak` 备份。
+- **验证**：隔离副本安装补丁→BOM 172/186→重扫 49,805 行（工程 49,721 + test_stand.txt 62 + 3 个 .ks 22）errors=0→missing_locations=0 / mismatched_text=0→还原 after_restore_changed=0；8 套回归 exit 0（`C:\Windows\TEMP\vn198_iso` 同步最新源码后重跑：TestApi 2.7s、TestExtraction 0.5s、TestLauncher 17.3s、TestPatchRoundtrip 3.4s、TestOffline 11.9s、TestRetryFlash 0.5s、TestMainline 12.7s、TestOcrSuite 4.5s）；`TestLauncher` 断言 1–89 全过。`scripts/package.ps1` PASS。
+- **发布（2026-12-31 06:23）**：`dist\VNTranslate.exe` 641,024 B（SHA256 `D30ABAC03A250B66D57786C4452DC1181BF5747072EE7EDF136FFCDC5F69E5D9`）；`dist\VNTranslate-Setup.exe` 29,079,040 B（`0C4AE4D1234DE1F7ACC0A2ADF8587E2EBC8455B722DF99568A135993458C720E`）；`dist\VNTranslate-Portable.zip` 28,691,178 B（`FD73EA24DC1431F846DBE92C1513ED1EC5B69358D4D0B7EF2EE025A4E45F4843`）。
+- **独立只读审查 review-v199**：通过，无阻断项；全量 Scan 与工程 49,721 条零差异、fixture 89、SafePath/重解析点、BOM/回滚与哈希均已独立复核。非阻断建议（无 speaker 旁白 Role 分类、Saku 译文重解析校验等）留待后续。
+- **边界与下一步**：游戏内目视验收未做（当前环境向 Saku 窗口发送鼠标/键盘输入无效；CUA 访问超时不能重试）。`v2.0.0` 仍须 Saku 实时主线 + 《三色绘恋》隔离副本补丁完整实机验收、三方复核、用户明确确认。
 
 ## 2026-12-31 04:38 猫猫 & 龙龙完成 `v1.9.8` 集成 KiriKiri 工坊 v2.3 全部功能（XP3 加密 / GARbro 方案库 / 通用归档 / runtime 随包）
 

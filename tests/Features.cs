@@ -863,6 +863,30 @@ partial class App {
   bool fallback88=(bool)garbroF88.GetValue(aw88)&&((System.Collections.IList)allF88.GetValue(aw88)).Count==1&&String.IsNullOrEmpty(schemeF88.GetValue(aw88) as string);
   aw88.Close();
   if(!fallback88)return 88;
+  // Verify v1.9.9: Saku Saku scenario .txt block parsing, UTF-16LE BOM patch write-back and exact restore.
+  string saku89root=Path.Combine(bkRoot,"saku89");
+  string saku89dir=Path.Combine(saku89root,"data","scenario");
+  Directory.CreateDirectory(saku89dir);
+  string saku89file=Path.Combine(saku89dir,"Scenario_test.txt");
+  string saku89src="; comment\r\n*start|\r\n@initscene\r\n【テスト子】\r\n「こんにちは、世界。」\r\n　二行目です。\r\n@msgoff\r\n　地の文です。\r\n\r\n【テスト子】\r\n「二つ目だよ」\r\n\r\n「…………」\r\n\r\n[振動]\r\n";
+  byte[] saku89orig=Extraction.EncodeText(saku89src,"cp932");
+  File.WriteAllBytes(saku89file,saku89orig);
+  File.WriteAllText(Path.Combine(saku89dir,"notes.txt"),"just notes\r\n@not saku");
+  var saku89model=Extraction.Scan(saku89root,"cp932");
+  if(saku89model.Engine!="TyranoScript / KAG"||saku89model.Rows.Count!=4||
+      !saku89model.Rows[0].Text.Contains("\n　二行目です。")||saku89model.Rows[0].Location.IndexOf(".txt:")<0||
+      saku89model.Rows[1].Role!="旁白"||saku89model.Rows[2].Text!="「二つ目だよ」"||
+      saku89model.Rows[3].Text!="「…………」")return 89;
+  saku89model.Rows[0].Target="「你好，世界。」\n　第二行。";
+  var saku89patch=BuildEx(saku89root,saku89model,true);
+  if(saku89patch.Count!=1||saku89patch[0].Name!="data\\scenario\\Scenario_test.txt")return 89;
+  Install(saku89root,saku89patch,false);
+  byte[] saku89patched=File.ReadAllBytes(saku89file);
+  if(saku89patched.Length<2||saku89patched[0]!=0xFF||saku89patched[1]!=0xFE)return 89;
+  var saku89again=Extraction.Scan(saku89root,"cp932");
+  if(saku89again.Rows.Count!=4||saku89again.Rows[0].Text.Contains("こんにちは")||!saku89again.Rows[0].Text.Contains("你好，世界。"))return 89;
+  Install(saku89root,saku89patch,true);
+  if(Hash(File.ReadAllBytes(saku89file))!=Hash(saku89orig))return 89;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

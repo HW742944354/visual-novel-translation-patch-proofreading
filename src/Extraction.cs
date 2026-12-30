@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
@@ -76,6 +76,51 @@ public class Extraction {
   return StrictLegacy(encodingLabel).GetBytes(text);
  }
  public static string[] SplitKagParts(string raw){return Regex.Split(raw,@"(\[[^\[\]]*\])");}
+ public static bool LooksLikeSakuText(string text){
+  int marks=0,cmds=0;
+  foreach(string raw in SplitLines(text)){
+   string s=raw.Trim();
+   if(s.Length>=2&&s.StartsWith("【")&&s.EndsWith("】"))marks++;
+   else if(s.Length>0&&s[0]=='@')cmds++;
+  }
+  return marks>=2&&cmds>=2;
+ }
+  static bool HasSakuLanguage(string text){
+   string plain=Regex.Replace(text,@"\[[^\[\]]*\]","");
+   if(Regex.IsMatch(plain,@"[\p{L}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]"))return true;
+   // 只有标点的短句（「……？」「…………」等）也是真实对白或旁白，不能按“无语言字符”过滤。
+   string t=plain.Trim();
+   return t.Length>=2&&(t[0]=='「'||t[0]=='『'||t[0]=='…'||t[0]=='‥'||t[0]=='（'||t[0]=='(');
+  }
+ void ReadSakuText(string name,string text){
+  var arr=SplitLines(text);
+  string speaker="";
+  int i=0;
+  while(i<arr.Length){
+   string cur=arr[i],s=cur.Trim();
+   if(s.Length==0){speaker="";i++;continue;}
+   if(s[0]=='@'||s[0]=='*'||s[0]==';'){if(s[0]=='*')speaker="";i++;continue;}
+   if(s.Length>=2&&s.StartsWith("【")&&s.EndsWith("】")){speaker=s.Substring(1,s.Length-2).Trim();i++;continue;}
+   int start=i,j=i;
+   var sb=new StringBuilder();
+   for(;j<arr.Length;j++){
+    string l=arr[j],t=l.Trim();
+    if(t.Length==0||t[0]=='@'||t[0]=='*'||t[0]==';')break;
+    if(t.Length>=2&&t.StartsWith("【")&&t.EndsWith("】"))break;
+    if(sb.Length>0)sb.Append('\n');
+    sb.Append(l);
+   }
+   string block=sb.ToString();
+   int end=j;
+   i=j;
+   RawCandidates++;
+   if(!HasSakuLanguage(block)){FilteredCandidates++;speaker="";continue;}
+   string plain=Regex.Replace(block,@"\[[^\[\]]*\]","").Trim();
+   string role=ScriptDiscovery.ClassifyKagRole(speaker==""?"旁白":speaker,"",false,plain);
+   Add(name+":"+(start+1)+"-"+end,role,block);
+   speaker="";
+  }
+ }
  public static bool IsKagDialogueCandidate(string seg){
   if(String.IsNullOrWhiteSpace(seg))return false;
   string s=seg.Trim();
@@ -179,6 +224,7 @@ public class Extraction {
    }else if(ext==".txt"||ext==".rpy"){
     string enc;string text=DecodeText(File.ReadAllBytes(path),legacy,out enc);
     FileEncodings[name]=enc;
+    if(ext==".txt"&&LooksLikeSakuText(text)){ReadSakuText(name,text);return;}
     int n=0;
     foreach(string line in SplitLines(text)){
      string id=name+":"+(++n);
@@ -241,6 +287,14 @@ public class Extraction {
     foreach(var ks in Directory.GetFiles(directory,"*.ks")){
      string rel=ks.Substring(root.Length+1);
      result.Engine="TyranoScript / KAG";result.Read(ks,rel,false,PickLegacy(rel,legacy,overrides));
+    }
+    foreach(var txt in Directory.GetFiles(directory,"*.txt")){
+     string rel=txt.Substring(root.Length+1);
+     string lx=PickLegacy(rel,legacy,overrides);
+     bool looks=false;
+     try{string un;string head=DecodeText(File.ReadAllBytes(txt),lx,out un);looks=LooksLikeSakuText(head);}catch{}
+     if(!looks)continue;
+     result.Engine="TyranoScript / KAG";result.Read(txt,rel,false,lx);
     }
    }
    }

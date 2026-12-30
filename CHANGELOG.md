@@ -3,7 +3,17 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.9.8`（当前 · 集成 KiriKiri 工坊 v2.3 全部功能：XP3 加密与重打包、GARbro 方案库 / 通用归档、runtime 随包）
+## `v1.9.9`（当前 · Saku Saku 剧本文本解析、全量翻译与 UTF-16LE 补丁闭环）
+
+- **Saku Saku 剧情文本提取（`src/Extraction.cs`）**：新增 `LooksLikeSakuText` / `ReadSakuText`。`Scan` 对 `data` 下 `.txt` 做 Saku 语法嗅探（至少 2 个 `【角色】` 标记 + 2 个 `@` 指令）；按块读取：`@` / `*` / `;` 指令行跳过，`【角色】` 作为说话人，正文多行合并为一块，`Location` 为 `相对路径:起始行-结束行`（如 `data\scenario\Scenario_an01.txt:12-13`）；空行/指令/下一角色处结束块。`HasSakuLanguage` 继续排除纯 `[振動]` 等指令块，但放行 `「……？」` / `「…………」` 这类纯标点对白与旁白（896 条）。
+- **Saku 文本补丁回写（`src/Patch.cs`）**：`SafePath` 仅额外允许 `data\scenario\*.txt`（仍做段级非法路径与重解析点检查）；`Render` 增加 `sakuText` 分支：按 `Location` 的起止行核对原文后整块替换，保留原换行风格；因 CP932 无法编码简体中文，Saku 文本改以 KiriKiri2 原生可读的 UTF-16LE BOM 写回；修复 Saku 文本分支误入 JSON 反序列化的问题。
+- **Saku 全量翻译与工程（本机实际）**：在 `F:\SteamLibrary\steamapps\common\Saku Saku\` 创建 `Saku Saku 中文翻译工程.vnproj`（172 个有效文本文件：155 个 `Scenario_*.txt` + 17 个 `sr_*.txt`；49,721 行，全部 Target 已填；含 896 条纯标点对白）。API 用 DeepSeek `deepseek-flash`（thinking disabled，JSON 批量，前两行上下文、术语、角色名、控制符约束），1,664 次调用，prompt 2,621,851 / completion 815,275 / cached 635,776 tokens；失败 0。工程 SHA256 `658FDA11184E0E42E583E354039FCB8CB75B6BD00D138A303A63D0A6C40491B1`。
+- **补丁生成与自验**：`Saku Saku 中文翻译.vnpatch` 172 文件 / 5,076,949 B / SHA256 `9DB2D63A271189DD7260BA536C7E63E113429642AC0BE824CD1251D07F526FA3`。隔离副本安装→BOM 172/186→重扫 49,805 行（工程 49,721 + test_stand.txt 62 + 3 个 .ks 22）errors=0→missing_locations=0 / mismatched_text=0→还原 after_restore_changed=0。8 套回归全部 exit 0（本地隔离副本）：TestApi 2.7s、TestExtraction 0.5s、TestLauncher 17.3s、TestPatchRoundtrip 3.4s、TestOffline 11.9s、TestRetryFlash 0.5s、TestMainline 12.7s、TestOcrSuite 4.5s；`TestLauncher` 断言 **1–89** 全过（第 89 条覆盖 Saku block 解析、纯标点对白、UTF-16LE BOM 写回与恢复；RapidOCR R-EN 99,461 ms / R-JA 100,392 ms）。未做游戏内目视验收（Saku 游戏窗口输入在本环境被阻断）。
+- **版本与发布（2026-12-31 06:23）**：`src/Shell.xaml`、`scripts/Setup.cs` 同步 1.9.9；`scripts/package.ps1` 输出 `PASS: install, shortcut, hash, uninstall, portable ZIP`；`dist\VNTranslate.exe` 641,024 B（06:22:50，`D30ABAC03A250B66D57786C4452DC1181BF5747072EE7EDF136FFCDC5F69E5D9`）；`dist\VNTranslate-Setup.exe` 29,079,040 B（06:22:56，`0C4AE4D1234DE1F7ACC0A2ADF8587E2EBC8455B722DF99568A135993458C720E`）；`dist\VNTranslate-Portable.zip` 28,691,178 B（06:23:04，`FD73EA24DC1431F846DBE92C1513ED1EC5B69358D4D0B7EF2EE025A4E45F4843`）。
+
+- **独立只读审查 review-v199**：通过（无阻断项）。审查复核了 Saku 全量 Scan（49,805 行 / errors=0；工程 49,721 与全量 Scan 的 Location/Text/Role 零差异、missing=0）、fixture 89 实跑、SafePath/重解析点与 UTF-16LE BOM 写回/回滚、版本与发布哈希；提出非阻断建议（无 speaker 的旁白 Role 分类、Saku 译文重解析安全校验等）留待后续。
+
+## `v1.9.8`（集成 KiriKiri 工坊 v2.3 全部功能：XP3 加密与重打包、GARbro 方案库 / 通用归档、runtime 随包）
 
 - **XP3 加密集成（`src/ArchiveWorkshop.cs`、`src/ArchiveExternal.cs`）**：
   - 「归档浏览器」右侧新增「XP3 加密方式（预览 / 解包 / 重打包共用）」，可选 `none` / `neko_vol0` / `neko_vol0_steam` / `neko_vol1` / `neko_vol1_steam`；预览、解包选中/全部与多次「批量解包 XP3…」均使用当前选择。`none` 下遇到加密条目时，预览会提示选择方案，解包会跳过并在汇总中列出；批量解包含加密条目的包会整包跳过并提示。加密条目解密按 XP3 索引中的明文 Adler-32 派生密钥。

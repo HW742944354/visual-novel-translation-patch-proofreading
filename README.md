@@ -1,12 +1,12 @@
 ﻿# 视觉小说翻译,补丁及校对整合软件开发
 
-VNTranslate 1.9.8（8 套回归与安装/便携包验证已通过；双主线实机验收未做，尚未达成 v2.0.0 门槛）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、**四模块补丁工作流（内容解包与文本搜索 / 工程制作与自动翻译 / 人工校对工作台 / 重打包与还原验证，内置归档浏览器（XP3 加密 / GARbro 通用归档与方案库）与 BlueKiri 文本工具）** + **独立实时翻译（OCR / Textractor HOOK）** + **翻译设置** + **游戏库**。
+VNTranslate 1.9.9（8 套回归与安装/便携包验证已通过；双主线实机验收未做，尚未达成 v2.0.0 门槛）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、**四模块补丁工作流（内容解包与文本搜索 / 工程制作与自动翻译 / 人工校对工作台 / 重打包与还原验证，内置归档浏览器（XP3 加密 / GARbro 通用归档与方案库）与 BlueKiri 文本工具）** + **独立实时翻译（OCR / Textractor HOOK）** + **翻译设置** + **游戏库**。
 
 ## 从这里开始
 
 [三方分工与实机验收](docs/ACCEPTANCE.md) · [实机抽查](docs/SURVEY.md) · [快速上手](docs/START.md) · [阶段能力和限制](docs/ROADMAP-2.md) · [第三方组件与许可](docs/THIRD_PARTY_NOTICES.md)
 
-已合入可选本机离线翻译、脚本回填、双候选校对、字幕补丁与任务折叠界面等阶段代码，但**当前统一留在 `v1.9.x` 逐项重新实机确认**，未通过验收前不跨大版本。**请安装至 `%LOCALAPPDATA%\Programs\VNTranslate` 或解压便携包至普通目录运行，勿直接在带低完整性沙盒标签的仓库 `dist\` 目录双击启动。** 在线服务和离线模型分别配置。Saku 目前使用实时字幕，不支持原生补丁。
+已合入可选本机离线翻译、脚本回填、双候选校对、字幕补丁与任务折叠界面等阶段代码，但**当前统一留在 `v1.9.x` 逐项重新实机确认**，未通过验收前不跨大版本。**请安装至 `%LOCALAPPDATA%\Programs\VNTranslate` 或解压便携包至普通目录运行，勿直接在带低完整性沙盒标签的仓库 `dist\` 目录双击启动。** 在线服务和离线模型分别配置。《Saku Saku》除实时字幕外，v1.9.9 起还支持由 `data\scenario\*.txt` 明文剧本提取、全量翻译并生成 UTF-16LE BOM `.vnpatch`。
 
 ## 版本规则（重要原则，全体协作者必须遵守）
 - **大版本（`vX.0.0`）**：严格按实际工程完整里程碑定义。`v2.0.0` 需同时跑通「实时翻译一部完整游戏」与「制作并验证一款真实游戏的完整汉化补丁」，并经三方复核及**用户明确同意**。**未达成前禁止打 `v2.0.0` 标签，也禁止提前使用 `2.0.0-preview.N` / `alpha` / `beta` / `rc` / `2.x` 等预发布号**（历史 `2.0.0-preview.1~4` 仅作归档，后续回到 `v1.x.y`）。
@@ -15,7 +15,7 @@ VNTranslate 1.9.8（8 套回归与安装/便携包验证已通过；双主线实
 详见 [AGENTS.md](AGENTS.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 启动
-直接运行 dist/VNTranslate.exe，或解压 VNTranslate-Portable.zip。安装版运行 VNTranslate-Setup.exe，选择“是”安装至当前用户的 Programs 目录并创建开始菜单快捷方式。再次运行同版本安装包选择“否”可卸载，保留用户数据。**v1.9.8 起安装版与便携包都随附 `runtime\` 目录（GARbro、garbro-bridge、krkrxp3）**，请保持它与 VNTranslate.exe 的相对位置，不要单独移走或删除；若覆盖升级旧目录，请先关闭旧版本并完整覆盖（含 runtime）。发布文件未签名，SHA256SUMS.txt 可用于核对下载完整性。关闭旧版本后再更新。v1.9.8 三个发布包的大小、SHA256 与验证记录见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) 与 `dist/SHA256SUMS.txt`。
+直接运行 dist/VNTranslate.exe，或解压 VNTranslate-Portable.zip。安装版运行 VNTranslate-Setup.exe，选择“是”安装至当前用户的 Programs 目录并创建开始菜单快捷方式。再次运行同版本安装包选择“否”可卸载，保留用户数据。**v1.9.8 起安装版与便携包都随附 `runtime\` 目录（GARbro、garbro-bridge、krkrxp3）**，请保持它与 VNTranslate.exe 的相对位置，不要单独移走或删除；若覆盖升级旧目录，请先关闭旧版本并完整覆盖（含 runtime）。发布文件未签名，SHA256SUMS.txt 可用于核对下载完整性。关闭旧版本后再更新。v1.9.9 三个发布包的大小、SHA256 与验证记录见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) 与 `dist/SHA256SUMS.txt`。
 
 ## 1.2 – 1.6 新增功能
 - **可选 HOOK 文本钩子模式（v1.6.0 · 方案 A，治本推荐）**：接入官方 `Artikash/Textractor v5.2.0`（`scripts/install-hook.ps1` 自动校验 SHA256 安装至 `%LOCALAPPDATA%\VNTranslate\hook\`，不破解/不修改 `.xp3` 游戏文件）。自动识别目标 EXE 位宽（`x86` / `x64`），使用无 BOM UTF-16LE 管道驱动 `TextractorCLI.exe`，过滤 `Console`/`Clipboard` 杂音线程；提供「选择 HOOK 线程」弹窗与手动 `HookCode` 注入，支持按游戏记忆 **正文线程 + 姓名线程**，零截断、零 OCR 符号误差、`<1 ms` 抓取。若杀毒软件误报钩子 DLL，请将组件目录加入信任。
@@ -73,6 +73,10 @@ VNTranslate 1.9.8（8 套回归与安装/便携包验证已通过；双主线实
 - **GARbro 方案库**：先在归档浏览器打开一个 XP3，再点顶栏「GARbro 方案库」。可搜索、按加密类型或「全部类型 / 全部加密方案 / 仅无加密方案」筛选，查看方案的加密类型、游戏与方案标题；「自动试探当前列表」对当前可见列表的前 240 个方案调用 `garbro_bridge attempt` 自动试探，可随时取消。选定或试探出方案后，可选择「解包右侧选中项」「解包整个归档」，或仅选定方案。
 - **GARbro 通用归档**：XP3 / ZIP 优先使用内置解析（任一内置解析失败且运行时可用时回退 GARbro），7z / rar 等 GARbro 支持的格式直接通过 GARbro 浏览索引、预览与解包（选中或全部）。其他归档请用「选择归档…」的「所有文件（GARbro 自动识别）」打开。
 - **运行时**：发布包的 `runtime\` 含 `GARbro`（`GameRes.dll`、`GameData\Formats.dat`）、`garbro-bridge\garbro_bridge.exe`、`krkrxp3\krkrxp3.exe`；`dist\runtime\` 为开发目录下的同一套位置。缺少 GARbro 时，GARbro 通用归档与方案库不可用，标准 XP3 / ZIP 内置浏览与 `none` 打包不受影响；缺少 krkrxp3 时加密重打包不可用。也可用环境变量 `VNTRANSLATE_GARBRO_DIR`、`VNTRANSLATE_GARBRO_BRIDGE`、`VNTRANSLATE_KRKRXP3` 指定外部路径。GARbro 的许可与来源见 [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md)，发布包随附其 LICENSE。
+
+## Saku Saku 剧情文本补丁（v1.9.9）
+
+对已解包/可写的 Kirikiri2 游戏，`data\scenario\*.txt` 中的 Saku 风格剧本（`【角色】` 标记 + `@` 指令）可由「文本提取 / 智能发现」识别为块级文本（`Location` 记录起止行）。翻译后导出 `.vnpatch`，安装时整块替换并写为 UTF-16LE BOM（KiriKiri2 原生可读；原 CP932 文件无法表示简体中文）。请先备份、只处理有权修改的副本；译文需保留 `[...]` 内控制符 / 注音 token 的数量与顺序。已验证 172 个文件、49,721 行全覆盖及安装/回滚一致；未做游戏内目视验收。
 
 ## 兼容范围
 - Ren’Py 支持 game 下常见单行明文 .rpy 发言、旁白和菜单项，跳过 tl、cache 和 saves。保留转义，复杂脚本需人工检查。支持差异补丁，含冲突引号或不匹配标签的行会被拒绝。编译或封装工程见上方接口说明。
