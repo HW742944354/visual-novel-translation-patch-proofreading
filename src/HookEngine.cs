@@ -79,6 +79,26 @@ static class HookEngine {
   if(s.Length<6||s.Length>400)score-=25;
   return score;
  }
+ public static string CollapseCharEcho(string raw){
+  if(String.IsNullOrEmpty(raw))return raw;
+  string s=raw.Trim();
+  if(s.Length<8)return s;
+  var sb=new StringBuilder(s.Length/2+2);
+  var uniq=new HashSet<char>();
+  int i=0,pairs=0;
+  while(i<s.Length){
+   char c=s[i];
+   if(c==' '||c=='\t'){
+    sb.Append(c);i++;
+    if(i<s.Length&&s[i]==c)i++;
+    continue;
+   }
+   if(i+1>=s.Length||s[i+1]!=c)return s;
+   sb.Append(c);uniq.Add(c);pairs++;i+=2;
+  }
+  if(pairs<4||uniq.Count<3)return s;
+  return sb.ToString();
+ }
  public static HookThread ParseLine(string raw){
   if(String.IsNullOrEmpty(raw))return null;
   var m=lineRx.Match(raw);
@@ -88,7 +108,7 @@ static class HookEngine {
   string ctx=m.Groups[4].Value;
   string name=m.Groups[6].Value;
   string code=m.Groups[7].Value;
-  string text=m.Groups[8].Value;
+  string text=CollapseCharEcho(m.Groups[8].Value);
   // Filter internal Textractor Console and Clipboard noise threads
   if(pid=="0"||name=="Console"||name=="Clipboard")return null;
   if(String.IsNullOrWhiteSpace(text))return null;

@@ -39,4 +39,10 @@
 
 - **结构审计**：`81/81` 脚本 Adler32/UTF-16LE BOM/行号/EOL/控制符/`【】`/无 PUA 全部通过（`ISSUES={}`）；`CHANGED_LINES=40,490`（`KANA_LINES=38,132` / `HAN_ONLY_LINES=694`，其中 `unchanged_body=6`、`short_kanji_le6=322`、`longer_han_gt6=366`）。
 - **修复致命加载缺陷**：定位 `main/Storages.tjs` + `system/Initialize.tjs` 要求 `patchN.xp3` 扁平化（`104/104` 裸文件名引用），原嵌套版 `patch5.xp3`（`35921102…`）不会覆盖 `data.xp3`。已新增 `xp3.py --flat`、`build-offline-patch.ps1 -FlatXp3` 与 `XpFlat` UI 选项，无损重打包 `patch5-flat.xp3`（`F43CD65D…`，81/81 字节一致）并覆盖至 `F:\VNTranslate_Sanse_Ja_187\TestGame\patch5.xp3`（旧包留存 `patch5-nested-bak.xp3`）。
-- **实机验证**：在 `TestGame` 启动 `TricolourLovestory_chs.exe` 点击 `START` 推进序章 `00a.ks`，**已实机截获清晰日文渲染 `に変わります。`**（无缺字方块、原生光标正常）。待继续人工走查后续章节、选项、新槽存读档与 `retry-flash.ps1` 离线对齐审计（鱼鱼），以及《Saku Saku》`TestRealHook.ps1`。
+- **实机验证**：在 `TestGame` 启动 `TricolourLovestory_chs.exe` 点击 `START` 推进序章 `00a.ks`，**已实机截获清晰日文渲染 `に変わります。`**（无缺字方块、原生光标正常）。
+
+## v1.8.9 采集验证修复与 `retry-flash.ps1` 审计
+
+- **《Saku Saku》最新 `216` 条复验与修复**：发现 `HOOK/000214–000216` 逐字双倍回显（`「「HH..」」`）致 `TestSakuPair` 报 `213/216`；已在 `HookEngine.ParseLine` 接入 `CollapseCharEcho`（断言 **77**），备份并修复历史 3 行原文，`TestSakuPair` 恢复 **`216/216 Review 0`**。
+- **`sanse-ja-187` 在线 `456` 条对齐审计**：零源错配、零空译、零方括号/角括号失配、零邻行串位（长度比 `0.89/1.10/2.00`，`439/456` 含假名，仅 `1` 处 `QMARK_MISMATCH`）；`retry-flash.ps1` 已加固并补 `tests/TestRetryFlash.ps1` 离线全过。
+- **《三色绘恋》一致性复核**：`SPEAKER_AUDIT` **`149/149` 无多译**，`04e_select.ks` `3` 项选项已译，仅 `5` 行含简中独有字待 `v1.9.0` 人工精修。待用户启动 `sakusaku.exe` 推进 5 句跑 `tests/TestRealHook.ps1` 补齐连续 `HOOK` 现场留证。

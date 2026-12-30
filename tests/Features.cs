@@ -329,6 +329,14 @@ partial class App {
   try{Build(encRoot,jpScan);}catch(IOException ex){rejected=ex.Message.Contains("无法表示");}
   if(!rejected)return 76;
   if(Get<System.Windows.Controls.ComboBox>("XpLegacy")==null||Get<System.Windows.Controls.ComboBox>("XpLegacy").Items.Count!=3||Get<System.Windows.Controls.CheckBox>("XpFlat")==null||Get<System.Windows.Controls.CheckBox>("XpFlat").IsChecked!=true)return 76;
+  // Verify v1.8.9 Textractor per-character doubled echo collapse (single or double spaces)
+  if(HookEngine.CollapseCharEcho("「「HHeelllloo!!」」")!="「Hello!」")return 77;
+  if(HookEngine.CollapseCharEcho("「「HHiiss,, MMoorrnniinngg..」」")!="「His, Morning.」")return 77;
+  if(HookEngine.CollapseCharEcho("「「HHiiss,,  MMoorrnniinngg..」」")!="「His, Morning.」")return 77;
+  if(HookEngine.CollapseCharEcho("Good morning, everyone!")!="Good morning, everyone!")return 77;
+  if(HookEngine.CollapseCharEcho("........")!="........")return 77;
+  var parsedEcho=HookEngine.ParseLine("[1:2:3:4:5:GetTextExtentPoint32W:HS1] 「「HHiiss,, MMoorrnniinngg..」」");
+  if(parsedEcho==null||parsedEcho.LastText!="「His, Morning.」")return 77;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

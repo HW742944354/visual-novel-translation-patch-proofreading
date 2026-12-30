@@ -3,7 +3,18 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.8.8`（当前 · 修复 Kirikiri `patchN.xp3` 扁平封包缺陷并打通《三色绘恋》实机加载）
+## `v1.8.9`（当前 · 采集验证收口、HOOK 逐字重影修复与 `retry-flash.ps1` 离线审计加固）
+
+- **HOOK 逐字双倍回显修复（`src/HookEngine.cs`、`tests/Features.cs`）**：
+  - 复跑《Saku Saku》最新 `216` 条记录（`HOOK=51` / `OCR=165`）捕获到 `HOOK/000214–000216` 三行失败（`TestSakuPair.ps1` 报 `213/216`）：根因为 Textractor 钩子对非空格字符逐字双倍回显（`「「HH..」」`，词间单空格），导致 Argos 输出异常。
+  - 新增 `HookEngine.CollapseCharEcho` 并在 `ParseLine` 源头清洗（严格要求成对且 `pairs>=4`、`uniqueChars>=3`，绝不误伤正常英文单词或连续省略号），新增断言 **77** 覆盖单/双空格及误伤保护；已备份原记录（`.before-v189-echo-fix`）并修复 `214–216` 原文。
+- **`retry-flash.ps1` 离线对齐审计与加固（`scripts/retry-flash.ps1`、`tests/TestRetryFlash.ps1`）**：
+  - 抽取 `Test-RetryCheckpoint` 与 `Resolve-RetryBatch` 并新增 `-LoadHelpersOnly` 离线单测模式；加固断点恢复空译文/缺字段/超长校验。
+  - 离线复核 `sanse-ja-187` 全部 `456` 条 `online-results.json`（`31` 批 × `15`）：`SOURCE_MISMATCH=0`、`EMPTY_TARGET=0`、`EXTREME_LEN_RATIO=0`、`OPEN_QUOTE_MISMATCH=0`、`LENTICULAR_MISMATCH=0`、`ASCII_BRACKET_IN_TGT=0`、`POSSIBLE_NEIGHBOR_SHIFT=0`、`HAS_KANA=439/456`、长度比 `0.89 / 1.10 / 2.00`，仅 `1` 处 `QMARK_MISMATCH`（`idx=97`）。
+- **《三色绘恋》补丁全量术语与漏译复核**：`SPEAKER_AUDIT` **`149/149` 说话人无多译**、`04e_select.ks` `3` 项选项已改译；`694` 行纯汉字中 `683` 行合法日文汉字/短语、仅 `5` 行含简中独有字待 `v1.9.0` 工作台人工精修。
+- **诚实待办（进入 `v1.9.0` 前提醒）**：`sakusaku.exe` 本次未运行，待用户启动游戏推进 5 句即可执行 `tests/TestRealHook.ps1` 完成实时连续 `HOOK` 现场采集留证；`v1.9.0` 将按需求建设「加载已有工程 / `.vnpatch` → 筛查与人工精修 → 直接更新导出扁平 `patch5.xp3`」一体化人工校对工作台。
+
+## `v1.8.8`（修复 Kirikiri `patchN.xp3` 扁平封包缺陷并打通《三色绘恋》实机加载）
 
 - **根因定位（`v1.8.5`–`v1.8.7` 补丁未在游戏内生效的真凶）**：
   - 审查 `data.xp3` 内 `main/Storages.tjs`（L49–62）与 `system/Initialize.tjs`（L203–215）：游戏显式登记 `scenario/prologue`、`scenario/chapter1`–`chapter5m`、`append_animate/scenario` 等子路径，全部 `104/104` 条脚本引用均为裸文件名（如 `00a.ks`、`side_chapter_winter.ks`）；而 `patchN.xp3` 按 Kirikiri 约定仅挂载包根目录（`patch5.xp3>`），**严禁嵌套子文件夹**。

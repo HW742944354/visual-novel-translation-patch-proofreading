@@ -1,7 +1,16 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v1.8.8 · longlong/saku-flow
+# 当前基线 v1.8.9 · longlong/saku-flow
+
+## 2026-12-30 19:38 猫猫完成采集验证修复（准备进入 `v1.9.0` 人工补丁工作台）
+
+- **HOOK 逐字双倍回显修复**：`TestSakuPair` 在最新 `216` 条记录（`HOOK=51` / `OCR=165`）上发现 `HOOK/000214–000216` 因 Textractor 钩子逐字双倍回显（`「「HH..」」`）失败；已在 `HookEngine.cs` `ParseLine` 增加 `CollapseCharEcho`（断言 **77**），备份并修复历史 3 行，回归 **`216/216 Review 0`**。
+- **`retry-flash.ps1` 与 `456` 条在线补译对齐审计**：已离线复核 `sanse-ja-187` 全部 `456` 条 `online-results.json`（零源错配/零空译/零邻行串位/零方括号或角括号失配，`439/456` 含假名，仅 `1` 处 `QMARK_MISMATCH`）；加固 `retry-flash.ps1` 并新增 `tests/TestRetryFlash.ps1` 全过。
+- **《三色绘恋》复核**：`149/149` 说话人无多译，`04e_select.ks` `3` 项选项已改译，仅 `5` 行含简中独有字（及 `6` 行同文）待 `v1.9.0` 工作台人工精修。
+- **下一步（`v1.9.0`）**：① 如用户启动 `sakusaku.exe` 并推进 5 句，补跑 `tests/TestRealHook.ps1` 留存实时连续采集报告；② 开启小版本 **`v1.9.0`**，在 VNTranslate GUI 内实现「读取主线工程/`.vnpatch` → 筛选简中/纯汉字/异常行 → 人工编辑锁定 → 一键重打包扁平 `patch5.xp3`」闭环工作台。
+
+# 上一基线 v1.8.8 · longlong/saku-flow
 
 ## 2026-12-30 19:20 猫猫审计与修复（`patchN.xp3` 扁平封包缺陷）
 

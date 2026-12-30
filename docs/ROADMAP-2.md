@@ -1,6 +1,6 @@
 ﻿# 1.8 至 2.0 路线图与实施方案
 
-当前基线：**`v1.8.8`**（分支 `longlong/saku-flow`）。严格遵循 [AGENTS.md](../AGENTS.md) 版本号红线：完整游戏实时翻译 + 真实明文原生补丁两主线全部通过并经用户同意前，严禁使用 `v2.0.0` 或任何 `2.x` 预发布号。
+当前基线：**`v1.8.9`**（分支 `longlong/saku-flow`）。严格遵循 [AGENTS.md](../AGENTS.md) 版本号红线：完整游戏实时翻译 + 真实明文原生补丁两主线全部通过并经用户同意前，严禁使用 `v2.0.0` 或任何 `2.x` 预发布号。
 
 参考设计：[LunaTranslator](https://github.com/HIllya51/LunaTranslator)（输入与翻译引擎分离）与 [Argos Translate](https://github.com/argosopentech/argos-translate)（SentencePiece + CTranslate2 CPU 推理，不打包权重）。
 
@@ -36,7 +36,7 @@
 
 ## `v1.9.x` 与 `v2.0.0`
 
-- **`v1.9.0–v1.9.1`**：非默认语言方向独立 `dialogues/<hash>.<pair>.vnproj`；校对台内嵌并排双候选对比面板；`FastMt` SQLite 持久化；按需轻量增强（历史对白抽屉 / 正则预处理 / TTS）。
+- **`v1.9.0–v1.9.1`**：一体化补丁人工精修工作台（支持读取已有 `.vnproj` 或导入 `.vnpatch` + 源 XP3、快速筛选「纯汉字/简中残留/疑问号差异/未锁定/角色名」、编辑锁定并一键生成与更新扁平 `patchN.xp3`）；非默认语言方向独立 `dialogues/<hash>.<pair>.vnproj`；校对台内嵌并排双候选对比面板；`FastMt` SQLite 持久化。
 - **`v1.9.2–v1.9.3`**：《Saku Saku》全程覆盖与《三色绘恋》补丁全流程回归复测。
 - **`v2.0.0`**：全部验收记录经三方复核且用户明确确认后晋升。
 
