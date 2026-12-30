@@ -159,6 +159,7 @@ partial class App {
      for(int mode=1;mode<=2;mode++){
       settings.Protocol=mode;
       if(Request(settings,"test",false).GetAwaiter().GetResult()!="ok")return 7;
+      if(RequestStream(settings,"test",null,System.Threading.CancellationToken.None).GetAwaiter().GetResult()!="ok")return 9;
      }
      settings.Protocol=0;settings.BackupModel="reserve";
      if(Request(settings,"fallback",false).GetAwaiter().GetResult()!="ok")return 8;

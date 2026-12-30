@@ -1,4 +1,4 @@
-﻿import sys, json, base64, pathlib
+﻿import sys, json, base64, binascii, pathlib
 
 def emit(obj):
     print(json.dumps(obj, ensure_ascii=True), flush=True)
@@ -6,8 +6,8 @@ def emit(obj):
 try:
     import ctranslate2 as ct
     import sentencepiece as sp
-except ImportError:
-    emit({"error": "MISSING_DEPS"})
+except Exception as exc:
+    emit({"error": "MISSING_DEPS:" + type(exc).__name__})
     sys.exit(0)
 
 models = {}
@@ -37,7 +37,11 @@ def translate(folder, text):
 
 for line in sys.stdin:
     try:
-        payload = json.loads(base64.b64decode(line))
+        try:
+            payload = json.loads(base64.b64decode(line))
+        except (binascii.Error, ValueError, UnicodeDecodeError):
+            emit({"error": "BAD_REQUEST"})
+            continue
         if not isinstance(payload, list) or len(payload) != 2:
             emit({"error": "BAD_REQUEST"})
             continue

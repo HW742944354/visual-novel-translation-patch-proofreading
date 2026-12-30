@@ -1,4 +1,4 @@
-﻿param([Parameter(Mandatory=$true)][string]$GameExe,[ValidateRange(0,5)][int]$OnlineSamples=0)
+﻿param([Parameter(Mandatory=$true)][string]$GameExe,[ValidateRange(0,5)][int]$OnlineSamples=0,[ValidateRange(1,100000)][int]$MinExpected=1)
 $ErrorActionPreference='Stop'
 $asm=[Reflection.Assembly]::LoadFrom((Resolve-Path "$PSScriptRoot\..\dist\VNTranslate.exe").Path)
 $app=$asm.GetType('App')
@@ -31,6 +31,6 @@ for($i=0;$i -lt $journal.Rows.Count;$i++){
 }
 $expected=$journal.Rows.Count-$skipped
 "Total $($journal.Rows.Count) Expected $expected Skipped $skipped Chinese $ok Review $errors PriorPairs $paired Identical $identical NewDeepSeek $online ElapsedMs $($time.ElapsedMilliseconds)"
-if($errors -gt 0 -or $ok -ne $expected -or $online -ne $OnlineSamples){
- throw "STRICT ACCEPTANCE FAILED: errors=$errors ok=$ok expected=$expected online=$online failRows=$($failIdx -join ',')"
+if($expected -lt $MinExpected -or $errors -gt 0 -or $ok -ne $expected -or $online -ne $OnlineSamples){
+ throw "STRICT ACCEPTANCE FAILED: errors=$errors ok=$ok expected=$expected minExpected=$MinExpected online=$online failRows=$($failIdx -join ',')"
 }

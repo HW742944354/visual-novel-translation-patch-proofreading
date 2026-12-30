@@ -47,6 +47,7 @@ static class FastMt {
   string sl=LooksJapanese(text)?"ja":"en";
   string q=Uri.EscapeDataString(text);
   // engine: 0 = Google gtx (preferred, auto-fallback to MyMemory), 1 = MyMemory
+  if(App.IsOfflineMode)throw new OperationCanceledException("离线模式已禁用在线快译。");
   if(engine==0){
    try{
     string url="https://translate.googleapis.com/translate_a/single?client=gtx&sl="+sl+"&tl=zh-CN&dt=t&q="+q;
@@ -59,6 +60,7 @@ static class FastMt {
    }catch(OperationCanceledException){throw;}
    catch{}
   }
+  if(App.IsOfflineMode)throw new OperationCanceledException("离线模式已禁用在线快译。");
   string mmUrl="https://api.mymemory.translated.net/get?q="+q+"&langpair="+sl+"|zh-CN";
   using(var resp=await http.GetAsync(mmUrl,ct)){
    resp.EnsureSuccessStatusCode();

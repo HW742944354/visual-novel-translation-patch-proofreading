@@ -10,25 +10,45 @@ static class Offline {
  static readonly SemaphoreSlim gate=new SemaphoreSlim(1);
  static readonly string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"VNTranslate\mt");
  static Process worker;
- static void Stop(){
-  var p=worker;worker=null;
+ static bool HasBadGlyph(string s){
+  if(String.IsNullOrEmpty(s))return true;
+  foreach(char ch in s){if((ch>='\ue000'&&ch<='\uf8ff')||ch=='\ufffd')return true;}
+  return false;
+ }
+ static void KillTree(int pid){
+  if(pid<=0)return;
+  try{
+   using(var tk=Process.Start(new ProcessStartInfo("taskkill","/PID "+pid+" /T /F"){CreateNoWindow=true,UseShellExecute=false})){
+    if(tk!=null)tk.WaitForExit(2000);
+   }
+  }catch{}
+ }
+ static void Stop(){Stop(false);}
+ static void Stop(bool forceFirst){
+  var p=Interlocked.Exchange(ref worker,null);
   if(p==null)return;
   int pid=0;try{pid=p.Id;}catch{}
-  try{p.StandardInput.Close();}catch{}
+  if(forceFirst){
+   // Kill tree BEFORE touching potentially blocked stdin pipe
+   KillTree(pid);
+   try{if(!p.HasExited)p.Kill();}catch{}
+   try{p.WaitForExit(500);}catch{}
+   try{p.StandardInput.Close();}catch{}
+   try{p.Dispose();}catch{}
+   return;
+  }
+  var closeTask=Task.Run(()=>{try{p.StandardInput.Close();}catch{}});
+  closeTask.Wait(400);
   bool exited=false;
   try{exited=p.WaitForExit(500);}catch{}
-  if(!exited&&pid>0){
-   try{
-    using(var tk=Process.Start(new ProcessStartInfo("taskkill","/PID "+pid+" /T /F"){CreateNoWindow=true,UseShellExecute=false})){
-     if(tk!=null)tk.WaitForExit(2000);
-    }
-   }catch{}
+  if(!exited){
+   KillTree(pid);
    try{if(!p.HasExited)p.Kill();}catch{}
    try{p.WaitForExit(500);}catch{}
   }
   try{p.Dispose();}catch{}
  }
- static Offline(){AppDomain.CurrentDomain.ProcessExit+=delegate{Stop();};}
+ static Offline(){AppDomain.CurrentDomain.ProcessExit+=delegate{Stop(true);};}
  static string Extract(string name){
   Directory.CreateDirectory(root);
   string path=Path.Combine(root,name);
@@ -38,11 +58,11 @@ static class Offline {
  }
  static string FriendlyError(string code){
   if(String.IsNullOrEmpty(code))return "离线翻译失败，请检查语言包。";
-  if(code=="MISSING_DEPS")return "离线依赖缺失（ctranslate2 / sentencepiece），请在翻译设置重新安装离线翻译包。";
+  if(code=="MISSING_DEPS"||code.StartsWith("MISSING_DEPS:"))return "离线依赖缺失或无法初始化（ctranslate2 / sentencepiece），请在翻译设置重新安装离线翻译包。";
   if(code.StartsWith("MISSING_MODEL:"))return "缺少离线模型目录（"+code.Substring(14)+"），请重新运行安装脚本（日语需勾选/加 -Japanese）。";
   if(code.StartsWith("CORRUPT_MODEL:"))return "离线模型已损坏或无法加载（"+code.Substring(14)+"），请删除对应模型目录后重新安装。";
   if(code=="INPUT_TOO_LONG")return "原文（或日语转译中间句）过长（超过 400 分词），请分句后重试。";
-  if(code=="INVALID_OUTPUT")return "离线模型输出异常（含未知词或被截断），建议缩短原文或改用在线模型复核。";
+  if(code=="INVALID_OUTPUT")return "离线模型输出异常（含未知词、私用区乱码或被截断），建议缩短原文或改用在线模型复核。";
   if(code=="EMPTY_INPUT")return "原文不能为空。";
   if(code=="BAD_REQUEST")return "离线翻译请求格式无效。";
   return "离线翻译运行异常（"+code+"），请重试或重新安装离线组件。";
@@ -62,7 +82,7 @@ static class Offline {
   try{
    var json=new JavaScriptSerializer();
    if(worker==null||worker.HasExited){
-    Stop();
+    Stop(true);
     var exe=Path.Combine(root,@"runtime\Scripts\python.exe");
     if(!File.Exists(exe))throw new Exception("请先在模型页安装离线翻译包。");
     Extract("mt_worker.py");
@@ -75,7 +95,7 @@ static class Offline {
     var ioTask=WriteAndReadAsync(worker,data);
     var waitTask=Task.Delay(Timeout.Infinite,linked.Token);
     if(await Task.WhenAny(ioTask,waitTask).ConfigureAwait(false)!=ioTask){
-     Stop();
+     Stop(true);
      if(ct.IsCancellationRequested)throw new OperationCanceledException(ct);
      throw new TimeoutException("离线翻译超时（已重置引擎）。");
     }
@@ -85,13 +105,14 @@ static class Offline {
     var errMap=parsed as Dictionary<string,object>;
     if(errMap!=null&&errMap.ContainsKey("error")){
      string code=Convert.ToString(errMap["error"]);
-     if(code=="MISSING_DEPS")Stop();
+     if(code.StartsWith("MISSING_DEPS"))Stop(true);
      throw new Exception(FriendlyError(code));
     }
     var result=parsed as string;
     if(String.IsNullOrWhiteSpace(result))throw new Exception(FriendlyError(null));
+    if(HasBadGlyph(result))throw new Exception(FriendlyError("INVALID_OUTPUT"));
     return result;
    }
-  }catch{Stop();throw;}finally{gate.Release();}
+  }catch{Stop(true);throw;}finally{gate.Release();}
  }
 }

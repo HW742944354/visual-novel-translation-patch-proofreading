@@ -12,11 +12,12 @@
   - `tests/TestOffline.ps1`：`PASS`（`mode=3` 英中、`mode=4` 日→英→中均输出自然中文）。
   - `tests/TestSakuPair.ps1`（0 在线调用）：`Total 150 / Chinese 150 / Review 0 / ElapsedMs 9352`（约 `62 ms/句`）。
   - `tests/TestApi.ps1`、`tests/TestExtraction.ps1`、`tests/TestLauncher.ps1`（断言 1–67 + Tesseract 中/英/日 + RapidOCR EN `99` / JA `100`）、`tests/TestPatchRoundtrip.ps1 -Offline`（合成）全部 `PASS`；退出后 `mt_worker` 无残留进程。
-- **`v1.7.1` 收口修复（响应 Codex CLI `gpt-6.3-astra` 首轮只读复核）**：
-  - **C1 / C2 离线隔离硬阻断（`src/Translation.cs`、`src/Live.cs`、`src/ReviewPatch.cs`）**：保存设置切换协议/地址/模型时自动停止旧监听、失效 `liveProfile`、清空旧快译显示与缓存；`Request` 与 `RequestStream` 在发起任何 HTTP 前二次校验全局 `p.Protocol >= 3`，彻底拦截旧在线快照、备用模型与角色名翻译请求；校对页 `CompareLine` 在本地翻译返回后重新核验协议/模型一致性。
-  - **A1–A3 离线引擎加固（`src/Offline.cs`、`src/mt_worker.py`）**：`Stop()` 拆分清理异常处理并使用 `taskkill /PID ... /T /F` 终止 Windows venv 进程树；统一用 linked `CancellationTokenSource(60000)` 覆盖 `WriteLineAsync` + `FlushAsync` + `ReadLineAsync` 全程超时与取消；`mt_worker.py` 输出纯 ASCII JSON（并显式指定 `StandardOutputEncoding=UTF-8`）及可区分错误码（`MISSING_DEPS` / `MISSING_MODEL` / `CORRUPT_MODEL` / `INPUT_TOO_LONG` / `INVALID_OUTPUT` / `EMPTY_INPUT` / `BAD_REQUEST`），新增私用区乱码字符拦截（`U+E000..U+F8FF` / `U+FFFD`，实测捕获 Argos `en_zh-1_9` 将 `Good evening.`/`Good night.` 误译为含 `U+E6DD` 乱码）。
-  - **B2 安装脚本预检（`scripts/install-mt.ps1`）**：增加 `curl.exe`、`tar.exe`、64 位 Python 3.12（支持无 `py` 回退检查）、损坏 venv 重建、`.part` 临时下载及模型暂存原子替换。
-  - **E1 / E2 严格测试与回归（`tests/TestSakuPair.ps1`、`tests/TestOffline.ps1`、`tests/Features.cs`）**：`TestSakuPair.ps1` 改为零容忍（`errors==0 && ok==expected && online==OnlineSamples`）；`TestOffline.ps1` 增补空输入、非法模式、超长句+恢复、取消+恢复、3 路并发与零残留进程测试；`Features.cs` 新增 68 号隔离断言。全部回归通过（`Total 150 / Expected 150 / Chinese 150 / Review 0 / ElapsedMs 9440`）。
+- **`v1.7.1` 收口修复（响应 Codex CLI `gpt-6.3-astra` 两轮只读复核）**：
+  - **R1 协议 1/2 实时流路由回归修复（`src/Translation.cs`、`src/App.cs`、`tests/TestApi.ps1`）**：恢复 `RequestStream` 中 `config.Protocol != 0` 转交 `Request()`（避免 Claude/Gemini 误入 OpenAI SSE 接口），并新增 `TestApi.ps1` 对 Claude/Gemini 流式路由的回归断言。
+  - **C1 / C2 离线隔离硬阻断（`src/Translation.cs`、`src/Live.cs`、`src/FastMt.cs`、`src/ReviewPatch.cs`）**：保存设置切换协议/地址/模型时自动停止旧监听、失效 `liveProfile`、取消独立 `speakerCts`/`fastCts` 在途请求、清空旧快译显示与缓存；`Request`、`RequestStream` 及 `FastMt` 主/备请求前均二次校验 `IsOfflineMode`，`CompareLine` 在本地翻译返回后重核协议/地址/模型。
+  - **A1–A3 离线引擎加固（`src/Offline.cs`、`src/mt_worker.py`）**：`Stop(forceFirst)` 使用 `Interlocked.Exchange` 并发保护，异常路径先执行 `taskkill /PID ... /T /F` 再关闭管道以防阻塞，正常退出 400ms 限时关闭管道；统一 linked `CancellationTokenSource(60000)` 覆盖 `WriteLineAsync` + `FlushAsync` + `ReadLineAsync`；`mt_worker.py` 捕获全部依赖初始化异常、将 Base64/JSON 解析错误归类为 `BAD_REQUEST`、输出纯 ASCII JSON 及 `U+E000..U+F8FF`/`U+FFFD` 乱码拦截，且 C# 端同步二次校验 `HasBadGlyph`（已知 Argos `en_zh-1_9` 会把 `Good evening.`/`Good night.` 误译为含 `U+E6DD` 乱码）。
+  - **B2 安装脚本预检与回滚（`scripts/install-mt.ps1`）**：增加 `curl.exe`、`tar.exe`、64 位 Python 3.12（支持无 `py` 回退）、venv 位数与 `pip --version` 校验；`.part` 先过 SHA-256 再替换正式包，模型解包通过 `.bak-*` 备份目录实现失败自动回滚。
+  - **E1 / E2 严格测试与回归（`tests/TestSakuPair.ps1`、`tests/TestOffline.ps1`、`tests/Features.cs`）**：`TestSakuPair.ps1` 增补 `$expected >= $MinExpected` 与零容忍断言；`TestOffline.ps1` 精确断言 `ArgumentException` / `ArgumentOutOfRangeException` / `OperationCanceledException`、3 路并发逐句防串句、重启与零残留进程；`Features.cs` 含 68 号隔离断言。
 - **尚待后续逐步确认**：离线 UI 断网/缺包实机提示、`v1.7.2`《Saku Saku》HOOK 连续正文与姓名验收、`v1.7.3` 多场景译质/延迟统计、`v1.8.x` 获授权明文游戏真实补丁闭环、`v1.9.x` 整部游戏全程验收。
 
 ## 2.0.0-preview.3（历史归档，非正式大版本）

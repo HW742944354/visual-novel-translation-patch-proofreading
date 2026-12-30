@@ -74,8 +74,9 @@ partial class App {
    protocol==2?String.Concat(reply.candidates[0].content.parts.Where(x=>!x.thought).Select(x=>x.text)):reply.choices[0].message.content;
   return value==null?"":value.Trim();
  }
+ internal static bool IsOfflineMode {get{return p!=null&&p.Protocol>=3;}}
  static async Task<string> RequestStream(Profile config,string input,Action<string> onDelta,CancellationToken ct){
-  if(config.Protocol>=3)return await Request(config,input,false,ct);
+  if(config.Protocol!=0)return await Request(config,input,false,ct);
   if(p.Protocol>=3)throw new OperationCanceledException("已切换至离线模式，已拦截旧在线请求。");
   EnsureTls();
   Uri address;

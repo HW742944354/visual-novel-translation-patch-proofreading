@@ -2,7 +2,7 @@
 $assembly=[Reflection.Assembly]::LoadFile((Resolve-Path "$PSScriptRoot\..\dist\VNTranslate.exe").Path)
 $offline=$assembly.GetType('Offline')
 $run=$offline.GetMethod('Run')
-$stop=$offline.GetMethod('Stop',[Reflection.BindingFlags]'Static,NonPublic')
+$stop0=$offline.GetMethod('Stop',[Reflection.BindingFlags]'Static,NonPublic',$null,[Type[]]@(),$null)
 
 # 1. Normal EN->ZH & JA->EN->ZH
 foreach($mode in 3,4){
@@ -12,18 +12,24 @@ foreach($mode in 3,4){
  "PASS mode=$mode $result"
 }
 
-# 2. Empty input rejected cleanly
+# 2. Empty input rejected cleanly with ArgumentException
 $emptyFailed=$false
 try{$run.Invoke($null,@(3,'   ',[Threading.CancellationToken]::None)).GetAwaiter().GetResult() | Out-Null}
-catch{if($_.Exception.Message -match '空|Argument'){$emptyFailed=$true}}
-if(!$emptyFailed){throw 'empty input did not throw'}
+catch{
+ $ex=$_.Exception
+ while($ex){if($ex -is [ArgumentException]){$emptyFailed=$true;break};$ex=$ex.InnerException}
+}
+if(!$emptyFailed){throw 'empty input did not throw ArgumentException'}
 'PASS empty input rejected'
 
-# 3. Invalid mode rejected cleanly
+# 3. Invalid mode rejected cleanly with ArgumentOutOfRangeException
 $modeFailed=$false
 try{$run.Invoke($null,@(99,'Hello',[Threading.CancellationToken]::None)).GetAwaiter().GetResult() | Out-Null}
-catch{$modeFailed=$true}
-if(!$modeFailed){throw 'invalid mode did not throw'}
+catch{
+ $ex=$_.Exception
+ while($ex){if($ex -is [ArgumentOutOfRangeException]){$modeFailed=$true;break};$ex=$ex.InnerException}
+}
+if(!$modeFailed){throw 'invalid mode did not throw ArgumentOutOfRangeException'}
 'PASS invalid mode rejected'
 
 # 4. Oversized input (>400 tokens) rejected cleanly AND worker recovers on next call
@@ -50,17 +56,25 @@ $rec2=$run.Invoke($null,@(3,'See you tomorrow.',[Threading.CancellationToken]::N
 if($rec2 -notmatch '[一-龥]'){throw 'recovery after cancel failed'}
 "PASS cancel + recovery ($rec2)"
 
-# 6. Concurrent calls serialized safely via SemaphoreSlim
+# 6. Concurrent 3-way serialized WITHOUT cross-line mixup
 $t1=$run.Invoke($null,@(3,'Thank you.',[Threading.CancellationToken]::None))
-$t2=$run.Invoke($null,@(3,'Excuse me.',[Threading.CancellationToken]::None))
-$t3=$run.Invoke($null,@(3,'No problem.',[Threading.CancellationToken]::None))
+$t2=$run.Invoke($null,@(3,'Good morning.',[Threading.CancellationToken]::None))
+$t3=$run.Invoke($null,@(3,'See you tomorrow.',[Threading.CancellationToken]::None))
 [Threading.Tasks.Task]::WaitAll(@($t1,$t2,$t3))
-if($t1.Result -notmatch '[一-龥]' -or $t2.Result -notmatch '[一-龥]' -or $t3.Result -notmatch '[一-龥]'){throw 'concurrent offline call failed'}
-'PASS concurrent 3-way serialized'
+if($t1.Result -notmatch '谢' -or $t2.Result -notmatch '早' -or $t3.Result -notmatch '明天'){
+ throw "concurrent mismatch: t1=$($t1.Result) t2=$($t2.Result) t3=$($t3.Result)"
+}
+"PASS concurrent 3-way distinct ($($t1.Result) / $($t2.Result) / $($t3.Result))"
 
-# 7. Stop() leaves zero leftover mt_worker python processes
-$stop.Invoke($null,$null)
+# 7. Stop() leaves zero leftover mt_worker python processes AND restart succeeds
+$stop0.Invoke($null,$null)
 Start-Sleep -Milliseconds 300
 $left=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match 'mt_worker' })
 if($left.Count -gt 0){throw "leftover mt_worker processes: $($left.Count)"}
-'PASS zero leftover mt_worker processes'
+$restart=$run.Invoke($null,@(3,'Thank you.',[Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+if($restart -notmatch '谢'){throw "restart failed: $restart"}
+$stop0.Invoke($null,$null)
+Start-Sleep -Milliseconds 250
+$left2=@(Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match 'mt_worker' })
+if($left2.Count -gt 0){throw "leftover mt_worker after restart: $($left2.Count)"}
+'PASS zero leftover mt_worker processes + clean restart'

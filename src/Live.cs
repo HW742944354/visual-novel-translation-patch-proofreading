@@ -19,7 +19,7 @@ partial class App {
  static bool fetching,paused,hookListening;
  static bool IsListening {get{return watcher.IsEnabled||hookListening;}}
  static byte[] lastSig,lastOcrSig,lastSpeakerSig;
- static CancellationTokenSource liveCts;
+ static CancellationTokenSource liveCts,fastCts,speakerCts;
  static string inflightText,currentSpeakerSrc="",currentSpeakerTarget="",currentLineKind="spoken",lastSpokenSrc="",lastSpokenTarget="";
  static bool askRoleTag;
  static Profile liveProfile;
@@ -150,11 +150,14 @@ partial class App {
  }
  static async void TranslateSpeakerAsync(string name,int id){
   try{
-   if(liveProfile==null||id!=epoch||(p.Protocol>=3&&liveProfile.Protocol<3))return;
+   if(liveProfile==null||id!=epoch||p.Protocol>=3)return;
    var snap=liveProfile;
+   if(snap.Protocol<3&&p.Protocol>=3)return;
+   var old=speakerCts;if(old!=null){try{old.Cancel();}catch{}try{old.Dispose();}catch{}}
+   var local=new CancellationTokenSource();speakerCts=local;
    var prof=snap.TranslationProfile("将以下视觉小说角色姓名译为固定、自然的简体中文译名（只输出中文姓名本身，如 Yuma=悠马、Yuri=由梨，不要标点、符号、解释或括号）。");
-   string zh=await Request(prof,name,false,CancellationToken.None);
-   if(id!=epoch||liveProfile!=snap||String.IsNullOrWhiteSpace(zh))return;
+   string zh=await Request(prof,name,false,local.Token);
+   if(id!=epoch||liveProfile!=snap||local.IsCancellationRequested||String.IsNullOrWhiteSpace(zh))return;
    zh=NormalizeSpeakerKey(zh);
    if(zh.Length==0||zh.Length>20)return;
    Memory.Access(Database,snap,"NAME::"+name.ToLowerInvariant(),zh);
@@ -167,6 +170,10 @@ partial class App {
  static void CancelLiveRequest(){
   var old=liveCts;liveCts=null;inflightText=null;
   if(old!=null){try{old.Cancel();}catch{}try{old.Dispose();}catch{}}
+  var fOld=fastCts;fastCts=null;
+  if(fOld!=null){try{fOld.Cancel();}catch{}try{fOld.Dispose();}catch{}}
+  var sOld=speakerCts;speakerCts=null;
+  if(sOld!=null){try{sOld.Cancel();}catch{}try{sOld.Dispose();}catch{}}
  }
  static void UpdateModelBadge(){
   if(w==null)return;
@@ -315,7 +322,11 @@ partial class App {
   }else if(!IsHookMode)ClassifyAndApplySpeaker(text,"");
   var local=new CancellationTokenSource();
   liveCts=local;inflightText=text;
-  if(!subtitles.ContainsKey(text))DispatchFastTranslate(text,id,local.Token);
+  if(!subtitles.ContainsKey(text)){
+   var fOld=fastCts;if(fOld!=null){try{fOld.Cancel();}catch{}try{fOld.Dispose();}catch{}}
+   fastCts=new CancellationTokenSource();
+   DispatchFastTranslate(text,id,fastCts.Token);
+  }
   DateTime lastUi=DateTime.MinValue;
   Action<string> onDelta=partial=>{
    if(local.IsCancellationRequested||id!=epoch)return;

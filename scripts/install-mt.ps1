@@ -26,8 +26,11 @@ if(!$pyExe){throw '未找到 64 位 Python 3.12（请从 python.org 安装 Pytho
 $vpy=Join-Path $root 'runtime\Scripts\python.exe'
 $venvOk=$false
 if(Test-Path -LiteralPath $vpy){
- & $vpy -c "import sys; assert sys.version_info[:2]==(3,12)" 2>$null
- if($LASTEXITCODE -eq 0){$venvOk=$true}
+ & $vpy -c "import struct,sys; assert sys.version_info[:2]==(3,12) and struct.calcsize('P')*8==64" 2>$null
+ if($LASTEXITCODE -eq 0){
+  & $vpy -m pip --version 1>$null 2>$null
+  if($LASTEXITCODE -eq 0){$venvOk=$true}
+ }
 }
 if(!$venvOk){
  if(Test-Path -LiteralPath (Join-Path $root 'runtime')){
@@ -46,12 +49,18 @@ if($LASTEXITCODE){throw '依赖自检失败。'}
 function Install-TranslationModel($id,$folder,$sha){
  $file="$id.zip"
  if(!(Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file).Hash -ne $sha){
-  & curl.exe -fL --retry 2 -o "$file.part" "https://argos-net.com/v1/translate-$id.argosmodel"
-  if($LASTEXITCODE){Remove-Item -LiteralPath "$file.part" -Force -ErrorAction SilentlyContinue;throw "下载失败：$id"}
-  Move-Item -LiteralPath "$file.part" -Destination $file -Force
+  $part="$file.part"
+  & curl.exe -fL --retry 2 -o $part "https://argos-net.com/v1/translate-$id.argosmodel"
+  if($LASTEXITCODE){Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue;throw "下载失败：$id"}
+  if((Get-FileHash -LiteralPath $part).Hash -ne $sha){
+   Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue
+   throw "模型校验失败：$id"
+  }
+  Move-Item -LiteralPath $part -Destination $file -Force
  }
  if((Get-FileHash -LiteralPath $file).Hash -ne $sha){throw "模型校验失败：$id"}
  $stage=Join-Path $root ('.stage-'+$id)
+ $bak=Join-Path $root ('.bak-'+$folder)
  if(Test-Path -LiteralPath $stage){Remove-Item -LiteralPath $stage -Recurse -Force}
  New-Item -ItemType Directory -Force -Path $stage | Out-Null
  try{
@@ -61,8 +70,18 @@ function Install-TranslationModel($id,$folder,$sha){
   if(!(Test-Path -LiteralPath (Join-Path $srcDir 'sentencepiece.model')) -or !(Test-Path -LiteralPath (Join-Path $srcDir 'model'))){
    throw "模型目录结构不完整：$id"
   }
-  if(Test-Path -LiteralPath $folder){Remove-Item -LiteralPath $folder -Recurse -Force}
-  Move-Item -LiteralPath $srcDir -Destination $folder
+  if(Test-Path -LiteralPath $bak){Remove-Item -LiteralPath $bak -Recurse -Force}
+  $hadOld=Test-Path -LiteralPath $folder
+  if($hadOld){Move-Item -LiteralPath $folder -Destination $bak}
+  try{
+   Move-Item -LiteralPath $srcDir -Destination $folder
+  }catch{
+   if($hadOld -and (Test-Path -LiteralPath $bak) -and !(Test-Path -LiteralPath $folder)){
+    Move-Item -LiteralPath $bak -Destination $folder
+   }
+   throw
+  }
+  if(Test-Path -LiteralPath $bak){Remove-Item -LiteralPath $bak -Recurse -Force}
  }finally{
   Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
  }
