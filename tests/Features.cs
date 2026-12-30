@@ -4,6 +4,11 @@ using System.Windows;
 using System.Threading.Tasks;
 partial class App {
  static int FeatureTests(){
+  var map187=SpeakerTerms("役名=全局","役名=工程\n忽略=[p]");
+  var role187=new Segment{Text="【役名】『本文』"};
+  if(SpeakerTarget(role187,"【候选】『本文』",map187)!="【工程】『本文』"||map187.ContainsKey("忽略"))return 187;
+  role187.Locked=true;
+  if(SpeakerTarget(role187,"【既定】『本文』",map187)!="【既定】『本文』")return 188;
   if(Get<FrameworkElement>("Editor").IsVisible)return 19;
   var area=GameCapture.Crop(1280,720,8,73,92,93);
   if(area.X!=102||area.Y!=525||area.Width!=1075||area.Height!=144)return 26;

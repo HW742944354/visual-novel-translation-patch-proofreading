@@ -78,6 +78,8 @@ partial class App {
   return updates.Count;
  }
  static void SetupProof(){
+  Btn("AuditSpeakers").Click+=delegate{try{AuditSpeakers();}catch(Exception e){Say(e.Message);}};
+  Btn("AuditFonts").Click+=delegate{try{AuditFonts();}catch(Exception e){Say(e.Message);}};
   Btn("ExportLockedMap").Click+=delegate{ExportLockedMap();};
   Btn("LoadAlignedCandidates").Click+=delegate{LoadAlignedCandidates();};
   Btn("CompareLine").Click+=delegate{CompareLine();};

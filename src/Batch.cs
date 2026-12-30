@@ -56,6 +56,7 @@ partial class App {
   return batchSkipped==0?label:label+"（跳过 "+batchSkipped+" 条）";
  }
  static async Task<int> RunOfflineBatch(){
+  var terms=SpeakerTerms(p.GlobalTerms,current.Terms);
   int done=0,i=0;
   while(i<current.Rows.Count&&!stop){
    var pending=new List<Segment>();
@@ -71,7 +72,7 @@ partial class App {
     i++;examined++;
     config.Prompt+="\n"+current.Id+" "+row.Location;
     var cached=Memory.Access(Database,config,row.Text,null);
-    if(!String.IsNullOrWhiteSpace(cached)){row.Target=cached;done++;continue;}
+    if(!String.IsNullOrWhiteSpace(cached)){row.Target=SpeakerTarget(row,cached,terms);done++;continue;}
     route=next;pending.Add(row);configs.Add(config);
    }
    if(pending.Count>0){
@@ -79,7 +80,7 @@ partial class App {
     for(int j=0;j<items.Length;j++){
      if(items[j].Error!=null||String.IsNullOrWhiteSpace(items[j].Text)){batchSkipped++;continue;}
      Memory.Access(Database,configs[j],pending[j].Text,items[j].Text);
-     pending[j].Target=items[j].Text;done++;
+     pending[j].Target=SpeakerTarget(pending[j],items[j].Text,terms);done++;
     }
    }
    if(!Checkpoint()){stop=true;break;}

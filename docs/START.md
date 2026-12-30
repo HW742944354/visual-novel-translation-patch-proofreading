@@ -1,4 +1,4 @@
-﻿# VNTranslate 1.8.6（逐版本验收中）
+﻿# VNTranslate 1.8.7（逐版本验收中）
 
 Windows 10/11 x64。请将程序安装到 `%LOCALAPPDATA%\Programs\VNTranslate` 或解压便携包到桌面/普通目录后运行 `VNTranslate.exe`（勿在受沙盒保护的仓库 `dist\` 目录直接启动，否则可能因低完整性级别无法写入配置与缓存）。配置、对白与模型位于 `%LOCALAPPDATA%\VNTranslate`。请保护本地记录。
 
@@ -8,3 +8,5 @@ Windows 10/11 x64。请将程序安装到 `%LOCALAPPDATA%\Programs\VNTranslate` 
 4. 明文游戏先复制测试目录，识别并提取后保存工程，批量续翻并校对。生成差异补丁，关闭游戏再安装。保留 .vnpatch 和 .vn-original 以便恢复。XP3 仅限标准、无保护 UTF-8 KS，先提取再向工作副本应用差异补丁，最后导出新包。不要覆盖原包。
 
 完整说明见私有仓库 README.md 和 docs/ROADMAP-2.md。尚未完成全游戏验收。
+
+在校对页点击「姓名核对」，检查行首【姓名】的多种译法。先在术语表设置原名=译名，确认后仅更新未锁定的已有姓名标签。点击「字体预检」检查本机字体覆盖。游戏可能另行指定字体，请在游戏中复核换行、标点与存读档。

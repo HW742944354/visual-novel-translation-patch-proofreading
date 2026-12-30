@@ -1,7 +1,15 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v1.8.6 · longlong/saku-flow
+# 当前基线 v1.8.7 · longlong/saku-flow
+
+已部署软件，F:\VNTranslate_Sanse_Ja_187\TestGame 独立安装并启动，保留 186。检查 report.json 与 fonts.json。XP3 SHA256 为 3592110272D2B27C92E16A98DFC7B62F9251C88CE9DB54A54530B4E844BB11FE。
+
+猫猫复核离线切分与对齐，鱼鱼提供姓名审计及控制符复核。%LOCALAPPDATA%\VNTranslate\sanse-ja-187 内保留私有数据，勿提交或重复发送。仅发送离线未解决的 456 条去重正文。本轮按数组顺序回填，今后 retry-flash.ps1 使用键校验，尚未重新联网测试。以 186 的 mainline.vnpatch、chapter1/work/project.vnproj、187 私有目录及全新输出目录调用 refine-kag.py，再用 verify-refined.ps1 指定 186 的 combined 源树和新输出目录。
+
+待核对真实窗口字体、选项、存读档及长对白。重点抽查在线批次次序、旧译文语义和正文别名。Saku 连续 HOOK 仍待用户配合。
+
+# 上一基线 v1.8.6 · longlong/saku-flow
 
 主线八个范围共 46,403 条，实际改译 45,364 条（97.76%），1,039 条原文回退或未变。未纳入 *_en/。81 个 KS 的改译位置逐条回读一致。隔离工作区 204 个文件、独立游戏副本 371 个文件分别通过卸载前后 SHA256 清单对照。未进行游戏内字体、对话、选项和存读档验收。
 
