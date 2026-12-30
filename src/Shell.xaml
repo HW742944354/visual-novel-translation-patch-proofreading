@@ -1,4 +1,4 @@
-﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="VNTranslate  ·  视觉小说翻译助手" Width="1190" Height="790" MinWidth="940" MinHeight="670" WindowStartupLocation="CenterScreen" Background="#111B29" FontFamily="Microsoft YaHei UI" FontSize="14" Foreground="#E8F0FB">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="VNTranslate  ·  视觉小说翻译助手" Width="1190" Height="790" MinWidth="940" MinHeight="670" WindowStartupLocation="CenterScreen" Background="#111B29" FontFamily="Microsoft YaHei UI" FontSize="14" Foreground="#E8F0FB">
 <Window.Resources>
 <Style TargetType="Expander"><Setter Property="Foreground" Value="#9EDBFF"/><Setter Property="Margin" Value="0,6"/><Setter Property="Padding" Value="6"/></Style>
 <Style TargetType="Button"><Setter Property="Background" Value="#246CB4"/><Setter Property="Foreground" Value="White"/><Setter Property="Padding" Value="15,9"/><Setter Property="Margin" Value="0,4,8,4"/><Setter Property="Cursor" Value="Hand"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border CornerRadius="5" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value=".80"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".42"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
@@ -13,10 +13,10 @@
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#0C1522" Width="186" Padding="12,26"><DockPanel>
 <StackPanel DockPanel.Dock="Top" Margin="12,0,0,30"><TextBlock FontSize="22" FontWeight="Bold"><Run Foreground="#5CD6F3">VN</Run>Translate</TextBlock><TextBlock Foreground="#738CA8" Margin="0,6" FontSize="12">视觉小说翻译助手</TextBlock></StackPanel>
-<TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.9.7</TextBlock>
+<TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.9.8</TextBlock>
 <StackPanel>
 <Button Name="Library" Tag="游戏库" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE80F;</TextBlock><TextBlock FontSize="13">游戏库</TextBlock></StackPanel></Button>
-<Button Name="ExtractPage" Tag="内容解包与文本搜索" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="无保护 XP3/ZIP 归档浏览与解包、智能发现明文脚本、BlueKiri 文本工具与只读跨文件搜索"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE8B7;</TextBlock><TextBlock FontSize="13">解包与搜索</TextBlock></StackPanel></Button>
+<Button Name="ExtractPage" Tag="内容解包与文本搜索" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="XP3（含加密）/ZIP 与 GARbro 通用归档浏览和解包、GARbro 方案库、智能发现明文脚本、BlueKiri 文本工具与只读跨文件搜索"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE8B7;</TextBlock><TextBlock FontSize="13">解包与搜索</TextBlock></StackPanel></Button>
 <Button Name="ProjectPage" Tag="工程制作与自动翻译" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="建/开工程、术语表、范围自动批量翻译、重试失败与单句即时翻译"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE8C1;</TextBlock><TextBlock FontSize="13">工程与翻译</TextBlock></StackPanel></Button>
 <Button Name="Review" Tag="人工校对工作台" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="10 项筛选精修、双候选并排对比、锁定与质量/姓名/字体检查"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE70F;</TextBlock><TextBlock FontSize="13">人工校对</TextBlock></StackPanel></Button>
 <Button Name="PackPage" Tag="重打包与还原验证" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="全量预检、扁平 patchN.xp3 回读验证、.vnpatch 安装备份与原版还原验证"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE74E;</TextBlock><TextBlock FontSize="13">重打包与验证</TextBlock></StackPanel></Button>
@@ -67,7 +67,7 @@
 <StackPanel DockPanel.Dock="Top">
 <Border Background="#162436" CornerRadius="6" Padding="10,7" Margin="0,0,0,8"><StackPanel>
 <WrapPanel VerticalAlignment="Center">
-<Button Name="WizS1Ex" Content="解包与搜索" Padding="10,4" Background="#137F70" ToolTip="当前页面：解包无保护资源、智能发现脚本与只读搜索"/>
+<Button Name="WizS1Ex" Content="解包与搜索" Padding="10,4" Background="#137F70" ToolTip="当前页面：解包归档资源、智能发现脚本与只读搜索"/>
 <TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
 <Button Name="WizS2Ex" Content="工程与翻译" Padding="10,4" Background="#28384C" ToolTip="前往「工程制作与自动翻译」"/>
 <TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
@@ -75,7 +75,7 @@
 <TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
 <Button Name="WizS4Ex" Content="重打包验证" Padding="10,4" Background="#28384C" ToolTip="前往「重打包与还原验证」"/>
 </WrapPanel>
-<TextBlock Name="WizHintEx" Foreground="#87D4F5" FontSize="12" Margin="2,4,0,0" TextWrapping="Wrap" Text="解包无保护 XP3/ZIP 或选择已解包目录执行智能发现与文本搜索。"/>
+<TextBlock Name="WizHintEx" Foreground="#87D4F5" FontSize="12" Margin="2,4,0,0" TextWrapping="Wrap" Text="解包 XP3（含加密）/ZIP 等归档，或选择已解包目录执行智能发现与文本搜索。"/>
 </StackPanel></Border>
 <Border Background="#132030" CornerRadius="6" Padding="10,8" Margin="0,0,0,6"><StackPanel>
 <WrapPanel VerticalAlignment="Center">
@@ -87,11 +87,11 @@
 <Button Name="XpLeave" Content="退出工作副本" ToolTip="解除当前工作副本绑定，补丁目标恢复为游戏库所选游戏"/>
 </WrapPanel>
 <WrapPanel VerticalAlignment="Center" Margin="0,2,0,0">
-<Button Name="OpenArchiveWorkshop" Background="#246CB4" Padding="10,5" Content="归档浏览器" ToolTip="双栏只读浏览标准无保护 XP3 / ZIP 索引、预览文本或图片、批量解包、导出清单与重打包（不含商业解密破解）"/>
+<Button Name="OpenArchiveWorkshop" Background="#246CB4" Padding="10,5" Content="归档浏览器" ToolTip="双栏浏览 XP3（含内置加密）、ZIP 与 GARbro 通用归档：方案库试探、预览、批量解包、导出清单与重打包"/>
 <Button Name="OpenBlueKiri" Background="#273B52" Padding="10,5" Content="BlueKiri 文本工具" ToolTip="拆分 .ks / 回填 .ks / TL 读取 / TL 回填（UTF-16LE 与 UTF-8 自动识别）"/>
 <Button Name="EnableRP" Background="#324860" Padding="10,5" Content="启用 Ren’Py 接口" ToolTip="为 Ren'Py 开发工程写入只读桥接脚本"/>
 <Button Name="DisableRP" Background="#324860" Padding="10,5" Content="停用 Ren’Py 接口"/>
-<TextBlock VerticalAlignment="Center" Foreground="#9BB3CE" FontSize="12" Margin="6,0,0,0" Text="合规说明：仅支持标准无保护封包或已授权明文脚本；受保护游戏请使用「实时翻译」。"/>
+<TextBlock VerticalAlignment="Center" Foreground="#9BB3CE" FontSize="12" Margin="6,0,0,0" Text="说明：归档浏览器支持 XP3 加密方案与 GARbro 可识别归档；请只处理你有权处理的文件。"/>
 </WrapPanel>
 </StackPanel></Border>
 <Border Background="#132030" CornerRadius="6" Padding="10,6" Margin="0,0,0,6"><StackPanel>

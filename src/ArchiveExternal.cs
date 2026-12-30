@@ -1,0 +1,380 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+/// <summary>
+/// Thin, side-effect-free wrappers around the optional external archive backends:
+/// GARbro bridge (generic archive reading/extraction and XP3 scheme probing) and
+/// krkrxp3 (XP3 encryption-aware repacking).  All arguments are passed through
+/// ProcessStartInfo (never through cmd.exe) and all output is parsed from UTF-8.
+/// </summary>
+public class GarSchemeEntry {
+ public string Title {get;set;}
+ public string Type {get;set;}
+ public bool IsNoCrypt {
+  get {
+   string t=Type??"";
+   return t.IndexOf("NoCrypt",StringComparison.OrdinalIgnoreCase)>=0;
+  }
+ }
+}
+
+public class GarListResult {
+ public string Scheme="";
+ public int Count;
+ public long TotalUncompressedSize;
+ public long TotalCompressedSize;
+ public int EncryptedCount;
+ public List<GarListEntry> Entries=new List<GarListEntry>();
+}
+
+public class GarListEntry {
+ public int Index;
+ public string Path;
+ public long UncompressedSize;
+ public long CompressedSize;
+ public bool IsEncrypted;
+}
+
+public class GarExtractResult {
+ public int ExitCode;
+ public int OkCount;
+ public int FailedCount;
+ public int SkippedCount;
+ public long WrittenBytes;
+ public List<string> Errors=new List<string>();
+ public List<string> SkippedNames=new List<string>();
+ public string StandardError="";
+ public bool WasCancelled;
+}
+
+public class GarAttemptResult {
+ public string Scheme;
+ public int Score;
+ public bool Cancelled;
+ public string Error="";
+ public int Probed;
+}
+
+public static class ArchiveExternal {
+ // Same list as KiriKiri 工坊 v2.3 (common archives; "所有文件" is still offered in the dialog).
+ public const string ArchivePatterns=
+  "*.xp3 *.zip *.7z *.rar *.tar *.gz *.tgz *.bz2 *.xz *.iso *.img "+
+  "*.exe *.arc *.pak *.dat *.bin *.ks *.scn *.pfs *.xp *.grp *.vpk "+
+  "*.rpa *.nsa *.nsc";
+ public static readonly string[] Xp3Encryptions={"none","neko_vol0","neko_vol0_steam","neko_vol1","neko_vol1_steam"};
+ static readonly HashSet<string> ArchiveExtSet=BuildExtSet(ArchivePatterns);
+ static readonly HashSet<string> QuickExtSet=BuildExtSet(ArchivePatterns);
+ const string DevToolsRoot=@"D:\学习\毕业设计\ai学习\tools";
+ static List<GarSchemeEntry> cachedSchemes;
+
+ static HashSet<string> BuildExtSet(string patterns){
+  var set=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  foreach(string p in (patterns??"").Split(new[]{' ','\t','\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
+   string s=p.TrimStart('*','.');
+   if(s.Length>0)set.Add(s);
+  }
+  return set;
+ }
+
+ static ArchiveExternal(){
+  QuickExtSet.Remove("exe");QuickExtSet.Remove("dat");QuickExtSet.Remove("bin");QuickExtSet.Remove("ks");QuickExtSet.Remove("scn");
+ }
+
+ public static bool IsArchiveName(string path){
+  try{return ArchiveExtSet.Contains((Path.GetExtension(path)??"").TrimStart('.'));}catch{return false;}
+ }
+ public static bool IsQuickArchiveName(string path){
+  try{return QuickExtSet.Contains((Path.GetExtension(path)??"").TrimStart('.'));}catch{return false;}
+ }
+ public static string ArchiveDialogFilter(){
+  string sem=ArchivePatterns.Replace(" ",";");
+  return "常见归档（XP3 / ZIP 等，也可选所有文件）|"+sem+"|所有文件（GARbro 自动识别）|*.*|XP3 归档|*.xp3|ZIP 归档|*.zip";
+ }
+
+ public static bool IsValidEncryption(string encryption){
+  if(String.IsNullOrEmpty(encryption))return false;
+  string e=encryption.ToLowerInvariant();
+  foreach(string x in Xp3Encryptions)if(String.Equals(x,e,StringComparison.Ordinal))return true;
+  return false;
+ }
+ public static string NormalizeEncryption(string encryption){
+  if(String.IsNullOrEmpty(encryption))return "none";
+  string e=encryption.Trim().ToLowerInvariant();
+  if(!IsValidEncryption(e))throw new ArgumentException("不支持的 XP3 加密方式："+encryption);
+  return e;
+ }
+ public static string EncryptionLabel(string encryption){
+  string e=(encryption??"none").ToLowerInvariant();
+  if(e=="none")return "无加密（none）";
+  return e;
+ }
+
+ static string Env(string name){try{return Environment.GetEnvironmentVariable(name);}catch{return null;}}
+ static string BaseDir{get{return (AppDomain.CurrentDomain.BaseDirectory??"").TrimEnd('\\');}}
+ static string FirstFile(params string[] candidates){
+  foreach(string p in candidates){
+   try{if(!String.IsNullOrEmpty(p)&&File.Exists(p))return Path.GetFullPath(p);}catch{}
+  }
+  return null;
+ }
+ static string FirstDir(params string[] candidates){
+  foreach(string p in candidates){
+   try{if(!String.IsNullOrEmpty(p)&&Directory.Exists(p))return Path.GetFullPath(p);}catch{}
+  }
+  return null;
+ }
+
+ public static string KrkrXp3Path{
+  get{
+   return FirstFile(
+    Env("VNTRANSLATE_KRKRXP3"),
+    Path.Combine(BaseDir,"runtime","krkrxp3","krkrxp3.exe"),
+    Path.Combine(BaseDir,"krkrxp3","krkrxp3.exe"),
+    Path.Combine(DevToolsRoot,"krkrxp3","krkrxp3.exe"));
+  }
+ }
+ public static bool KrkrXp3Available{get{return KrkrXp3Path!=null;}}
+
+ public static string GarbroBridgePath{
+  get{
+   return FirstFile(
+    Env("VNTRANSLATE_GARBRO_BRIDGE"),
+    Path.Combine(BaseDir,"runtime","garbro-bridge","garbro_bridge.exe"),
+    Path.Combine(BaseDir,"garbro-bridge","garbro_bridge.exe"),
+    Path.Combine(DevToolsRoot,"garbro-bridge","garbro_bridge.exe"));
+  }
+ }
+ public static string GarbroDir{
+  get{
+   string[] candidates={
+    Env("VNTRANSLATE_GARBRO_DIR"),Env("GARBRO_DIR"),
+    Path.Combine(BaseDir,"runtime","GARbro"),
+    Path.Combine(BaseDir,"GARbro"),
+    Path.Combine(DevToolsRoot,"GARbro")
+   };
+   foreach(string c in candidates){
+    try{
+     if(!String.IsNullOrEmpty(c)&&Directory.Exists(c)&&File.Exists(Path.Combine(c,"GameRes.dll"))&&File.Exists(Path.Combine(c,"GameData","Formats.dat")))return Path.GetFullPath(c);
+    }catch{}
+   }
+   return null;
+  }
+ }
+ public static bool GarbroAvailable{get{return GarbroBridgePath!=null&&GarbroDir!=null;}}
+
+ static string Quote(string s){return "\""+(s??"").Replace("\"","\\\"")+"\"";}
+
+ static int RunProcess(string exe,string args,string extraEnvName,string extraEnvValue,int timeoutMs,out string stdout,out string stderr){
+  stdout="";stderr="";
+  if(String.IsNullOrEmpty(exe)||!File.Exists(exe))throw new IOException("找不到外部组件："+(exe??""));
+  var psi=new ProcessStartInfo{
+   FileName=exe,Arguments=args,UseShellExecute=false,CreateNoWindow=true,
+   RedirectStandardOutput=true,RedirectStandardError=true,
+   StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8,
+   WorkingDirectory=Path.GetDirectoryName(exe)
+  };
+  if(!String.IsNullOrEmpty(extraEnvName))psi.EnvironmentVariables[extraEnvName]=extraEnvValue??"";
+  using(var p=new Process{StartInfo=psi}){
+   p.Start();
+   Task<string> outTask=p.StandardOutput.ReadToEndAsync();
+   Task<string> errTask=p.StandardError.ReadToEndAsync();
+   if(!p.WaitForExit(timeoutMs)){
+    try{p.Kill();}catch{}
+    try{p.WaitForExit(3000);}catch{}
+    throw new TimeoutException("外部组件运行超时（"+timeoutMs+" ms）："+Path.GetFileName(exe));
+   }
+   p.WaitForExit();
+   stdout=outTask.Result;stderr=errTask.Result;
+   return p.ExitCode;
+  }
+ }
+
+ static int RunBridge(string bridgeArgs,int timeoutMs,out string stdout,out string stderr){
+  string bridge=GarbroBridgePath;
+  if(bridge==null)throw new IOException("找不到 GARbro 桥接组件 garbro_bridge.exe。");
+  string engine=GarbroDir;
+  if(engine==null)throw new IOException("找不到 GARbro 运行时（GameRes.dll / GameData\\Formats.dat）。");
+   return RunProcess(bridge,"--engine "+Quote(engine)+" "+bridgeArgs,null,null,timeoutMs,out stdout,out stderr);
+ }
+
+ static string FirstNonEmptyLine(string text,string fallback){
+  if(!String.IsNullOrEmpty(text)){
+   foreach(string line in text.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
+    if(line.Trim().Length>0)return line.Trim();
+   }
+  }
+  return fallback;
+ }
+
+ static string DecodeB64(string text){
+  return Encoding.UTF8.GetString(Convert.FromBase64String(text??""));
+ }
+
+ public static List<GarSchemeEntry> LoadGarbroSchemes(bool refresh){
+  if(!refresh&&cachedSchemes!=null)return cachedSchemes;
+  if(!GarbroAvailable)throw new IOException("未找到内置 GARbro 运行时。请确认 runtime\\GARbro 与 runtime\\garbro-bridge 存在。");
+  string so,se;
+  int code=RunBridge("schemes",120000,out so,out se);
+  var list=new List<GarSchemeEntry>();
+  foreach(string raw in (so??"").Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
+   string[] p=raw.Split('\t');
+   if(p.Length>=3&&p[0]=="SCHEME")list.Add(new GarSchemeEntry{Title=p[1],Type=p[2]});
+  }
+  if(list.Count==0||code!=0)throw new IOException("无法读取 GARbro 方案库："+FirstNonEmptyLine(se+so,"返回码 "+code));
+  cachedSchemes=list;
+  return list;
+ }
+
+ public static GarListResult ListGarbro(string archivePath,string scheme){
+  string so,se;
+  int code=RunBridge("list "+Quote(archivePath)+" "+Quote(scheme??""),180000,out so,out se);
+  var res=new GarListResult{Scheme=scheme??""};
+  string error=null;
+  foreach(string raw in (so??"").Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
+   string[] p=raw.Split('\t');
+   try{
+    if(p[0]=="INFO"&&p.Length>=6){
+     res.Scheme=p[1];res.Count=Int32.Parse(p[2]);res.TotalUncompressedSize=Int64.Parse(p[3]);res.TotalCompressedSize=Int64.Parse(p[4]);res.EncryptedCount=Int32.Parse(p[5]);
+    }else if(p[0]=="ENTRY"&&p.Length>=6){
+     res.Entries.Add(new GarListEntry{Index=Int32.Parse(p[1]),UncompressedSize=Int64.Parse(p[2]),CompressedSize=Int64.Parse(p[3]),IsEncrypted=p[4]=="1",Path=DecodeB64(p[5])});
+    }else if(p[0]=="ERROR"){
+     error=String.Join("\t",p.Skip(1).ToArray());
+    }
+   }catch(Exception ex){throw new IOException("解析 GARbro 列表输出失败："+ex.Message);}
+  }
+  if(error!=null||code!=0||res.Entries.Count==0&&res.Count==0&&String.IsNullOrEmpty(res.Scheme)&&code==0){
+   string detail=error!=null?error:FirstNonEmptyLine(se,"返回码 "+code);
+   throw new IOException("GARbro 无法读取该归档："+detail);
+  }
+  return res;
+ }
+
+ public static GarExtractResult ExtractGarbro(string archivePath,string outDir,string scheme,IList<string> entryPaths,int timeoutMs){
+  var res=new GarExtractResult();
+  if(String.IsNullOrEmpty(archivePath)||!File.Exists(archivePath))throw new IOException("找不到归档："+archivePath);
+  if(!Directory.Exists(outDir))Directory.CreateDirectory(outDir);
+  string entriesFile=null;
+  try{
+   string args="extract "+Quote(archivePath)+" "+Quote(outDir)+" "+Quote(scheme??"");
+   if(entryPaths!=null&&entryPaths.Count>0){
+    entriesFile=Path.Combine(Path.GetTempPath(),"vnt-garbro-"+Guid.NewGuid().ToString("N")+".txt");
+    File.WriteAllLines(entriesFile,entryPaths.ToArray(),new UTF8Encoding(false));
+    args+=" "+Quote(entriesFile);
+   }
+   string so,se;
+   int code=RunBridge(args,timeoutMs,out so,out se);
+   res.ExitCode=code;res.StandardError=se??"";
+   foreach(string raw in (so??"").Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
+    string[] p=raw.Split('\t');
+    if(p[0]=="EXTRACT")res.OkCount++;
+    else if(p[0]=="SKIP"){res.SkippedCount++;res.SkippedNames.Add(p.Length>2?DecodeB64(p[2]):"?");}
+    else if(p[0]=="ERROR"){
+     res.FailedCount++;
+     string name=p.Length>2?DecodeB64(p[2]):"?";
+     res.Errors.Add(name+": "+(p.Length>3?p[3]:""));
+    }else if(p[0]=="RESULT"&&p.Length>=5){
+     res.OkCount=Int32.Parse(p[1]);res.FailedCount=Int32.Parse(p[2]);res.SkippedCount=Int32.Parse(p[3]);res.WrittenBytes=Int64.Parse(p[4]);
+    }
+   }
+   if(code!=0&&res.Errors.Count==0)res.Errors.Add(FirstNonEmptyLine(se+so,"GARbro 返回码 "+code));
+   return res;
+  }finally{
+   if(entriesFile!=null)try{File.Delete(entriesFile);}catch{}
+  }
+ }
+
+ public static byte[] ReadGarbroEntryData(string archivePath,string entryPath,string scheme){
+  if(!ArchiveWorkshopCore.IsSafeMemberPath(entryPath))throw new IOException("条目路径不安全，拒绝读取："+entryPath);
+  string temp=Path.Combine(Path.GetTempPath(),"vnt-gar-prev-"+Guid.NewGuid().ToString("N"));
+  try{
+   Directory.CreateDirectory(temp);
+   var r=ExtractGarbro(archivePath,temp,scheme??"",new List<string>{entryPath},300000);
+   if(r.OkCount<1)throw new IOException("GARbro 读取条目失败："+(r.Errors.Count>0?String.Join("; ",r.Errors.Take(2).ToArray()):FirstNonEmptyLine(r.StandardError,"未产出文件")));
+   string target=Path.Combine(temp,entryPath.Replace('/',Path.DirectorySeparatorChar));
+   if(File.Exists(target))return File.ReadAllBytes(target);
+   foreach(string f in Directory.GetFiles(temp,"*",SearchOption.AllDirectories)){
+    string rel=f.Substring(temp.Length).TrimStart('\\').Replace('\\','/');
+    if(String.Equals(rel,entryPath,StringComparison.OrdinalIgnoreCase))return File.ReadAllBytes(f);
+   }
+   throw new IOException("GARbro 未产出条目："+entryPath);
+  }finally{try{Directory.Delete(temp,true);}catch{}}
+ }
+
+ /// <summary>Run GARbro's heuristic probe on the first 240 display-order schemes.</summary>
+ public static GarAttemptResult AttemptGarbro(string archivePath,IList<string> candidateSchemes,Action<int,int,string,int> onProbe,CancellationToken ct){
+  if(String.IsNullOrEmpty(archivePath)||!File.Exists(archivePath))throw new IOException("找不到归档："+archivePath);
+  if(candidateSchemes==null||candidateSchemes.Count==0)throw new IOException("候选方案为空。");
+  string bridge=GarbroBridgePath;string engine=GarbroDir;
+  if(bridge==null||engine==null)throw new IOException("未找到 GARbro 运行时。");
+  string candFile=Path.Combine(Path.GetTempPath(),"vnt-gar-cand-"+Guid.NewGuid().ToString("N")+".txt");
+  File.WriteAllLines(candFile,candidateSchemes.ToArray(),new UTF8Encoding(false));
+  var res=new GarAttemptResult();
+  Process p=null;
+  try{
+   var psi=new ProcessStartInfo{
+    FileName=bridge,Arguments="--engine "+Quote(engine)+" attempt "+Quote(archivePath)+" "+Quote(candFile),
+    UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,
+    StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8,WorkingDirectory=Path.GetDirectoryName(bridge)
+   };
+    p=new Process{StartInfo=psi};
+   p.Start();
+   Task<string> errTask=p.StandardError.ReadToEndAsync();
+   int total=candidateSchemes.Count;
+   string line;
+   while((line=p.StandardOutput.ReadLine())!=null){
+    if(ct.IsCancellationRequested){try{p.Kill();}catch{};res.Cancelled=true;break;}
+    string[] parts=line.Split('\t');
+    if(parts[0]=="PROBE"&&parts.Length>=5){
+     int idx;int score;
+     if(Int32.TryParse(parts[1],out idx)&&Int32.TryParse(parts[2],out score)){
+      res.Probed=Math.Max(res.Probed,idx+1);
+      string nm=parts[4];
+      try{nm=DecodeB64(parts[4]);}catch{}
+      if(onProbe!=null)onProbe(idx+1,total,nm,score);
+     }
+    }else if(parts[0]=="BEST"&&parts.Length>=2){
+     int sc;if(Int32.TryParse(parts[1],out sc))res.Score=sc;
+     if(res.Score>0&&parts.Length>=3&&parts[2].Length>0){try{res.Scheme=DecodeB64(parts[2]);}catch{}}
+    }else if(parts[0]=="ERROR"){
+     res.Error=String.Join("\t",parts.Skip(1).ToArray());
+    }
+   }
+   p.WaitForExit();
+   if(res.Cancelled)res.Error="已取消自动试探";
+   else if(res.Score<=0||String.IsNullOrEmpty(res.Scheme)){
+    if(String.IsNullOrEmpty(res.Error))res.Error=FirstNonEmptyLine(errTask.Result,"自动试探未找到可用方案");
+   }
+   return res;
+  }finally{
+   if(p!=null){try{if(!p.HasExited)p.Kill();}catch{}p.Dispose();}
+   try{File.Delete(candFile);}catch{}
+  }
+ }
+
+ public static int RepackXp3WithEncryption(string sourceDir,string targetXp3,Xp3RepackOptions opts){
+  string exe=KrkrXp3Path;
+  if(exe==null)throw new IOException("找不到 XP3 加密重打包组件 krkrxp3.exe。请确认 runtime\\krkrxp3 存在。");
+  string enc=NormalizeEncryption(opts==null?null:opts.Encryption);
+  if(enc=="none")throw new IOException("无加密 XP3 应使用内置打包器。");
+  var sb=new StringBuilder();
+  sb.Append("-m repack -e ").Append(Quote(enc));
+  if(opts.Flatten)sb.Append(" --flatten");
+  if(opts.SaveTimestamps)sb.Append(" --save-timestamps");
+  if(opts.OmitPathTerminators)sb.Append(" --omit-path-terminators");
+  sb.Append(" ").Append(Quote(sourceDir)).Append(" ").Append(Quote(targetXp3));
+  string so,se;
+  int code=RunProcess(exe,sb.ToString(),null,null,1800000,out so,out se);
+  if(code!=0||!File.Exists(targetXp3)){
+   try{if(File.Exists(targetXp3))File.Delete(targetXp3);}catch{}
+   string msg=FirstNonEmptyLine(se+so,"krkrxp3 返回码 "+code);
+   throw new IOException("XP3 加密重打包失败："+msg);
+  }
+  return Directory.GetFiles(sourceDir,"*",SearchOption.AllDirectories).Length;
+ }
+}

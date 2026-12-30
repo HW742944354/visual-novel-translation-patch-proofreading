@@ -1,7 +1,24 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v1.9.7 · longlong/saku-flow
+# 当前基线 v1.9.8 · longlong/saku-flow
+
+## 2026-12-31 04:38 猫猫 & 龙龙完成 `v1.9.8` 集成 KiriKiri 工坊 v2.3 全部功能（XP3 加密 / GARbro 方案库 / 通用归档 / runtime 随包）
+
+- **XP3 加密与重打包（`src/ArchiveWorkshop.cs`、`src/ArchiveExternal.cs`）**：新增「XP3 加密方式」`none` / `neko_vol0` / `neko_vol0_steam` / `neko_vol1` / `neko_vol1_steam`；预览、解包选中/全部与多次「批量解包 XP3…」共用当前选择（`none` 下加密条目预览提示、解包跳过，批量解包含加密条目的包整包跳过并提示）；「打包当前文件夹为 XP3…」支持 5 种加密方式，非 `none` 调用 `runtime\krkrxp3\krkrxp3.exe -m repack -e <方式>`，`none` 仍走内置打包器。
+- **GARbro 方案库（`src/GarSchemeDialog.cs`、`src/ArchiveExternal.cs`、`src/ArchiveWorkshop.cs`）**：新增窗口支持搜索、加密类型 / 无加密筛选，查看加密类型、游戏与方案标题；「自动试探当前列表」对当前可见列表前 240 个方案调用 `garbro_bridge attempt`，可随时取消；选定或试探出方案后可选仅解包右侧选中项、解包整个归档或仅选定方案。
+- **GARbro 通用归档与本地浏览（`src/ArchiveWorkshop.cs`、`src/ArchiveExternal.cs`）**：XP3 / ZIP 优先内置解析（任一内置解析失败且 GARbro 可用时回退），7z / rar 等由 GARbro 浏览索引、预览与解包（选中或全部）；本地列表 `Ctrl` / `Shift` 多选，单击可快速识别的归档即开右侧，双击目录进入、双击其他文件用系统默认程序打开；「批量解包 XP3…」按包名建立同名子文件夹并共用当前加密方式。
+- **新运行时（`dist\runtime\`）**：新增 `GARbro`、`garbro-bridge`（`garbro_bridge.exe`）、`krkrxp3`（`krkrxp3.exe`）；安装版与便携包随附 `runtime\`，可用 `VNTRANSLATE_GARBRO_DIR` / `VNTRANSLATE_GARBRO_BRIDGE` / `VNTRANSLATE_KRKRXP3` 覆盖路径；`dist\VNTranslate.exe` 已更新。
+- **合规边界调整**：按用户要求，本版起集成 `v1.9.7` 曾排除的 GARbro / `attempt` / `krkrxp3` / `neko_vol*` 方案，用于用户有权处理的归档；`v1.9.7` 记录保留为历史。仍不得用于无权处理的商业游戏归档。
+- **验证与发布（2026-12-31 04:38 收口）**：
+  - **回归**：8 套全部 exit 0（在本地隔离副本 `C:\Windows\TEMP\vn198_iso` 运行）：TestApi 2.9s、TestExtraction 0.5s、TestLauncher 17.2s、TestPatchRoundtrip 3.1s、TestOffline 12.4s、TestRetryFlash 0.6s、TestMainline 13s、TestOcrSuite 4.7s；`TestLauncher` 断言 **1–88** 全过（第 88 条为 ZIP 前缀 / 内置 0 条→回退 GARbro 的 UI 级断言；RapidOCR R-EN 99,362 ms、R-JA 100,343 ms；Warm cache 0.985081 ms）。
+  - **打包 / 安装**：`scripts/package.ps1` 输出 `PASS: install, shortcut, hash, uninstall, portable ZIP`；安装测试改从本地 TEMP 副本运行（`D:` 被当作网络位置）；安装包 / 便携包已含 `runtime\` 与 GARbro LICENSE，已去除 pdb、pycache；`dist\SHA256SUMS.txt` 已同步。
+  - **发布产物**：`dist\VNTranslate.exe` 638,464 B（04:37:34）SHA256 `D7684B11B2C413D914C9E9D12576E38D5CDD09C688D9D331929ADCA194942F83`；`dist\VNTranslate-Setup.exe` 29,076,480 B（04:37:40）`FB553D50FC061A28AB7DD62B62D230C485ACFDA58B5C3B334A250D7F7A575B0D`；`dist\VNTranslate-Portable.zip` 28,690,035 B（04:38:02）`E9009DA794E5C4D38DAD8DF511C03BFD1CA0AE6DBCE219CE6B22F1782BAFD086`。
+  - **独立只读审查 review-v198**：初查「需修改」——B1 方案库空操作（`curGarbroScheme` 贯穿预览/解包传 scheme）、B2 ZIP 空/失败未回退 GARbro、B3 旧哈希/旧包（重新打包）三项已修复；主要建议（加密重打包预校验、GARbro 路径安全校验、双击表头、CTS Dispose、runtime 清理、`docs/THIRD_PARTY_NOTICES.md` + GARbro LICENSE）已整改；**第二轮独立复审通过（无阻断项）**。
+  - **边界**：以上为自动化回归、构建 / 安装 / 便携包验证与只读审查；双主线实机全流程验收尚未进行，见下方「下一步」。
+- **下一步（`v2.0.0` 前置）**：双主线（《Saku Saku》全程实时 + 《三色绘恋》隔离副本补丁）完整实机验收与还原演练；三方复核并获用户确认后晋升 `v2.0.0`。
+
+# 上一基线 v1.9.7 · longlong/saku-flow
 
 ## 2026-12-31 03:36 猫猫 & 龙龙完成 `v1.9.7` 标题去序号、四面板导航补齐与合规归档浏览器 / BlueKiri 工具集成
 

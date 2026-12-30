@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -164,7 +164,7 @@ partial class App {
   string curSec=p.Protocol==10?p.DsSecret:p.Protocol==7?p.DeepLSecret:p.Protocol==8?p.LibreSecret:p.Secret;
   Say(new[]{
    "双击启动游戏。移出列表会保留历史时长，不删除游戏文件。",
-   "仅本地只读解包与搜索，支持标准无保护封包或已授权明文脚本。",
+   "本地归档浏览与解包：支持 XP3（含加密）/ZIP 等、GARbro 方案库与明文脚本搜索。",
    "统一管理工程、术语、范围自动批量翻译与单句即时翻译。"+trHint,
    "切换行或关闭窗口时自动保存译文；支持 10 项筛选与双候选对比。",
    "建议先运行「全量预检（只读）」，再执行扁平 XP3 回读校验导出或明文还原验证。",

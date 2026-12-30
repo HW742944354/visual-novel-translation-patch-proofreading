@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Windows;
 using System.Threading.Tasks;
@@ -768,9 +768,9 @@ partial class App {
   string encXp3=buildFlagXp3(1u<<31,false);
   var encParsed=ArchiveWorkshopCore.ParseXp3Index(encXp3);
   if(encParsed.Count!=1||!encParsed[0].IsEncrypted)return 87;
-  bool encRejected=false;
-  try{ArchiveWorkshopCore.ReadXp3EntryData(encXp3,encParsed[0],false);}catch(IOException ex){encRejected=ex.Message.Contains("不支持破解");}
-  if(!encRejected)return 87;
+  bool encNeedsKey=false;
+  try{ArchiveWorkshopCore.ReadXp3EntryData(encXp3,encParsed[0],false);}catch(IOException ex){encNeedsKey=ex.Message.Contains("XP3 加密方式");}
+  if(!encNeedsKey)return 87;
   bool dupInfoRejected=false;
   try{ArchiveWorkshopCore.ParseXp3Index(buildFlagXp3(1u<<31,true));}catch(IOException){dupInfoRejected=true;}
   if(!dupInfoRejected)return 87;
@@ -788,6 +788,81 @@ partial class App {
   string zExt=Path.Combine(bkRoot,"z_ext");
   var zRes=ArchiveWorkshopCore.ExtractEntries(awZip,new System.Collections.Generic.List<ArchiveEntryItem>{zItems[0]},zExt,false,false,null,System.Threading.CancellationToken.None);
   if(zRes.Written.Count!=1||File.ReadAllText(Path.Combine(zExt,"doc","hello.txt"))!="zip-first")return 87;
+  // Verify v1.9.8: encrypted XP3 selection/extraction/repack, GARbro scheme library and generic archive bridge
+  if(ArchiveExternal.Xp3Encryptions.Length!=5)return 88;
+  if(!ArchiveExternal.IsArchiveName("a.7z")||!ArchiveExternal.IsArchiveName("a.xp3")||ArchiveExternal.IsArchiveName("a.txt"))return 88;
+  if(!ArchiveExternal.IsQuickArchiveName("a.7z")||ArchiveExternal.IsQuickArchiveName("a.exe"))return 88;
+  bool badEncRejected=false;
+  try{ArchiveExternal.NormalizeEncryption("neko_vol9");}catch(ArgumentException){badEncRejected=true;}
+  if(!badEncRejected)return 88;
+  if(!ArchiveExternal.GarbroAvailable||!ArchiveExternal.KrkrXp3Available)return 88;
+  string encDir88=Path.Combine(bkRoot,"enc88");Directory.CreateDirectory(encDir88);
+  string encPlain88="加密回归明文：hello-neko";
+  File.WriteAllBytes(Path.Combine(encDir88,"note.txt"),System.Text.Encoding.UTF8.GetBytes(encPlain88));
+  string[] encNames88=new[]{"neko_vol0","neko_vol0_steam","neko_vol1","neko_vol1_steam"};
+  foreach(string encName88 in encNames88){
+   string encFile88=Path.Combine(bkRoot,"enc_"+encName88+".xp3");
+   int rc88=ArchiveWorkshopCore.RepackDirectoryToXp3(encDir88,encFile88,new Xp3RepackOptions{Flatten=false,SaveTimestamps=false,OmitPathTerminators=true,Encryption=encName88});
+   if(rc88!=1)return 88;
+   var parsed88=ArchiveWorkshopCore.ParseXp3Index(encFile88);
+   if(parsed88.Count!=1||!parsed88[0].IsEncrypted)return 88;
+   string dec88=System.Text.Encoding.UTF8.GetString(ArchiveWorkshopCore.ReadXp3EntryData(encFile88,parsed88[0],false,encName88));
+   if(dec88!=encPlain88)return 88;
+   bool noneNeedsKey88=false;
+   try{ArchiveWorkshopCore.ReadXp3EntryData(encFile88,parsed88[0],false);}catch(IOException ex){noneNeedsKey88=ex.Message.Contains("XP3 加密方式");}
+   if(!noneNeedsKey88)return 88;
+  }
+  string encFile0=Path.Combine(bkRoot,"enc_neko_vol0.xp3");
+  var encParsed0=ArchiveWorkshopCore.ParseXp3Index(encFile0);
+  string encExt88=Path.Combine(bkRoot,"enc_ext88");
+  var encOut88=ArchiveWorkshopCore.ExtractEntries(encFile0,encParsed0,encExt88,false,false,"neko_vol0",null,System.Threading.CancellationToken.None);
+  if(encOut88.Written.Count!=1||File.ReadAllText(Path.Combine(encExt88,"note.txt"))!=encPlain88)return 88;
+  var encSkip88=ArchiveWorkshopCore.ExtractEntries(encFile0,encParsed0,Path.Combine(bkRoot,"enc_skip88"),false,false,null,System.Threading.CancellationToken.None);
+  if(encSkip88.SkippedEncrypted.Count!=1||encSkip88.Written.Count!=0)return 88;
+  string garOut88=Path.Combine(bkRoot,"gar_ext88");
+  string garZip88=Path.Combine(bkRoot,"gar88.zip");
+  using(var gzfs=new FileStream(garZip88,FileMode.CreateNew))
+  using(var gza=new System.IO.Compression.ZipArchive(gzfs,System.IO.Compression.ZipArchiveMode.Create)){
+   var gze=gza.CreateEntry("doc/hello.txt");
+   using(var gsw=new StreamWriter(gze.Open(),new System.Text.UTF8Encoding(false)))gsw.Write("gar-zip-first");
+  }
+  var garList88=ArchiveExternal.ListGarbro(garZip88,"");
+  if(garList88.Entries.Count!=1||garList88.Entries[0].Path!="doc/hello.txt")return 88;
+  byte[] garBytes88=ArchiveExternal.ReadGarbroEntryData(garZip88,garList88.Entries[0].Path,"");
+  if(System.Text.Encoding.UTF8.GetString(garBytes88)!="gar-zip-first")return 88;
+  var garEx88=ArchiveExternal.ExtractGarbro(garZip88,garOut88,"",new System.Collections.Generic.List<string>{garList88.Entries[0].Path},180000);
+  if(garEx88.OkCount!=1||garEx88.FailedCount!=0||!File.Exists(Path.Combine(garOut88,"doc","hello.txt")))return 88;
+  var schemes88=ArchiveExternal.LoadGarbroSchemes(false);
+  if(schemes88.Count<100)return 88;
+  // v1.9.8 review: a ZIP whose built-in parse yields no entries must fall back to GARbro, not show an empty archive.
+  string prefixZip88=Path.Combine(bkRoot,"prefixed88.zip");
+  byte[] goodZipBytes88=File.ReadAllBytes(garZip88);
+  byte[] prefixZipBytes88=new byte[goodZipBytes88.Length+102];
+  prefixZipBytes88[0]=0x4D;prefixZipBytes88[1]=0x5A;
+  for(int j=2;j<102;j++)prefixZipBytes88[j]=0x30;
+  Buffer.BlockCopy(goodZipBytes88,0,prefixZipBytes88,102,goodZipBytes88.Length);
+  File.WriteAllBytes(prefixZip88,prefixZipBytes88);
+  bool builtinEmpty88=false;
+  try{string fmtTmp88;builtinEmpty88=ArchiveWorkshopCore.LoadArchiveIndex(prefixZip88,out fmtTmp88).Count==0;}catch{builtinEmpty88=true;}
+  if(!builtinEmpty88)return 88;
+  var aw88=new ArchiveWorkshopWindow(w,Path.GetDirectoryName(prefixZip88));
+  aw88.Show();
+  var openMi88=typeof(ArchiveWorkshopWindow).GetMethod("OpenArchive",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+  if(openMi88==null)return 88;
+  openMi88.Invoke(aw88,new object[]{prefixZip88});
+  var busyF88=typeof(ArchiveWorkshopWindow).GetField("busy",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+  var garbroF88=typeof(ArchiveWorkshopWindow).GetField("curGarbroMode",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+  var schemeF88=typeof(ArchiveWorkshopWindow).GetField("curGarbroScheme",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+  var allF88=typeof(ArchiveWorkshopWindow).GetField("allEntries",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+  var until88=DateTime.UtcNow.AddSeconds(12);
+  while(DateTime.UtcNow<until88){
+   aw88.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.Background,new Action(delegate{}));
+   System.Threading.Thread.Sleep(30);
+   if(!(bool)busyF88.GetValue(aw88)&&(bool)garbroF88.GetValue(aw88))break;
+  }
+  bool fallback88=(bool)garbroF88.GetValue(aw88)&&((System.Collections.IList)allF88.GetValue(aw88)).Count==1&&String.IsNullOrEmpty(schemeF88.GetValue(aw88) as string);
+  aw88.Close();
+  if(!fallback88)return 88;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

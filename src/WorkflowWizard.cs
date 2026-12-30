@@ -156,7 +156,7 @@ public static class WorkflowWizard {
   return filled;
  }
  public static string DescribeActiveStep(bool hasProject,int emptyCount,bool hasXpFolder,bool isJournal,out int activeStep){
-  if(!hasProject){activeStep=1;return "点「补丁向导」自动检测游戏类型与旧工程，或使用「归档浏览器」浏览无保护 XP3/ZIP。";}
+  if(!hasProject){activeStep=1;return "点「补丁向导」自动检测游戏类型与旧工程，或使用「归档浏览器」浏览/解包 XP3、ZIP 与 GARbro 支持的归档。";}
   if(emptyCount>0){activeStep=2;return "还有 "+emptyCount+" 条未译，可在「工程与翻译」选引擎并点「批量翻译初稿」，或先跳过开始人工精修。";}
   if(isJournal){activeStep=3;return "这是实时翻译记录，校对锁定后点「应用实时锁定字幕」（不改游戏文件）。";}
   if(hasXpFolder){activeStep=4;return "校对筛选完成后，前往「重打包验证」导出扁平 patchN.xp3 并自动回读校验。";}

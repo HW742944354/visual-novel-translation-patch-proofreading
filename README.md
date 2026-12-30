@@ -1,12 +1,12 @@
 ﻿# 视觉小说翻译,补丁及校对整合软件开发
 
-VNTranslate 1.9.7（逐版本重新确认中；尚未达成 v2.0.0 门槛）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、**四模块补丁工作流（内容解包与文本搜索 / 工程制作与自动翻译 / 人工校对工作台 / 重打包与还原验证，内置合规归档浏览器与 BlueKiri 文本工具）** + **独立实时翻译（OCR / Textractor HOOK）** + **翻译设置** + **游戏库**。
+VNTranslate 1.9.8（8 套回归与安装/便携包验证已通过；双主线实机验收未做，尚未达成 v2.0.0 门槛）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、**四模块补丁工作流（内容解包与文本搜索 / 工程制作与自动翻译 / 人工校对工作台 / 重打包与还原验证，内置归档浏览器（XP3 加密 / GARbro 通用归档与方案库）与 BlueKiri 文本工具）** + **独立实时翻译（OCR / Textractor HOOK）** + **翻译设置** + **游戏库**。
 
 ## 从这里开始
 
-[三方分工与实机验收](docs/ACCEPTANCE.md) · [实机抽查](docs/SURVEY.md) · [快速上手](docs/START.md) · [阶段能力和限制](docs/ROADMAP-2.md)
+[三方分工与实机验收](docs/ACCEPTANCE.md) · [实机抽查](docs/SURVEY.md) · [快速上手](docs/START.md) · [阶段能力和限制](docs/ROADMAP-2.md) · [第三方组件与许可](docs/THIRD_PARTY_NOTICES.md)
 
-已合入可选本机离线翻译、脚本回填、双候选校对、字幕补丁与任务折叠界面等阶段代码，但**当前统一留在 `v1.7.x` 逐项重新实机确认**，未通过验收前不跨大版本。**请安装至 `%LOCALAPPDATA%\Programs\VNTranslate` 或解压便携包至普通目录运行，勿直接在带低完整性沙盒标签的仓库 `dist\` 目录双击启动。** 在线服务和离线模型分别配置。Saku 目前使用实时字幕，不支持原生补丁。
+已合入可选本机离线翻译、脚本回填、双候选校对、字幕补丁与任务折叠界面等阶段代码，但**当前统一留在 `v1.9.x` 逐项重新实机确认**，未通过验收前不跨大版本。**请安装至 `%LOCALAPPDATA%\Programs\VNTranslate` 或解压便携包至普通目录运行，勿直接在带低完整性沙盒标签的仓库 `dist\` 目录双击启动。** 在线服务和离线模型分别配置。Saku 目前使用实时字幕，不支持原生补丁。
 
 ## 版本规则（重要原则，全体协作者必须遵守）
 - **大版本（`vX.0.0`）**：严格按实际工程完整里程碑定义。`v2.0.0` 需同时跑通「实时翻译一部完整游戏」与「制作并验证一款真实游戏的完整汉化补丁」，并经三方复核及**用户明确同意**。**未达成前禁止打 `v2.0.0` 标签，也禁止提前使用 `2.0.0-preview.N` / `alpha` / `beta` / `rc` / `2.x` 等预发布号**（历史 `2.0.0-preview.1~4` 仅作归档，后续回到 `v1.x.y`）。
@@ -15,7 +15,7 @@ VNTranslate 1.9.7（逐版本重新确认中；尚未达成 v2.0.0 门槛）· W
 详见 [AGENTS.md](AGENTS.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 启动
-直接运行 dist/VNTranslate.exe，或解压 VNTranslate-Portable.zip。安装版运行 VNTranslate-Setup.exe，选择“是”安装至当前用户的 Programs 目录并创建开始菜单快捷方式。再次运行同版本安装包选择“否”可卸载，保留用户数据。发布文件未签名，SHA256SUMS.txt 可用于核对下载完整性。关闭旧版本后再更新。
+直接运行 dist/VNTranslate.exe，或解压 VNTranslate-Portable.zip。安装版运行 VNTranslate-Setup.exe，选择“是”安装至当前用户的 Programs 目录并创建开始菜单快捷方式。再次运行同版本安装包选择“否”可卸载，保留用户数据。**v1.9.8 起安装版与便携包都随附 `runtime\` 目录（GARbro、garbro-bridge、krkrxp3）**，请保持它与 VNTranslate.exe 的相对位置，不要单独移走或删除；若覆盖升级旧目录，请先关闭旧版本并完整覆盖（含 runtime）。发布文件未签名，SHA256SUMS.txt 可用于核对下载完整性。关闭旧版本后再更新。v1.9.8 三个发布包的大小、SHA256 与验证记录见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) 与 `dist/SHA256SUMS.txt`。
 
 ## 1.2 – 1.6 新增功能
 - **可选 HOOK 文本钩子模式（v1.6.0 · 方案 A，治本推荐）**：接入官方 `Artikash/Textractor v5.2.0`（`scripts/install-hook.ps1` 自动校验 SHA256 安装至 `%LOCALAPPDATA%\VNTranslate\hook\`，不破解/不修改 `.xp3` 游戏文件）。自动识别目标 EXE 位宽（`x86` / `x64`），使用无 BOM UTF-16LE 管道驱动 `TextractorCLI.exe`，过滤 `Console`/`Clipboard` 杂音线程；提供「选择 HOOK 线程」弹窗与手动 `HookCode` 注入，支持按游戏记忆 **正文线程 + 姓名线程**，零截断、零 OCR 符号误差、`<1 ms` 抓取。若杀毒软件误报钩子 DLL，请将组件目录加入信任。
@@ -65,6 +65,15 @@ VNTranslate 1.9.7（逐版本重新确认中；尚未达成 v2.0.0 门槛）· W
 5. 进入“校对工作台”，选择行后编辑，切换行时保存。支持锁定、逐条撤销、按角色、位置和文本筛选、对全工程未锁定译文做字面替换。质量检查会筛出空译、控制符、数字、术语、长度等问题，点击“全部”重置。可导出 Excel 或 CSV，仅编辑 Target 列后导回。按来源位置和原文匹配，锁定行及空白译文不会被导入覆盖。
 6. 对支持补丁的引擎，先在游戏副本验证。游戏库选中目标，关闭游戏，在提取页生成 .vnpatch，选择同一补丁安装或恢复。程序校验文件摘要及对白位置，安装时在资源旁保留 .vn-original。请同时保留原始游戏、备份和补丁。恢复遇到二次修改会停止。升级补丁前请先恢复原版。
 
+## 归档浏览器与 GARbro 运行时（v1.9.8）
+
+「内容解包与文本搜索」页的「归档浏览器」为左本地目录、右归档索引/列表视图。左侧**单击**可快速识别的归档（.xp3 / .zip 等）即在右侧打开；**Ctrl/Shift** 多选多个 XP3；**双击**目录进入，双击其他文件交给系统默认程序打开；「批量解包 XP3…」可为多选的每个包在输出目录下建立**与包名同名的子文件夹**。请仅对有权修改的归档使用加密解包、重打包与方案库功能。
+
+- **XP3 加密方式**：右侧「XP3 加密方式（预览 / 解包 / 重打包共用）」可选 `none` / `neko_vol0` / `neko_vol0_steam` / `neko_vol1` / `neko_vol1_steam`。预览、解包选中/全部、重复执行的「批量解包 XP3…」，以及「打包当前文件夹为 XP3…」的加密选项，均沿用当前选择。`none` 下遇到加密条目，预览会提示选择方案，解包会跳过加密条目并在汇总中列出，批量解包含加密条目的包会整包跳过并提示；未知方案请使用 GARbro 方案库。
+- **GARbro 方案库**：先在归档浏览器打开一个 XP3，再点顶栏「GARbro 方案库」。可搜索、按加密类型或「全部类型 / 全部加密方案 / 仅无加密方案」筛选，查看方案的加密类型、游戏与方案标题；「自动试探当前列表」对当前可见列表的前 240 个方案调用 `garbro_bridge attempt` 自动试探，可随时取消。选定或试探出方案后，可选择「解包右侧选中项」「解包整个归档」，或仅选定方案。
+- **GARbro 通用归档**：XP3 / ZIP 优先使用内置解析（任一内置解析失败且运行时可用时回退 GARbro），7z / rar 等 GARbro 支持的格式直接通过 GARbro 浏览索引、预览与解包（选中或全部）。其他归档请用「选择归档…」的「所有文件（GARbro 自动识别）」打开。
+- **运行时**：发布包的 `runtime\` 含 `GARbro`（`GameRes.dll`、`GameData\Formats.dat`）、`garbro-bridge\garbro_bridge.exe`、`krkrxp3\krkrxp3.exe`；`dist\runtime\` 为开发目录下的同一套位置。缺少 GARbro 时，GARbro 通用归档与方案库不可用，标准 XP3 / ZIP 内置浏览与 `none` 打包不受影响；缺少 krkrxp3 时加密重打包不可用。也可用环境变量 `VNTRANSLATE_GARBRO_DIR`、`VNTRANSLATE_GARBRO_BRIDGE`、`VNTRANSLATE_KRKRXP3` 指定外部路径。GARbro 的许可与来源见 [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md)，发布包随附其 LICENSE。
+
 ## 兼容范围
 - Ren’Py 支持 game 下常见单行明文 .rpy 发言、旁白和菜单项，跳过 tl、cache 和 saves。保留转义，复杂脚本需人工检查。支持差异补丁，含冲突引号或不匹配标签的行会被拒绝。编译或封装工程见上方接口说明。
 - RPG Maker MV/MZ 支持 www/data 或 data 下的地图、公共事件和战斗事件，提取 401、405、102。补丁会重新序列化 JSON，请验证插件行为和排版。
@@ -81,7 +90,7 @@ VNTranslate 1.9.7（逐版本重新确认中；尚未达成 v2.0.0 门槛）· W
 ## 本地数据与开发
 %LOCALAPPDATA%\VNTranslate 下 profile.xml 用 Windows 当前用户 DPAPI 保护密钥。其他配置、translations.db、术语、原文、译文、备份及工程历史是明文。不要把它们上传。安装包不携带用户配置。
 
-源码位于 src，阶段计划在 docs/PLAN.md。使用系统 Framework64 编译器和 Windows Runtime 元数据。在仓库根目录依次运行以下 Windows PowerShell 命令。
+源码位于 src，阶段计划在 docs/PLAN.md。使用系统 Framework64 编译器和 Windows Runtime 元数据。开发目录的归档运行时位于 `dist\runtime\`（GARbro / garbro-bridge / krkrxp3），安装版与便携包同样随附 `runtime\`。在仓库根目录依次运行以下 Windows PowerShell 命令。
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package.ps1

@@ -34,7 +34,7 @@ public class ArchiveEntryItem {
  public string FormatKind="XP3";
  public string SizeText {get{return ArchiveWorkshopCore.HumanSize(UncompressedSize);}}
  public string PackedText {get{return ArchiveWorkshopCore.HumanSize(CompressedSize);}}
- public string FlagText {get{return IsEncrypted?"加密(不支持破解)":FormatKind=="ZIP"?"未标加密":"明文";}}
+ public string FlagText {get{return IsEncrypted?("加密 · "+(FormatKind=="GARBRO"?"GARbro":"XP3")):FormatKind=="ZIP"?"未标加密":FormatKind=="GARBRO"?"—":"明文";}}
  public string TimeText {get{return ArchiveWorkshopCore.FormatTimestamp(TimestampMs);}}
 }
 
@@ -48,6 +48,7 @@ public class Xp3RepackOptions {
  public bool Flatten;
  public bool SaveTimestamps;
  public bool OmitPathTerminators=true;
+ public string Encryption="none";
 }
 
 public static class ArchiveWorkshopCore {
@@ -407,8 +408,14 @@ public static class ArchiveWorkshopCore {
  }
 
  public static byte[] ReadXp3EntryData(string archivePath,ArchiveEntryItem entry,bool descramble){
+  return ReadXp3EntryData(archivePath,entry,descramble,"none");
+ }
+
+ public static byte[] ReadXp3EntryData(string archivePath,ArchiveEntryItem entry,bool descramble,string encryption){
   if(entry==null)throw new ArgumentNullException("entry");
-  if(entry.IsEncrypted)throw new IOException("检测到加密条目，本软件不支持破解或绕过受保护封包；受保护游戏请使用「实时翻译」。");
+  string enc=ArchiveExternal.NormalizeEncryption(encryption);
+  if(entry.IsEncrypted&&enc=="none")
+   throw new IOException("检测到加密条目，请先在「XP3 加密方式」中选择对应方案（neko_vol0 / neko_vol0_steam / neko_vol1 / neko_vol1_steam），或使用 GARbro 方案库。");
   PatchWorkbench.RejectReparseChain(archivePath);
   using(var fs=File.OpenRead(archivePath))
   using(var ms=new MemoryStream()){
@@ -421,6 +428,7 @@ public static class ArchiveWorkshopCore {
     byte[] raw=ReadExact(fs,(int)seg.CompressedSize);
     if(seg.IsCompressed)raw=ZlibDecompress(raw,(int)seg.UncompressedSize);
     else if(raw.Length!=(int)seg.UncompressedSize)throw new IOException("分段大小不一致");
+    if(entry.IsEncrypted)DecryptXp3Segment(raw,entry.Adler32,enc);
     total+=raw.Length;
     if(total>MaxEntryBytes)throw new IOException("条目解压后过大");
     ms.Write(raw,0,raw.Length);
@@ -433,6 +441,29 @@ public static class ArchiveWorkshopCore {
    }
    return data;
   }
+ }
+
+ // Port of krkrxp3/pkg/xp3_encryption.go / KiriKiri 工坊 xp3_format.py::_xor_segment.
+ // XP3 stores the plaintext Adler-32 in the index; the XOR key is derived from it.
+ static void DecryptXp3Segment(byte[] data,uint adler,string encryption){
+  uint master=0;byte secondary=0;bool xorFirst=false;
+  switch(encryption){
+   case "neko_vol1":master=0x1548E29C;secondary=0xD7;xorFirst=false;break;
+   case "neko_vol1_steam":master=0x44528B87;secondary=0x23;xorFirst=false;break;
+   case "neko_vol0":master=0x1548E29C;secondary=0xD7;xorFirst=true;break;
+   case "neko_vol0_steam":master=0x44528B87;secondary=0x23;xorFirst=true;break;
+   default:throw new IOException("不支持的 XP3 加密方式："+encryption);
+  }
+  if(data.Length==0)return;
+  uint adlerKey=adler^master;
+  byte xorKey=(byte)(((adlerKey>>24)^(adlerKey>>16)^(adlerKey>>8)^adlerKey)&0xFF);
+  if(xorKey==0)xorKey=secondary;
+  if(xorFirst){
+   byte firstKey=(byte)(adlerKey&0xFF);
+   if(firstKey==0)firstKey=(byte)(master&0xFF);
+   data[0]^=firstKey;
+  }
+  for(int i=0;i<data.Length;i++)data[i]^=xorKey;
  }
 
  public static List<ArchiveEntryItem> ParseZipIndex(string archivePath){
@@ -484,20 +515,29 @@ public static class ArchiveWorkshopCore {
 
  public static List<ArchiveEntryItem> LoadArchiveIndex(string archivePath,out string formatLabel){
   string ext=System.IO.Path.GetExtension(archivePath).ToLowerInvariant();
-  if(ext==".xp3"){formatLabel="XP3 归档（只读 · 无破解）";return ParseXp3Index(archivePath);}
+  if(ext==".xp3"){formatLabel="XP3 归档（只读）";return ParseXp3Index(archivePath);}
   if(ext==".zip"){formatLabel="ZIP 归档（只读）";return ParseZipIndex(archivePath);}
-  throw new IOException("仅支持标准无保护 .xp3 与 .zip 归档只读浏览；受保护格式或商业加密归档不在支持范围内。");
+  throw new IOException("仅内置支持 .xp3 与 .zip；其他格式需 GARbro 运行时或方案库。");
  }
 
  public static byte[] ReadEntryData(string archivePath,ArchiveEntryItem entry,bool descramble){
+  return ReadEntryData(archivePath,entry,descramble,"none");
+ }
+
+ public static byte[] ReadEntryData(string archivePath,ArchiveEntryItem entry,bool descramble,string encryption){
   if(entry.FormatKind=="ZIP")return ReadZipEntryData(archivePath,entry);
-  return ReadXp3EntryData(archivePath,entry,descramble);
+  if(entry.FormatKind=="GARBRO")return ArchiveExternal.ReadGarbroEntryData(archivePath,entry.Path,"");
+  return ReadXp3EntryData(archivePath,entry,descramble,encryption);
  }
 
  public static ArchiveExtractOutcome ExtractEntries(string archivePath,IList<ArchiveEntryItem> entries,string outDir,bool descramble,Action<int,int,string> onProgress,CancellationToken ct){
-  return ExtractEntries(archivePath,entries,outDir,descramble,false,onProgress,ct);
+  return ExtractEntries(archivePath,entries,outDir,descramble,false,"none",onProgress,ct);
  }
  public static ArchiveExtractOutcome ExtractEntries(string archivePath,IList<ArchiveEntryItem> entries,string outDir,bool descramble,bool allowOverwrite,Action<int,int,string> onProgress,CancellationToken ct){
+  return ExtractEntries(archivePath,entries,outDir,descramble,allowOverwrite,"none",onProgress,ct);
+ }
+ public static ArchiveExtractOutcome ExtractEntries(string archivePath,IList<ArchiveEntryItem> entries,string outDir,bool descramble,bool allowOverwrite,string encryption,Action<int,int,string> onProgress,CancellationToken ct){
+  string enc=ArchiveExternal.NormalizeEncryption(encryption);
   var outcome=new ArchiveExtractOutcome();
   PatchWorkbench.RejectReparseChain(outDir);
   Directory.CreateDirectory(outDir);
@@ -507,7 +547,7 @@ public static class ArchiveWorkshopCore {
    if(ct.IsCancellationRequested){outcome.Errors.Add("已取消剩余条目");break;}
    var e=entries[i];
    if(onProgress!=null)onProgress(i+1,entries.Count,e.Path);
-   if(e.IsEncrypted){outcome.SkippedEncrypted.Add(e.Path);continue;}
+   if(e.IsEncrypted&&enc=="none"){outcome.SkippedEncrypted.Add(e.Path);continue;}
    try{
     string[] parts=SafeMemberParts(e.Path);
     string dest=System.IO.Path.GetFullPath(System.IO.Path.Combine(new[]{outRoot}.Concat(parts).ToArray()));
@@ -521,7 +561,7 @@ public static class ArchiveWorkshopCore {
       throw new IOException("拒绝穿过重解析点/链接路径："+probe);
     }
     if(!allowOverwrite&&File.Exists(dest))throw new IOException("目标文件已存在（未启用覆盖）："+e.Path);
-    byte[] data=ReadEntryData(archivePath,e,descramble);
+    byte[] data=ReadEntryData(archivePath,e,descramble,enc);
     string parent=System.IO.Path.GetDirectoryName(dest);
     Directory.CreateDirectory(parent);
     PatchWorkbench.RejectReparseChain(dest);
@@ -582,9 +622,27 @@ public static class ArchiveWorkshopCore {
   if(File.Exists(targetFull))throw new IOException("输出文件已存在，请指定新文件名："+targetFull);
   string targetDir=System.IO.Path.GetDirectoryName(targetFull);
   if(!String.IsNullOrEmpty(targetDir))Directory.CreateDirectory(targetDir);
-  string srcRoot=System.IO.Path.GetFullPath(sourceDir);
-  var files=EnumerateFilesNoReparse(srcRoot);
-  if(files.Count==0)throw new IOException("源目录为空，没有可打包的文件。");
+ string srcRoot=System.IO.Path.GetFullPath(sourceDir);
+ var files=EnumerateFilesNoReparse(srcRoot);
+ if(files.Count==0)throw new IOException("源目录为空，没有可打包的文件。");
+  string requestedEncryption=ArchiveExternal.NormalizeEncryption(opts.Encryption);
+  if(requestedEncryption!="none"){
+   // Keep the same input validation as the built-in writer before invoking the external encrypted writer.
+   var flatSeenEnc=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+   long totalEncBytes=0;
+   foreach(string fp in files){
+    string relEnc=fp.Substring(srcRoot.Length).TrimStart(System.IO.Path.DirectorySeparatorChar,System.IO.Path.AltDirectorySeparatorChar).Replace('\\','/');
+    string entryEnc=opts.Flatten?System.IO.Path.GetFileName(relEnc):relEnc;
+    SafeMemberParts(entryEnc);
+    if(!flatSeenEnc.Add(entryEnc))throw new IOException("存在重名打包条目："+entryEnc);
+    long fileLenEnc=new FileInfo(fp).Length;
+    if(fileLenEnc>MaxEntryBytes)throw new IOException("单个文件超过 128 MB："+relEnc);
+    totalEncBytes+=fileLenEnc;
+    if(totalEncBytes>2L*1024*1024*1024)throw new IOException("总打包体积超过 2 GB");
+    if(Encoding.Unicode.GetBytes(entryEnc).Length/2>ushort.MaxValue)throw new IOException("路径长度超过 XP3 限制："+entryEnc);
+   }
+   return ArchiveExternal.RepackXp3WithEncryption(srcRoot,targetFull,opts);
+  }
   var flatSeen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
   var indexMs=new MemoryStream();
   long totalBytes=0;
@@ -684,6 +742,8 @@ public class ArchiveWorkshopWindow : Window {
  bool busy;
  bool closed;
  bool suppressSingleClick;
+ bool curGarbroMode;
+ string curGarbroScheme="";
 
  readonly TextBox pathBox=new TextBox();
  readonly ListBox localList=new ListBox();
@@ -692,13 +752,14 @@ public class ArchiveWorkshopWindow : Window {
  readonly DataGrid archiveGrid=new DataGrid();
  readonly CheckBox treeModeBox=new CheckBox();
  readonly CheckBox descrambleBox=new CheckBox();
+ readonly ComboBox encryptionBox=new ComboBox();
  readonly TextBlock archiveTitle=new TextBlock();
  readonly TextBlock statusText=new TextBlock();
  readonly ProgressBar progressBar=new ProgressBar();
  readonly List<Button> actionButtons=new List<Button>();
 
  public ArchiveWorkshopWindow(Window owner,string initialDir){
-  Title="归档浏览器（标准无保护 XP3 / ZIP · 只读管理与重打包）";
+  Title="归档浏览器（XP3 / GARbro 通用归档 · 解包与重打包）";
   Owner=owner;Width=1240;Height=780;MinWidth=960;MinHeight=620;
   WindowStartupLocation=WindowStartupLocation.CenterOwner;
   Background=new SolidColorBrush(Color.FromRgb(17,27,41));
@@ -713,17 +774,18 @@ public class ArchiveWorkshopWindow : Window {
   var topBar=new WrapPanel{Margin=new Thickness(0,0,0,10),VerticalAlignment=VerticalAlignment.Center};
   var bPickFile=Btn("选择归档…",Color.FromRgb(19,127,112));bPickFile.Click+=delegate{PickArchive();};
   var bPickDir=Btn("选择文件夹…",Color.FromRgb(36,108,180));bPickDir.Click+=delegate{PickFolder();};
+  var bGar=Btn("GARbro 方案库",Color.FromRgb(50,72,96));bGar.Click+=delegate{OpenGarSchemeDialog();};
   var bBk=Btn("BlueKiri 文本工具",Color.FromRgb(50,72,96));bBk.Click+=delegate{new BlueKiriWindow(this).Show();};
   var bRefresh=Btn("刷新本地目录",Color.FromRgb(50,72,96));bRefresh.Click+=delegate{LoadLocalDir(curDir);};
   var bHelp=Btn("使用说明",Color.FromRgb(40,56,76));bHelp.Click+=delegate{ShowHelp();};
-  topBar.Children.Add(bPickFile);topBar.Children.Add(bPickDir);topBar.Children.Add(bBk);topBar.Children.Add(bRefresh);topBar.Children.Add(bHelp);
-  topBar.Children.Add(new TextBlock{Text="仅支持标准无保护 XP3 与 ZIP（不含商业加密破解方案）",VerticalAlignment=VerticalAlignment.Center,Foreground=new SolidColorBrush(Color.FromRgb(145,173,204)),FontSize=12,Margin=new Thickness(8,0,0,0)});
+  topBar.Children.Add(bPickFile);topBar.Children.Add(bPickDir);topBar.Children.Add(bGar);topBar.Children.Add(bBk);topBar.Children.Add(bRefresh);topBar.Children.Add(bHelp);
+  topBar.Children.Add(new TextBlock{Text="XP3 / ZIP / GARbro 通用归档 · 内置加密方案与方案库自动试探",VerticalAlignment=VerticalAlignment.Center,Foreground=new SolidColorBrush(Color.FromRgb(145,173,204)),FontSize=12,Margin=new Thickness(8,0,0,0)});
   DockPanel.SetDock(topBar,Dock.Top);root.Children.Add(topBar);
 
   var bot=new DockPanel{Margin=new Thickness(0,8,0,0)};
   progressBar.Width=180;progressBar.Height=14;progressBar.Margin=new Thickness(0,0,10,0);progressBar.Visibility=Visibility.Collapsed;
   DockPanel.SetDock(progressBar,Dock.Left);bot.Children.Add(progressBar);
-  statusText.Text="就绪：单击左侧 .xp3 / .zip 即可在右侧读取目录；Ctrl/Shift 多选可批量解包多个无保护 XP3。";
+  statusText.Text="就绪：单击左侧归档即可在右侧读取目录；Ctrl/Shift 多选可批量解包多个 XP3。";
   statusText.Foreground=new SolidColorBrush(Color.FromRgb(135,212,245));statusText.TextTrimming=TextTrimming.CharacterEllipsis;
   bot.Children.Add(statusText);
   DockPanel.SetDock(bot,Dock.Bottom);root.Children.Add(bot);
@@ -760,13 +822,14 @@ public class ArchiveWorkshopWindow : Window {
   localList.SelectionChanged+=delegate{
    if(suppressSingleClick||localList.SelectedItems.Count!=1)return;
    var row=localList.SelectedItem as LocalFsRow;
-   if(row!=null&&!row.IsDir&&IsSupportedArchive(row.FullPath))OpenArchive(row.FullPath);
+   if(row!=null&&!row.IsDir&&IsQuickArchive(row.FullPath))OpenArchive(row.FullPath);
   };
   localList.MouseDoubleClick+=delegate{
    var row=localList.SelectedItem as LocalFsRow;
    if(row==null)return;
    if(row.IsDir)LoadLocalDir(row.FullPath);
    else if(IsSupportedArchive(row.FullPath))OpenArchive(row.FullPath);
+   else OpenWithDefault(row.FullPath);
   };
   leftDock.Children.Add(localList);
   leftCard.Child=leftDock;
@@ -797,6 +860,16 @@ public class ArchiveWorkshopWindow : Window {
   DockPanel.SetDock(rightTop,Dock.Top);rightDock.Children.Add(rightTop);
 
   var rightBot=new StackPanel{Margin=new Thickness(0,8,0,0)};
+  var encRow=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,0,6)};
+  encRow.Children.Add(new TextBlock{Text="XP3 加密方式（预览 / 解包 / 重打包共用）",Foreground=new SolidColorBrush(Color.FromRgb(190,212,235)),FontSize=12,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0)});
+  foreach(string encName in ArchiveExternal.Xp3Encryptions){
+   encryptionBox.Items.Add(new ComboBoxItem{Content=ArchiveExternal.EncryptionLabel(encName),Tag=encName});
+  }
+  encryptionBox.SelectedIndex=0;encryptionBox.Width=190;encryptionBox.Foreground=Brushes.Black;
+  encryptionBox.SelectionChanged+=delegate{if(encryptionBox.SelectedItem!=null)curGarbroScheme="";};
+  encRow.Children.Add(encryptionBox);
+  encRow.Children.Add(new TextBlock{Text="原始明文包选 none；未知方案可用顶栏「GARbro 方案库」",Foreground=new SolidColorBrush(Color.FromRgb(145,173,204)),FontSize=12,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,0,0)});
+  rightBot.Children.Add(encRow);
   descrambleBox.Content="尝试还原 KiriKiri 内置文本格式 (FE FE 00/01/02)";
   descrambleBox.Foreground=new SolidColorBrush(Color.FromRgb(190,212,235));descrambleBox.FontSize=12;descrambleBox.Margin=new Thickness(0,0,0,6);
   rightBot.Children.Add(descrambleBox);
@@ -847,8 +920,42 @@ public class ArchiveWorkshopWindow : Window {
  }
 
  static bool IsSupportedArchive(string path){
-  string ext=System.IO.Path.GetExtension(path).ToLowerInvariant();
-  return ext==".xp3"||ext==".zip";
+  return ArchiveExternal.IsArchiveName(path);
+ }
+
+ static bool IsQuickArchive(string path){
+  return ArchiveExternal.IsQuickArchiveName(path);
+ }
+
+ static void OpenWithDefault(string path){
+  try{
+   Process.Start(new ProcessStartInfo{FileName=path,UseShellExecute=true});
+  }catch(Exception ex){
+   MessageBox.Show("无法用系统默认程序打开：\n"+path+"\n\n"+ex.Message,"打开文件",MessageBoxButton.OK,MessageBoxImage.Warning);
+  }
+ }
+
+ static List<ArchiveEntryItem> BuildGarbroEntries(GarListResult gr,out string formatLabel){
+  formatLabel="GARbro 通用归档";
+  if(!String.IsNullOrEmpty(gr.Scheme)&&gr.Scheme!="auto")formatLabel+=" · 方案 "+gr.Scheme;
+  var list=new List<ArchiveEntryItem>();
+  foreach(var g in gr.Entries){
+   string p=g.Path??"";
+   list.Add(new ArchiveEntryItem{
+    Index=list.Count,Path=p,DisplayName=p,
+    Extension=System.IO.Path.GetExtension(p).TrimStart('.').ToLowerInvariant(),
+    UncompressedSize=g.UncompressedSize,CompressedSize=g.CompressedSize,IsEncrypted=g.IsEncrypted,
+    TimestampMs=0,Adler32=0,FormatKind="GARBRO"
+   });
+  }
+  return list;
+ }
+
+ string CurrentEncryption(){
+  var item=encryptionBox.SelectedItem as ComboBoxItem;
+  if(item==null)return "none";
+  string v=item.Tag as string;
+  return String.IsNullOrEmpty(v)?"none":v;
  }
 
  void SetBusy(bool v,string msg){
@@ -882,7 +989,7 @@ public class ArchiveWorkshopWindow : Window {
  }
 
  void PickArchive(){
-  var d=new Microsoft.Win32.OpenFileDialog{Title="选择无保护归档",Filter="支持的归档 (*.xp3;*.zip)|*.xp3;*.zip|所有文件|*.*",InitialDirectory=curDir};
+  var d=new Microsoft.Win32.OpenFileDialog{Title="选择归档文件",Filter=ArchiveExternal.ArchiveDialogFilter(),InitialDirectory=curDir,CheckFileExists=true};
   if(d.ShowDialog(this)!=true)return;
   string dir=System.IO.Path.GetDirectoryName(d.FileName);
   if(Directory.Exists(dir))LoadLocalDir(dir);
@@ -896,18 +1003,41 @@ public class ArchiveWorkshopWindow : Window {
 
  async void OpenArchive(string path){
   if(busy||closed)return;
+  if(String.IsNullOrEmpty(path)||!File.Exists(path)){statusText.Text="文件不存在："+path;return;}
   SetBusy(true,"正在读取归档索引："+System.IO.Path.GetFileName(path)+"…");
   try{
    string fmt="";
-   var items=await Task.Run(()=>ArchiveWorkshopCore.LoadArchiveIndex(path,out fmt));
+   List<ArchiveEntryItem> items=null;
+   bool viaGarbro=false;
+   string ext=System.IO.Path.GetExtension(path).ToLowerInvariant();
+   if(ext==".xp3"||ext==".zip"){
+    Exception builtInError=null;
+    try{
+     items=await Task.Run(()=>ArchiveWorkshopCore.LoadArchiveIndex(path,out fmt));
+    }catch(Exception ex){builtInError=ex;}
+    if(items==null||(ext==".zip"&&items.Count==0)){
+     if(!ArchiveExternal.GarbroAvailable){if(items==null)throw builtInError;}
+     else{
+      try{
+       var gr=await Task.Run(()=>ArchiveExternal.ListGarbro(path,""));
+       if(gr.Entries.Count>0||items==null){items=BuildGarbroEntries(gr,out fmt);viaGarbro=true;}
+      }catch(Exception garErr){if(items==null)throw builtInError??garErr;}
+     }
+    }
+   }else{
+    if(!ArchiveExternal.GarbroAvailable)throw new IOException("找不到内置 GARbro 运行时，无法打开此归档格式。");
+    var gr=await Task.Run(()=>ArchiveExternal.ListGarbro(path,""));
+    items=BuildGarbroEntries(gr,out fmt);viaGarbro=true;
+   }
    if(closed)return;
-   curArchive=path;curFormat=fmt;allEntries=items;
+   curArchive=path;curFormat=fmt;allEntries=items;curGarbroMode=viaGarbro;curGarbroScheme="";
    int encCnt=items.Count(x=>x.IsEncrypted);
    long totalU=items.Sum(x=>x.UncompressedSize);
    archiveTitle.Text=System.IO.Path.GetFileName(path)+" — "+fmt+" · "+items.Count+" 项 · "+ArchiveWorkshopCore.HumanSize(totalU)+(encCnt>0?" · ⚠ 含 "+encCnt+" 项加密":"");
    if(items.Count>MaxTreeNodes)treeModeBox.IsChecked=false;
    RefreshArchiveView();
-   statusText.Text="已加载 "+items.Count+" 个条目"+(encCnt>0?"（检测到加密条目，本软件仅浏览索引，不破解加密）":items.Count>MaxTreeNodes?"（条目较多，已切换列表视图）":"。");
+   if(viaGarbro)statusText.Text="已通过 GARbro 通用模式打开 "+System.IO.Path.GetFileName(path)+"："+items.Count+" 个条目。";
+   else statusText.Text="已加载 "+items.Count+" 个条目"+(encCnt>0?"（检测到加密条目：请选择 XP3 加密方式预览/解包，或使用 GARbro 方案库）":items.Count>MaxTreeNodes?"（条目较多，已切换列表视图）":"。");
   }catch(Exception ex){
    if(!closed){
     statusText.Text="无法打开归档："+ex.Message;
@@ -993,11 +1123,13 @@ public class ArchiveWorkshopWindow : Window {
   var sel=GetSelectedEntries();
   if(sel.Count!=1){statusText.Text="请选中单个文件后预览。";return;}
   var e=sel[0];
-  if(e.IsEncrypted){MessageBox.Show(this,"该条目已加密。本软件不支持破解或绕过商业加密归档；受保护游戏请使用「实时翻译」。","无法预览");return;}
   bool desc=descrambleBox.IsChecked==true;
+  string readEnc=curGarbroMode?"none":CurrentEncryption();
   SetBusy(true,"正在读取预览："+e.Path);
   try{
-   byte[] data=await Task.Run(()=>ArchiveWorkshopCore.ReadEntryData(curArchive,e,desc));
+   byte[] data=await Task.Run(()=>(curGarbroMode||!String.IsNullOrEmpty(curGarbroScheme))
+    ?ArchiveExternal.ReadGarbroEntryData(curArchive,e.Path,curGarbroScheme??"")
+    :ArchiveWorkshopCore.ReadEntryData(curArchive,e,desc,readEnc));
    if(closed)return;
    ShowPreviewDialog(e,data);
    statusText.Text="已预览："+e.Path;
@@ -1057,12 +1189,14 @@ public class ArchiveWorkshopWindow : Window {
     allowOverwrite=ans==MessageBoxResult.No;
    }
   }catch(Exception ex){MessageBox.Show(this,"无法使用输出目录："+ex.Message,"解包");return;}
+  if(curGarbroMode||!String.IsNullOrEmpty(curGarbroScheme)){await DoGarbroExtract(curGarbroScheme??"",targets,outDir,allowOverwrite);return;}
   bool desc=descrambleBox.IsChecked==true;
+  string enc=CurrentEncryption();
   cts=new CancellationTokenSource();
   SetBusy(true,"正在解包 0 / "+targets.Count+"…");
   progressBar.IsIndeterminate=false;progressBar.Maximum=targets.Count;progressBar.Value=0;
   try{
-   var res=await Task.Run(()=>ArchiveWorkshopCore.ExtractEntries(curArchive,targets,outDir,desc,allowOverwrite,(i,t,n)=>{
+   var res=await Task.Run(()=>ArchiveWorkshopCore.ExtractEntries(curArchive,targets,outDir,desc,allowOverwrite,enc,(i,t,n)=>{
     if(!closed)Dispatcher.BeginInvoke(new Action(()=>{if(!closed){progressBar.Value=i;statusText.Text="解包 "+i+" / "+t+"："+n;}}));
    },cts.Token));
    if(closed)return;
@@ -1073,6 +1207,49 @@ public class ArchiveWorkshopWindow : Window {
    }
   }catch(Exception ex){if(!closed)MessageBox.Show(this,"解包失败："+ex.Message,"解包");}
   finally{cts=null;if(!closed)SetBusy(false,null);}
+ }
+
+ async Task DoGarbroExtract(string scheme,IList<ArchiveEntryItem> targets,string outDir,bool allowOverwrite){
+  if(busy||closed||String.IsNullOrEmpty(curArchive))return;
+  var wanted=targets!=null?targets.ToList():allEntries.ToList();
+  if(wanted.Count==0){statusText.Text="没有可解包的条目。";return;}
+  int preSkipped=0;
+  if(!allowOverwrite){
+   var fresh=new List<ArchiveEntryItem>();
+   foreach(var e in wanted){
+    bool skip=false;
+    try{
+     var parts=ArchiveWorkshopCore.SafeMemberParts(e.Path);
+     string dest=System.IO.Path.Combine(new[]{outDir}.Concat(parts).ToArray());
+     skip=File.Exists(dest);
+    }catch{skip=true;}
+    if(skip)preSkipped++;else fresh.Add(e);
+   }
+   if(fresh.Count==0){
+    MessageBox.Show(this,"所有选中的目标文件均已存在或不安全，未写入任何文件。\n\n如需覆盖，请重新操作并在确认时点击「否」。","GARbro 解包结果");
+    statusText.Text="GARbro 解包：目标文件均已存在或不安全，已跳过 "+preSkipped+" 项。";
+    return;
+   }
+   wanted=fresh;
+  }
+  var paths=wanted.Select(e=>e.Path).ToList();
+  string archivePath=curArchive;
+  progressBar.IsIndeterminate=true;
+  SetBusy(true,"正在通过 GARbro 解包 "+paths.Count+" 项…");
+  try{
+   var res=await Task.Run(()=>ArchiveExternal.ExtractGarbro(archivePath,outDir,scheme??"",paths,1800000));
+   if(closed)return;
+   string msg=String.Format("GARbro 解包完成：成功 {0} · 失败 {1} · 跳过 {2}",res.OkCount,res.FailedCount,res.SkippedCount);
+   if(preSkipped>0)msg+=" · 已存在跳过 "+preSkipped;
+   statusText.Text=msg;
+   string detail="";
+   if(res.Errors.Count>0)detail="\n错误示例：\n"+String.Join("\n",res.Errors.Take(6));
+   else if(!String.IsNullOrEmpty(res.StandardError))detail="\n"+res.StandardError.Trim();
+   if(MessageBox.Show(this,msg+detail+"\n\n是否打开输出文件夹？","GARbro 解包结果",MessageBoxButton.YesNo)==MessageBoxResult.Yes){
+    try{Process.Start("explorer.exe","\""+outDir+"\"");}catch{}
+   }
+  }catch(Exception ex){if(!closed){MessageBox.Show(this,"GARbro 解包失败："+ex.Message,"GARbro 解包");statusText.Text="GARbro 解包失败："+ex.Message;}}
+  finally{progressBar.IsIndeterminate=false;if(!closed)SetBusy(false,null);}
  }
 
  void ExtractSelected(){
@@ -1086,7 +1263,7 @@ public class ArchiveWorkshopWindow : Window {
   if(busy||closed)return;
   var picks=localList.SelectedItems.Cast<LocalFsRow>().Where(r=>!r.IsDir&&r.FullPath.EndsWith(".xp3",StringComparison.OrdinalIgnoreCase)).Select(r=>r.FullPath).ToList();
   if(picks.Count<2){
-   var d=new Microsoft.Win32.OpenFileDialog{Title="多选要批量解包的无保护 XP3",Filter="XP3 归档|*.xp3",Multiselect=true,InitialDirectory=curDir};
+   var d=new Microsoft.Win32.OpenFileDialog{Title="多选要批量解包的 XP3（按当前加密方式解密）",Filter="XP3 归档|*.xp3",Multiselect=true,InitialDirectory=curDir};
    if(d.ShowDialog(this)!=true||d.FileNames.Length==0)return;
    picks=d.FileNames.ToList();
   }
@@ -1108,6 +1285,7 @@ public class ArchiveWorkshopWindow : Window {
    allowOverwrite=ans==MessageBoxResult.No;
   }
   bool desc=descrambleBox.IsChecked==true;
+  string batchEnc=CurrentEncryption();
   cts=new CancellationTokenSource();
   SetBusy(true,"正在批量解包 "+picks.Count+" 个 XP3…");
   int okArc=0,failArc=0,totFiles=0,skipEnc=0;
@@ -1117,9 +1295,12 @@ public class ArchiveWorkshopWindow : Window {
     foreach(string arc in picks){
      if(cts.IsCancellationRequested)break;
      try{
-      string sub=ArchiveWorkshopCore.SafeBatchSubdir(outRoot,arc);
-      var items=ArchiveWorkshopCore.ParseXp3Index(arc);
-      var r=ArchiveWorkshopCore.ExtractEntries(arc,items,sub,desc,allowOverwrite,null,cts.Token);
+       string sub=ArchiveWorkshopCore.SafeBatchSubdir(outRoot,arc);
+       var items=ArchiveWorkshopCore.ParseXp3Index(arc);
+       if(batchEnc=="none"&&items.Any(x=>x.IsEncrypted)){
+        failArc++;notes.Add(System.IO.Path.GetFileName(arc)+": 含加密条目，已跳过（请选择 XP3 加密方式）");continue;
+       }
+       var r=ArchiveWorkshopCore.ExtractEntries(arc,items,sub,desc,allowOverwrite,batchEnc,null,cts.Token);
       okArc++;totFiles+=r.Written.Count;skipEnc+=r.SkippedEncrypted.Count;
       if(r.Errors.Count>0)notes.Add(System.IO.Path.GetFileName(arc)+": "+r.Errors.Count+" 项失败/跳过");
      }catch(Exception ex){failArc++;notes.Add(System.IO.Path.GetFileName(arc)+": "+ex.Message);}
@@ -1154,7 +1335,7 @@ public class ArchiveWorkshopWindow : Window {
  }
 
  void OpenRepackDialog(string defaultDir){
-  var dlg=new Window{Title="重新打包文件夹为标准无保护 XP3",Owner=this,Width=560,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new SolidColorBrush(Color.FromRgb(17,27,41)),Foreground=Brushes.White};
+  var dlg=new Window{Title="重新打包文件夹为 XP3（支持加密）",Owner=this,Width=560,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new SolidColorBrush(Color.FromRgb(17,27,41)),Foreground=Brushes.White};
   var sp=new StackPanel{Margin=new Thickness(16)};
   sp.Children.Add(new TextBlock{Text="源文件夹",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255))});
   var srcBox=new TextBox{Text=defaultDir,Padding=new Thickness(6),Margin=new Thickness(0,4,0,8),Background=new SolidColorBrush(Color.FromRgb(25,42,64)),Foreground=Brushes.White,CaretBrush=Brushes.White};
@@ -1162,6 +1343,16 @@ public class ArchiveWorkshopWindow : Window {
   sp.Children.Add(new TextBlock{Text="输出新 XP3 文件（绝不覆盖已有文件）",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255))});
   var outBox=new TextBox{Text=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(defaultDir.TrimEnd('\\'))??defaultDir,System.IO.Path.GetFileName(defaultDir.TrimEnd('\\'))+"_repack.xp3"),Padding=new Thickness(6),Margin=new Thickness(0,4,0,10),Background=new SolidColorBrush(Color.FromRgb(25,42,64)),Foreground=Brushes.White,CaretBrush=Brushes.White};
   sp.Children.Add(outBox);
+  sp.Children.Add(new TextBlock{Text="XP3 加密方式（none = 标准明文）",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255))});
+  var encSel=new ComboBox{Margin=new Thickness(0,4,0,10),Height=30,Foreground=Brushes.Black};
+  string mainEnc=CurrentEncryption();
+  for(int i=0;i<ArchiveExternal.Xp3Encryptions.Length;i++){
+   string encName=ArchiveExternal.Xp3Encryptions[i];
+   encSel.Items.Add(new ComboBoxItem{Content=ArchiveExternal.EncryptionLabel(encName),Tag=encName});
+   if(encName==mainEnc)encSel.SelectedIndex=i;
+  }
+  if(encSel.SelectedIndex<0)encSel.SelectedIndex=0;
+  sp.Children.Add(encSel);
   var chkFlat=new CheckBox{Content="扁平化路径（flatten，兼容 Kirikiri patchN.xp3）",IsChecked=false,Foreground=Brushes.White,Margin=new Thickness(0,2,0,4)};
   var chkTs=new CheckBox{Content="保留文件时间戳（save-timestamps）",IsChecked=true,Foreground=Brushes.White,Margin=new Thickness(0,2,0,4)};
   var chkOmit=new CheckBox{Content="省略 UTF-16 路径终止符（omit-path-terminators）",IsChecked=true,Foreground=Brushes.White,Margin=new Thickness(0,2,0,10)};
@@ -1169,7 +1360,10 @@ public class ArchiveWorkshopWindow : Window {
   var go=Btn("开始打包",Color.FromRgb(19,127,112));
   go.Click+=async delegate{
    string src=srcBox.Text.Trim(),dst=outBox.Text.Trim();
-   var opts=new Xp3RepackOptions{Flatten=chkFlat.IsChecked==true,SaveTimestamps=chkTs.IsChecked==true,OmitPathTerminators=chkOmit.IsChecked==true};
+   string chosenEnc="none";
+   var encItem=encSel.SelectedItem as ComboBoxItem;
+   if(encItem!=null&&encItem.Tag is string)chosenEnc=(string)encItem.Tag;
+   var opts=new Xp3RepackOptions{Flatten=chkFlat.IsChecked==true,SaveTimestamps=chkTs.IsChecked==true,OmitPathTerminators=chkOmit.IsChecked==true,Encryption=chosenEnc};
    go.IsEnabled=false;
    try{
     int cnt=await Task.Run(()=>ArchiveWorkshopCore.RepackDirectoryToXp3(src,dst,opts));
@@ -1182,14 +1376,64 @@ public class ArchiveWorkshopWindow : Window {
   sp.Children.Add(go);dlg.Content=sp;dlg.ShowDialog();
  }
 
+ async void OpenGarSchemeDialog(){
+  if(busy||closed)return;
+  if(!ArchiveExternal.GarbroAvailable){
+   MessageBox.Show(this,"未找到内置 GARbro 运行时。\n\n请确认运行时目录下存在 runtime\\GARbro（含 GameRes.dll 与 GameData\\Formats.dat）及 runtime\\garbro-bridge\\garbro_bridge.exe。","GARbro 方案库");
+   return;
+  }
+  if(String.IsNullOrEmpty(curArchive)){MessageBox.Show(this,"请先在左侧打开一个归档，再选择 GARbro 方案。","GARbro 方案库");statusText.Text="请先在左侧打开一个归档。";return;}
+  SetBusy(true,"正在加载 GARbro 方案库…");
+  List<GarSchemeEntry> schemes=null;
+  try{schemes=await Task.Run(()=>ArchiveExternal.LoadGarbroSchemes(false));}
+  catch(Exception ex){if(!closed)MessageBox.Show(this,"无法读取 GARbro 方案库："+ex.Message,"GARbro 方案库");return;}
+  finally{if(!closed)SetBusy(false,null);}
+  if(closed)return;
+  if(schemes==null||schemes.Count==0){MessageBox.Show(this,"GARbro 方案库为空。","GARbro 方案库");return;}
+  var dlg=new GarSchemeDialog(this,curArchive,schemes);
+  if(dlg.ShowDialog()!=true||String.IsNullOrEmpty(dlg.SelectedScheme))return;
+  string scheme=dlg.SelectedScheme;
+  curGarbroScheme=scheme;
+  statusText.Text="已选择 GARbro 方案："+scheme+(dlg.UsedAuto?"（自动试探）":"");
+  IList<ArchiveEntryItem> targets=null;
+  var sel=GetSelectedEntries();
+  if(sel.Count>0){
+   var ans=MessageBox.Show(this,"要用方案「"+scheme+"」解包哪些内容？\n\n是：仅解包右侧选中的 "+sel.Count+" 项\n否：解包整个归档（"+allEntries.Count+" 项）\n取消：先只选定方案，不解包","GARbro 方案库",MessageBoxButton.YesNoCancel);
+   if(ans==MessageBoxResult.Cancel)return;
+   if(ans==MessageBoxResult.Yes)targets=sel;
+  }else{
+   var ans=MessageBox.Show(this,"已选择方案「"+scheme+"」。\n\n现在解包整个归档（"+allEntries.Count+" 项）吗？\n点击「否」可先只选定方案，不解包。","GARbro 方案库",MessageBoxButton.YesNo);
+   if(ans!=MessageBoxResult.Yes)return;
+  }
+  await RunGarbroSchemeExtract(scheme,targets);
+ }
+
+ async Task RunGarbroSchemeExtract(string scheme,IList<ArchiveEntryItem> targets){
+  if(busy||closed||String.IsNullOrEmpty(curArchive))return;
+  var fbd=new System.Windows.Forms.FolderBrowserDialog{Description="选择 GARbro 解包输出目录",SelectedPath=curDir};
+  if(fbd.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
+  string outDir=fbd.SelectedPath;
+  bool allowOverwrite=false;
+  try{
+   PatchWorkbench.RejectReparseChain(outDir);
+   if(Directory.Exists(outDir)&&Directory.EnumerateFileSystemEntries(outDir).Any()){
+    var ans=MessageBox.Show(this,"输出目录非空：\n"+outDir+"\n\n点击「是」仅写入新文件（跳过已存在同名文件），\n点击「否」允许覆盖同名文件，\n点击「取消」中止解包。","确认输出目录",MessageBoxButton.YesNoCancel);
+    if(ans==MessageBoxResult.Cancel)return;
+    allowOverwrite=ans==MessageBoxResult.No;
+   }
+  }catch(Exception ex){MessageBox.Show(this,"无法使用输出目录："+ex.Message,"GARbro 解包");return;}
+  await DoGarbroExtract(scheme,targets,outDir,allowOverwrite);
+ }
+
  void ShowHelp(){
   MessageBox.Show(this,
    "归档浏览器使用说明：\n\n"+
-   "1. 左侧浏览本地目录：单击标准无保护 .xp3 或 .zip 即可在右侧查看索引；按住 Ctrl / Shift 多选多个 .xp3 后点「批量解包 XP3…」可分别解包到同名子文件夹。\n"+
+   "1. 左侧浏览本地目录：单击可快速识别的归档（.xp3 / .zip 等）即自动在右侧读取目录；按住 Ctrl / Shift 多选多个 .xp3 后点「批量解包 XP3…」可按当前加密方式分别解包到同名子文件夹。双击目录进入；双击其他文件用系统默认程序打开。\n"+
    "2. 右侧支持目录树 / 列表视图切换（条目 >2000 自动切列表）、文件名筛选、展开/折叠全部、文本与图片预览、导出 CSV 清单与导出 XP3 原始索引。\n"+
-   "3. 左下角「打包当前文件夹为 XP3…」支持 flatten / save-timestamps / omit-path-terminators，采用临时文件写入完成后原子发布，绝不覆盖原包。\n"+
-   "4. 顶栏「BlueKiri 文本工具」提供 拆分 .ks / 回填 .ks / TL 读取 / TL 回填。\n\n"+
-   "合规边界：仅处理标准无保护 XP3 与 ZIP，不包含 GARbro 商业解密方案、自动试探密钥或硬编码商业游戏密钥；受保护游戏请使用「实时翻译」。",
+   "3. XP3 加密：先在右侧「XP3 加密方式」选择 neko_vol0 / neko_vol0_steam / neko_vol1 / neko_vol1_steam，再预览或解包；未知方案可使用顶栏「GARbro 方案库」，支持搜索、按类型筛选与自动试探当前列表前 240 个方案。方案确认后可选择解包全部或仅解包选中项。\n"+
+   "4. GARbro 通用归档：XP3 / ZIP 可直接读取与解包；其他受 GARbro 支持的归档（如 7z / rar 等）在 GARbro 运行时可用时，可直接浏览目录并解包，也可选择方案库中的方案。\n"+
+   "5. 左下角「打包当前文件夹为 XP3…」支持 none 及四种内置加密方式，以及 flatten / save-timestamps / omit-path-terminators；先写临时文件再发布，不覆盖原包。\n"+
+   "6. 顶栏「BlueKiri 文本工具」提供 拆分 .ks / 回填 .ks / TL 读取 / TL 回填。",
    "归档浏览器说明");
  }
 }

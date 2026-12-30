@@ -3,7 +3,23 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.9.7`（当前 · 去除标题步骤编号、补齐四模块跳转栏、原生集成合规归档浏览器与 BlueKiri 文本工具）
+## `v1.9.8`（当前 · 集成 KiriKiri 工坊 v2.3 全部功能：XP3 加密与重打包、GARbro 方案库 / 通用归档、runtime 随包）
+
+- **XP3 加密集成（`src/ArchiveWorkshop.cs`、`src/ArchiveExternal.cs`）**：
+  - 「归档浏览器」右侧新增「XP3 加密方式（预览 / 解包 / 重打包共用）」，可选 `none` / `neko_vol0` / `neko_vol0_steam` / `neko_vol1` / `neko_vol1_steam`；预览、解包选中/全部与多次「批量解包 XP3…」均使用当前选择。`none` 下遇到加密条目时，预览会提示选择方案，解包会跳过并在汇总中列出；批量解包含加密条目的包会整包跳过并提示。加密条目解密按 XP3 索引中的明文 Adler-32 派生密钥。
+  - 支持加密重打包：「打包当前文件夹为 XP3…」可选上述 5 种方式，`none` 走内置打包器，其余调用 `runtime\krkrxp3\krkrxp3.exe -m repack -e <方式>`（保留 `flatten` / `save-timestamps` / `omit-path-terminators`）；`krkrxp3` 缺失时明确报错。
+- **GARbro 方案库（`src/GarSchemeDialog.cs`、`src/ArchiveExternal.cs`、`src/ArchiveWorkshop.cs`）**：
+  - 新增「GARbro 方案库 — 选择 XP3 专用方案」窗口：支持搜索（匹配方案标题/加密类型）、按加密类型或「全部类型 / 全部加密方案 / 仅无加密方案」筛选，查看加密类型、游戏与方案标题。
+  - 「自动试探当前列表」对当前可见列表的前 240 个方案调用 `garbro_bridge attempt`，显示试探进度与评分，可随时取消；选定或试探出方案后，可选择仅解包右侧选中项、解包整个归档，或先只选定方案。
+- **GARbro 通用归档（`src/ArchiveWorkshop.cs`、`src/ArchiveExternal.cs`）**：XP3 / ZIP 优先使用内置解析（任一内置解析失败且运行时可用时回退 GARbro）；7z / rar 等 GARbro 支持的格式经 `garbro_bridge` 浏览索引、预览与解包（选中或全部，按已存在文件跳过/覆盖策略处理）。打开这些格式需要 `runtime\GARbro` 与 `garbro-bridge`。
+- **本地浏览与批量解包（`src/ArchiveWorkshop.cs`）**：左侧列表支持 `Ctrl` / `Shift` 多选；单击可快速识别的归档即在右侧打开；双击目录进入，双击非归档文件用系统默认程序打开；「批量解包 XP3…」可为多选（或文件对话框多选）的每个包按包名建立同名子文件夹，并统一采用当前加密方式。
+- **新运行时与新发布包**：新增 `dist\runtime\`（`GARbro`、`garbro-bridge`、`krkrxp3`），安装版与便携包随附 `runtime\`；路径解析支持 `VNTRANSLATE_GARBRO_DIR` / `VNTRANSLATE_GARBRO_BRIDGE` / `VNTRANSLATE_KRKRXP3` 及开发机工具目录回退。版本号更新为 `1.9.8`。
+- **合规边界调整（相对 `v1.9.7`）**：按用户要求，本版起集成此前被 `v1.9.7` 列为排除项的 `GARbro`、`garbro_bridge.exe` / `attempt` 试探、`krkrxp3.exe` 与 `neko_vol0` / `neko_vol1` / Steam 加密方案，用于用户有权处理的 XP3 归档；`v1.9.7` 条目中的排除描述保留为当时的历史记录，不再代表 `v1.9.8` 的边界。仍仅处理用户有权修改的资源。
+- **审查与测试**：8 套回归全部 exit 0（本地隔离副本 `C:\Windows\TEMP\vn198_iso` 运行）：TestApi 2.9s、TestExtraction 0.5s、TestLauncher 17.2s、TestPatchRoundtrip 3.1s、TestOffline 12.4s、TestRetryFlash 0.6s、TestMainline 13s、TestOcrSuite 4.7s；`TestLauncher` 断言 **1–88** 全过（第 88 条为 ZIP 前缀 / 内置 0 条→回退 GARbro 的 UI 级断言；RapidOCR R-EN 99,362 ms、R-JA 100,343 ms；Warm cache 0.985081 ms）。上述为自动化回归与安装验证，双主线实机全流程验收尚未进行。
+- **独立审查整改**：独立只读审查 review-v198 初查「需修改」——B1 方案库空操作（`curGarbroScheme` 贯穿预览/解包）、B2 ZIP 空/失败未回退 GARbro、B3 旧哈希/旧包（重新打包）三项已修复；主要建议（加密重打包预校验、GARbro 路径安全校验、双击表头、CTS Dispose、runtime 清理、`docs/THIRD_PARTY_NOTICES.md` 与 GARbro LICENSE）已整改；**第二轮独立复审通过（无阻断项）**。
+- **发布包（2026-12-31 04:38）**：`dist\VNTranslate.exe` 638,464 B（04:37:34，SHA256 `D7684B11B2C413D914C9E9D12576E38D5CDD09C688D9D331929ADCA194942F83`）；`dist\VNTranslate-Setup.exe` 29,076,480 B（04:37:40，`FB553D50FC061A28AB7DD62B62D230C485ACFDA58B5C3B334A250D7F7A575B0D`）；`dist\VNTranslate-Portable.zip` 28,690,035 B（04:38:02，`E9009DA794E5C4D38DAD8DF511C03BFD1CA0AE6DBCE219CE6B22F1782BAFD086`）。`scripts/package.ps1` 输出 `PASS: install, shortcut, hash, uninstall, portable ZIP`（安装测试改从本地 TEMP 副本运行，因 `D:` 被当作网络位置）；安装包 / 便携包已含 `runtime\` 与 GARbro LICENSE，已去除 pdb、pycache。
+
+## `v1.9.7`（去除标题步骤编号、补齐四模块跳转栏、原生集成合规归档浏览器与 BlueKiri 文本工具）
 
 - **标题与导航条统一（`src/Shell.xaml`、`src/App.cs`、`src/Proof.cs`、`src/StageWorkbench.cs`、`src/WorkflowWizard.cs`、`src/Batch.cs`）**：
   - 去除四个功能标题、侧边栏、提示与向导弹窗中的步骤序号（`1.`–`4.` / `第 N 步` / `①`–`④`），保留全部业务流程与跳转功能。
