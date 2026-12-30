@@ -99,13 +99,13 @@ partial class App {
  }
  static void SetBatchControlsEnabled(bool enabled){
   foreach(var n in nav)Btn(n).IsEnabled=enabled;
-  foreach(var n in new[]{"Use","SmartScan","Import","XpRead","XpWrite","BuildPatch","ApplyPatch","Restore","ApplyRP","PackPrecheck","PackVerifyBackup","ImportPatchWork","OpenProject","RecordedLines","SaveProject","Terms","Export","RebuildPatch","ProofNext","ProofLock","Undo","Replace","Exchange","CompareLine","LoadAlignedCandidates","GenDualCand","AdoptOffline","AdoptOnline","ProofRetryFailed","ProofFailedList","WizDraftBtn","Go","Manual","SendFocusToQuick","SetSub","UnsetSub","ResetList","GoUnpackFromProj","GoProofFromProj","GoProjectBtn","GoPackBtn","UnpackSearchBtn","UnpackSearchClear","WizS1Ex","WizS2Ex","WizS3Ex","WizS4Ex","WizS1Pr","WizS2Pr","WizS3Pr","WizS4Pr"}){
+  foreach(var n in new[]{"Use","SmartScan","Import","XpRead","XpWrite","BuildPatch","ApplyPatch","Restore","ApplyRP","PackPrecheck","PackVerifyBackup","ImportPatchWork","OpenProject","RecordedLines","SaveProject","Terms","Export","RebuildPatch","ProofNext","ProofLock","Undo","Replace","Exchange","CompareLine","LoadAlignedCandidates","GenDualCand","AdoptOffline","AdoptOnline","ProofRetryFailed","ProofFailedList","WizDraftBtn","Go","Manual","SendFocusToQuick","SetSub","UnsetSub","ResetList","GoUnpackFromProj","WizS2Pj","GoProofFromProj","GoPackFromProj","GoProjectBtn","GoPackBtn","UnpackSearchBtn","UnpackSearchClear","OpenArchiveWorkshop","OpenBlueKiri","OpenBlueKiriProj","WizS1Ex","WizS2Ex","WizS3Ex","WizS4Ex","WizS1Pr","WizS2Pr","WizS3Pr","WizS4Pr","WizS1Pk","WizS2Pk","WizS3Pk","WizS4Pk"}){
    var b=w.FindName(n) as Button;if(b!=null)b.IsEnabled=enabled;
   }
   foreach(var n in new[]{"ProofEngineQuick","ProofDirQuick","ProofScope","ProofFilter"}){
    var cb=w.FindName(n) as ComboBox;if(cb!=null)cb.IsEnabled=enabled;
   }
-  var oo=w.FindName("OnlyOpen") as CheckBox;if(oo!=null)oo.IsEnabled=enabled;
+  foreach(var n in new[]{"OnlyOpen","XpFlat","XpSaveTime","XpIncludeTerm"}){var ck=w.FindName(n) as CheckBox;if(ck!=null)ck.IsEnabled=enabled;}
   var qr=w.FindName("Query") as TextBox;if(qr!=null)qr.IsEnabled=enabled;
   var qi=w.FindName("Input") as TextBox;if(qi!=null)qi.IsReadOnly=!enabled;
   var qo=w.FindName("Output") as TextBox;if(qo!=null)qo.IsReadOnly=!enabled;

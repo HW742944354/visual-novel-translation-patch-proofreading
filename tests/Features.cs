@@ -661,6 +661,133 @@ partial class App {
   File.WriteAllText(Path.Combine(bkDir86,"a.ks.vn-original"),"orig");
   if(!StageWorkbench.ScanBackupStatus(bkDir86).Contains("备份文件：1 个"))return 86;
   if(Btn("UnpackSearchBtn")==null||Btn("PackPrecheck")==null||Btn("PackVerifyBackup")==null||Get<System.Windows.Controls.ComboBox>("ProofFilter").Items.Count!=10)return 86;
+  // Verify v1.9.7: step numbers removed from 4 stage titles, ProjectPanel & PackPanel have full 4-chip flow bars, BlueKiri & compliant ArchiveWorkshop
+  foreach(var navName in new[]{"ExtractPage","ProjectPage","Review","PackPage"}){
+   string tagStr=Btn(navName).Tag as string;
+   if(String.IsNullOrEmpty(tagStr)||System.Text.RegularExpressions.Regex.IsMatch(tagStr,@"^\d+\."))return 87;
+  }
+  foreach(var chipName in new[]{"WizS1Ex","WizS2Ex","WizS3Ex","WizS4Ex","GoUnpackFromProj","WizS2Pj","GoProofFromProj","GoPackFromProj","WizS1Pr","WizS2Pr","WizS3Pr","WizS4Pr","WizS1Pk","WizS2Pk","WizS3Pk","WizS4Pk"}){
+   var chip=Btn(chipName);
+   if(chip==null||System.Text.RegularExpressions.Regex.IsMatch(chip.Content as string??"",@"^\d+\."))return 87;
+  }
+  if(Btn("OpenArchiveWorkshop")==null||Btn("OpenBlueKiri")==null||Btn("OpenBlueKiriProj")==null)return 87;
+  if(Get<System.Windows.Controls.CheckBox>("XpSaveTime")==null||Get<System.Windows.Controls.CheckBox>("XpIncludeTerm")==null)return 87;
+  SetBatchControlsEnabled(false);
+  if(Btn("GoPackFromProj").IsEnabled||Btn("WizS4Pk").IsEnabled||Btn("OpenArchiveWorkshop").IsEnabled||Get<System.Windows.Controls.CheckBox>("XpFlat").IsEnabled||Get<System.Windows.Controls.CheckBox>("XpSaveTime").IsEnabled||Get<System.Windows.Controls.CheckBox>("XpIncludeTerm").IsEnabled){SetBatchControlsEnabled(true);return 87;}
+  SetBatchControlsEnabled(true);
+  string bkRoot=Path.Combine(wzRoot,"bk87");Directory.CreateDirectory(bkRoot);
+  string bkSrc=Path.Combine(bkRoot,"scene.ks");
+  string bkContent="[cm]\r\n;comment\r\n「おはよう」\r\n[namebox name=\"Hero\"]\r\n元気？\r\n";
+  var utf8Bom=new System.Text.UTF8Encoding(false);
+  byte[] pre87=System.Text.Encoding.UTF8.GetPreamble();byte[] body87=utf8Bom.GetBytes(bkContent);
+  byte[] bomRaw=new byte[pre87.Length+body87.Length];
+  Buffer.BlockCopy(pre87,0,bomRaw,0,pre87.Length);Buffer.BlockCopy(body87,0,bomRaw,pre87.Length,body87.Length);
+  File.WriteAllBytes(bkSrc,bomRaw);
+  var bkSplit=BlueKiriCore.SplitKs(bkSrc,bkRoot);
+  if(bkSplit.TextLines!=3||bkSplit.Placeholders!=3)return 87;
+  string bkReOut=Path.Combine(bkRoot,"re.ks");
+  var bkRe=BlueKiriCore.ReinsertText(bkSplit.ScriptPath,bkSplit.TextPath,bkReOut);
+  if(bkRe.Filled!=3||bkRe.Leftover!=0)return 87;
+  byte[] reRaw=File.ReadAllBytes(bkReOut);
+  if(BlueKiriCore.ReadText(bkReOut)!=bkContent.Replace("\r\n","\n")||System.Text.Encoding.Unicode.GetString(reRaw).IndexOf("\r\n",StringComparison.Ordinal)<0)return 87;
+  // Verify BOM-less UTF-16LE/BE decode & missing-trailing-LF preservation & source-overwrite refusal
+  if(BlueKiriCore.DecodeText(System.Text.Encoding.Unicode.GetBytes("abc\n"))!="abc\n")return 87;
+  if(BlueKiriCore.DecodeText(System.Text.Encoding.BigEndianUnicode.GetBytes("abc\n"))!="abc\n")return 87;
+  string bkNoLf=Path.Combine(bkRoot,"no_lf.txt");
+  File.WriteAllBytes(bkNoLf,new System.Text.UTF8Encoding(false).GetBytes("L1\nL2\nL3"));
+  string bkNoLfOut=Path.Combine(bkRoot,"re_nolf.ks");
+  var bkNoLfRe=BlueKiriCore.ReinsertText(bkSplit.ScriptPath,bkNoLf,bkNoLfOut);
+  if(bkNoLfRe.Filled!=3||!BlueKiriCore.ReadText(bkNoLfOut).EndsWith("L3\n"))return 87;
+  bool selfOverwriteBlocked=false;
+  try{BlueKiriCore.ReinsertText(bkSplit.ScriptPath,bkSplit.TextPath,bkSplit.ScriptPath);}catch{selfOverwriteBlocked=true;}
+  if(!selfOverwriteBlocked)return 87;
+  string bkTlTgt=Path.Combine(bkRoot,"tgt.txt");
+  BlueKiriCore.WriteText(bkTlTgt,"「早安」\n[namebox name=\"Hero\"]\n你好吗？");
+  string bkMix=Path.Combine(bkRoot,"mix.txt");
+  var bkTl=BlueKiriCore.TlRead(bkSplit.TextPath,bkTlTgt,bkMix);
+  if(bkTl.ChLines!=3||bkTl.EnLines!=3||bkTl.Missing!=0||bkTl.Extra!=0)return 87;
+  string bkTlOut=Path.Combine(bkRoot,"tl_out.ks");
+  var bkTlr=BlueKiriCore.TlReinsert(bkMix,bkSplit.ScriptPath,bkTlOut);
+  if(bkTlr.Filled!=3||!BlueKiriCore.ReadText(bkTlOut).Contains("「早安」\n"))return 87;
+  string awSrc=Path.Combine(bkRoot,"aw_src");Directory.CreateDirectory(Path.Combine(awSrc,"scenario"));
+  string awSample=Path.Combine(awSrc,"scenario","ch1.ks");
+  File.WriteAllText(awSample,"*start\r\nこんにちは\r\n",new System.Text.UTF8Encoding(false));
+  File.WriteAllBytes(Path.Combine(awSrc,"bin.dat"),new byte[]{1,2,3,4,5});
+  string awXp3=Path.Combine(bkRoot,"test_ts.xp3");
+  int awCnt=ArchiveWorkshopCore.RepackDirectoryToXp3(awSrc,awXp3,new Xp3RepackOptions{Flatten=false,SaveTimestamps=true,OmitPathTerminators=false});
+  if(awCnt!=2)return 87;
+  string awFmt;
+  var awIdx=ArchiveWorkshopCore.LoadArchiveIndex(awXp3,out awFmt);
+  if(awIdx.Count!=2||awIdx[0].TimestampMs<=0||!awFmt.Contains("XP3"))return 87;
+  var awExtOut=Path.Combine(bkRoot,"aw_ext");
+  var awRes=ArchiveWorkshopCore.ExtractEntries(awXp3,awIdx,awExtOut,false,null,System.Threading.CancellationToken.None);
+  if(awRes.Written.Count!=2||awRes.Errors.Count!=0||File.ReadAllText(Path.Combine(awExtOut,"scenario","ch1.ks")).Contains("こんにちは")==false)return 87;
+  // Overwrite rejected by default & batch .. stem rejected
+  var awReExt=ArchiveWorkshopCore.ExtractEntries(awXp3,awIdx,awExtOut,false,false,null,System.Threading.CancellationToken.None);
+  if(awReExt.Written.Count!=0||awReExt.Errors.Count!=2)return 87;
+  bool badStem=false;
+  try{ArchiveWorkshopCore.SafeBatchSubdir(awExtOut,"...xp3");}catch{badStem=true;}
+  if(!badStem)return 87;
+  string awCsv=Path.Combine(bkRoot,"manifest.csv");
+  ArchiveWorkshopCore.ExportManifestCsv(awCsv,new System.Collections.Generic.List<ArchiveEntryItem>{new ArchiveEntryItem{Path="=cmd|calc",UncompressedSize=1,CompressedSize=1}});
+  if(!File.ReadAllText(awCsv).Contains("\"'=cmd|calc\""))return 87;
+  // Verify KiriKiri built-in descramble mode 0, 1, 2 (keyless) & corrupted zlib CINFO rejection & path safety
+  if(ArchiveWorkshopCore.IsSafeMemberPath("../evil.ks")||ArchiveWorkshopCore.IsSafeMemberPath("C:/win.ini")||ArchiveWorkshopCore.IsSafeMemberPath("$$$ This is a protected archive. $$$"))return 87;
+  byte[] plainU16=System.Text.Encoding.Unicode.GetBytes("テスト");
+  byte[] scr0=new byte[5+plainU16.Length];scr0[0]=0xFE;scr0[1]=0xFE;scr0[2]=0;scr0[3]=0xFF;scr0[4]=0xFE;
+  Array.Copy(plainU16,0,scr0,5,plainU16.Length);
+  for(int i=5;i<scr0.Length;i+=2){if(scr0[i+1]==0&&scr0[i]<0x20)continue;scr0[i]^=1;scr0[i+1]^=(byte)(scr0[i]&0xFE);}
+  if(System.Text.Encoding.UTF8.GetString(ArchiveWorkshopCore.DescrambleKirikiriText(scr0))!="テスト")return 87;
+  byte[] scr1=new byte[5+plainU16.Length];scr1[0]=0xFE;scr1[1]=0xFE;scr1[2]=1;scr1[3]=0xFF;scr1[4]=0xFE;
+  for(int i=0;i<plainU16.Length;i+=2){ushort c=(ushort)(plainU16[i]|(plainU16[i+1]<<8));c=(ushort)(((c&0xAAAA)>>1)|((c&0x5555)<<1));scr1[5+i]=(byte)(c&0xFF);scr1[5+i+1]=(byte)((c>>8)&0xFF);}
+  if(System.Text.Encoding.UTF8.GetString(ArchiveWorkshopCore.DescrambleKirikiriText(scr1))!="テスト")return 87;
+  byte[] compU16=ArchiveWorkshopCore.ZlibCompress(plainU16);
+  byte[] scr2=new byte[21+compU16.Length];scr2[0]=0xFE;scr2[1]=0xFE;scr2[2]=2;scr2[3]=0xFF;scr2[4]=0xFE;
+  Array.Copy(BitConverter.GetBytes((ulong)compU16.Length),0,scr2,5,8);
+  Array.Copy(BitConverter.GetBytes((ulong)plainU16.Length),0,scr2,13,8);
+  Array.Copy(compU16,0,scr2,21,compU16.Length);
+  if(System.Text.Encoding.UTF8.GetString(ArchiveWorkshopCore.DescrambleKirikiriText(scr2))!="テスト")return 87;
+  bool badZlib=false;
+  try{ArchiveWorkshopCore.ZlibDecompress(new byte[]{0x88,0x19,0,0,0,0},0);}catch{badZlib=true;}
+  if(!badZlib)return 87;
+  // Verify real parser-level encrypted XP3 flag & duplicate info rejection (zero cracking/bypass)
+  Func<uint,bool,string> buildFlagXp3=(flags,dupInfo)=>{
+   string xpPath=Path.Combine(bkRoot,"flag_"+Guid.NewGuid().ToString("N")+".xp3");
+   byte[] nameB=System.Text.Encoding.Unicode.GetBytes("a.ks");
+   using(var idxMs=new MemoryStream())
+   using(var fc=new MemoryStream()){
+    using(var im=new MemoryStream()){im.Write(BitConverter.GetBytes(flags),0,4);im.Write(BitConverter.GetBytes((ulong)1),0,8);im.Write(BitConverter.GetBytes((ulong)1),0,8);im.Write(BitConverter.GetBytes((ushort)(nameB.Length/2)),0,2);im.Write(nameB,0,nameB.Length);byte[] ib=im.ToArray();fc.Write(System.Text.Encoding.ASCII.GetBytes("info"),0,4);fc.Write(BitConverter.GetBytes((ulong)ib.Length),0,8);fc.Write(ib,0,ib.Length);if(dupInfo){fc.Write(System.Text.Encoding.ASCII.GetBytes("info"),0,4);fc.Write(BitConverter.GetBytes((ulong)ib.Length),0,8);fc.Write(new byte[4],0,4);fc.Write(ib,4,ib.Length-4);}}
+    using(var sm=new MemoryStream()){sm.Write(BitConverter.GetBytes((uint)0),0,4);sm.Write(BitConverter.GetBytes((ulong)19),0,8);sm.Write(BitConverter.GetBytes((ulong)1),0,8);sm.Write(BitConverter.GetBytes((ulong)1),0,8);byte[] sb=sm.ToArray();fc.Write(System.Text.Encoding.ASCII.GetBytes("segm"),0,4);fc.Write(BitConverter.GetBytes((ulong)sb.Length),0,8);fc.Write(sb,0,sb.Length);}
+    fc.Write(System.Text.Encoding.ASCII.GetBytes("adlr"),0,4);fc.Write(BitConverter.GetBytes((ulong)4),0,8);fc.Write(BitConverter.GetBytes(ArchiveWorkshopCore.ComputeAdler32(new byte[]{0x41})),0,4);
+    byte[] fcb=fc.ToArray();idxMs.Write(System.Text.Encoding.ASCII.GetBytes("File"),0,4);idxMs.Write(BitConverter.GetBytes((ulong)fcb.Length),0,8);idxMs.Write(fcb,0,fcb.Length);
+    byte[] idxb=idxMs.ToArray();
+    using(var fs=new FileStream(xpPath,FileMode.CreateNew)){fs.Write(ArchiveWorkshopCore.Xp3Signature,0,ArchiveWorkshopCore.Xp3Signature.Length);fs.Write(BitConverter.GetBytes((ulong)20),0,8);fs.WriteByte(0x41);fs.WriteByte(0);fs.Write(BitConverter.GetBytes((ulong)idxb.Length),0,8);fs.Write(idxb,0,idxb.Length);}
+   }
+   return xpPath;
+  };
+  string encXp3=buildFlagXp3(1u<<31,false);
+  var encParsed=ArchiveWorkshopCore.ParseXp3Index(encXp3);
+  if(encParsed.Count!=1||!encParsed[0].IsEncrypted)return 87;
+  bool encRejected=false;
+  try{ArchiveWorkshopCore.ReadXp3EntryData(encXp3,encParsed[0],false);}catch(IOException ex){encRejected=ex.Message.Contains("不支持破解");}
+  if(!encRejected)return 87;
+  bool dupInfoRejected=false;
+  try{ArchiveWorkshopCore.ParseXp3Index(buildFlagXp3(1u<<31,true));}catch(IOException){dupInfoRejected=true;}
+  if(!dupInfoRejected)return 87;
+  // Verify ZIP read-only browse, duplicate-name index precision & safe extract
+  string awZip=Path.Combine(bkRoot,"sample.zip");
+  using(var zfs=new FileStream(awZip,FileMode.CreateNew))
+  using(var za=new System.IO.Compression.ZipArchive(zfs,System.IO.Compression.ZipArchiveMode.Create)){
+   var ze1=za.CreateEntry("doc/hello.txt");
+   using(var sw=new StreamWriter(ze1.Open(),new System.Text.UTF8Encoding(false)))sw.Write("zip-first");
+   var ze2=za.CreateEntry("doc/hello.txt");
+   using(var sw=new StreamWriter(ze2.Open(),new System.Text.UTF8Encoding(false)))sw.Write("zip-second");
+  }
+  var zItems=ArchiveWorkshopCore.LoadArchiveIndex(awZip,out awFmt);
+  if(zItems.Count!=2||System.Text.Encoding.UTF8.GetString(ArchiveWorkshopCore.ReadEntryData(awZip,zItems[0],false))!="zip-first"||System.Text.Encoding.UTF8.GetString(ArchiveWorkshopCore.ReadEntryData(awZip,zItems[1],false))!="zip-second")return 87;
+  string zExt=Path.Combine(bkRoot,"z_ext");
+  var zRes=ArchiveWorkshopCore.ExtractEntries(awZip,new System.Collections.Generic.List<ArchiveEntryItem>{zItems[0]},zExt,false,false,null,System.Threading.CancellationToken.None);
+  if(zRes.Written.Count!=1||File.ReadAllText(Path.Combine(zExt,"doc","hello.txt"))!="zip-first")return 87;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

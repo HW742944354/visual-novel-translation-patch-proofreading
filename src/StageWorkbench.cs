@@ -209,7 +209,7 @@ partial class App {
   }
   var pi=w.FindName("ProjectStageInfo") as TextBlock;
   if(pi!=null){
-   if(!hasProj)pi.Text="尚未加载工程：请先在「1. 解包与搜索」扫描/导入，或点击上方「导入补丁工作台」/「打开工程」。";
+   if(!hasProj)pi.Text="尚未加载工程：请先在「解包与搜索」扫描/导入，或点击上方「导入补丁工作台」/「打开工程」。";
    else{
     var ds=PatchWorkbench.CountDraftSummary(current,"",batchFailed);
     string encDist=current.FileEncodings!=null&&current.FileEncodings.Count>0
@@ -223,7 +223,7 @@ partial class App {
   }
   var ps=w.FindName("PackStatus") as TextBlock;
   if(ps!=null){
-   if(!hasProj)ps.Text="尚未加载工程：请先完成「2. 工程与翻译」并保存工程，再执行全量预检与重打包。";
+   if(!hasProj)ps.Text="尚未加载工程：请先完成「工程与翻译」并保存工程，再执行全量预检与重打包。";
    else{
     var ds=PatchWorkbench.CountDraftSummary(current,"",batchFailed);
     string mode=IsActiveProjectJournal()?"实时记录（仅支持应用实时锁定字幕，不改游戏文件）":
@@ -250,7 +250,15 @@ partial class App {
   var gp=w.FindName("GoProjectBtn") as Button;if(gp!=null)gp.Click+=delegate{Page(2);};
   var gk=w.FindName("GoPackBtn") as Button;if(gk!=null)gk.Click+=delegate{Page(4);};
   var g1p=w.FindName("GoUnpackFromProj") as Button;if(g1p!=null)g1p.Click+=delegate{Page(1);};
+  var g2p=w.FindName("WizS2Pj") as Button;if(g2p!=null)g2p.Click+=delegate{Page(2);};
   var g3p=w.FindName("GoProofFromProj") as Button;if(g3p!=null)g3p.Click+=delegate{Page(3);};
+  var g4p=w.FindName("GoPackFromProj") as Button;if(g4p!=null)g4p.Click+=delegate{Page(4);};
+  var oaw=w.FindName("OpenArchiveWorkshop") as Button;if(oaw!=null)oaw.Click+=delegate{
+   string init=!String.IsNullOrEmpty(xpFolder)&&Directory.Exists(xpFolder)?xpFolder:!String.IsNullOrEmpty(Selected)&&File.Exists(Selected)?Path.GetDirectoryName(Selected):"";
+   new ArchiveWorkshopWindow(w,init).Show();
+  };
+  var obk=w.FindName("OpenBlueKiri") as Button;if(obk!=null)obk.Click+=delegate{new BlueKiriWindow(w).Show();};
+  var obkp=w.FindName("OpenBlueKiriProj") as Button;if(obkp!=null)obkp.Click+=delegate{new BlueKiriWindow(w).Show();};
   var wdb=w.FindName("WizDraftBtn") as Button;if(wdb!=null)wdb.Click+=delegate{RunDraftStepDialog(Selected);};
   var sb=w.FindName("UnpackSearchBtn") as Button;
   var sc=w.FindName("UnpackSearchClear") as Button;

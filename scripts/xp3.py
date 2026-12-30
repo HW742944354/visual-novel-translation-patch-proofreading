@@ -229,7 +229,7 @@ def scripts(path):
 def chunk(tag, data):
     return tag+struct.pack("<Q",len(data))+data
 
-def pack(files, target, encodings=None, flat=False):
+def pack(files, target, encodings=None, flat=False, save_timestamps=False, include_path_terminators=False):
     index = bytearray()
     body = bytearray()
     enc_map = {}
@@ -239,7 +239,12 @@ def pack(files, target, encodings=None, flat=False):
         if norm in enc_map or label not in UTF16_BOMS and label not in LEGACY:
             raise ValueError("invalid encoding map")
         enc_map[norm] = label
-    for name, data in files:
+    for item in files:
+        if len(item) == 3:
+            name, data, mtime_ms = item
+        else:
+            name, data = item
+            mtime_ms = None
         safe_name = safe(name)
         entry_name = PurePosixPath(safe_name).name if flat else safe_name
         if flat:
@@ -252,9 +257,13 @@ def pack(files, target, encodings=None, flat=False):
         n = len(data)
         if n>LIMIT or len(body)+n>128<<20:
             raise ValueError("too large")
-        info = struct.pack("<IQQH",0,n,n,len(encoded)//2)+encoded
+        info = struct.pack("<IQQH",0,n,n,len(encoded)//2)+encoded+(b"\x00\x00" if include_path_terminators else b"")
         seg = struct.pack("<IQQQ",0,19+len(body),n,n)
-        index.extend(chunk(b"File",chunk(b"info",info)+chunk(b"segm",seg)+chunk(b"adlr",struct.pack("<I",zlib.adler32(data)))))
+        entry_chunks = b""
+        if save_timestamps and mtime_ms is not None:
+            entry_chunks += chunk(b"time", struct.pack("<Q", max(0, int(mtime_ms))))
+        entry_chunks += chunk(b"info",info)+chunk(b"segm",seg)+chunk(b"adlr",struct.pack("<I",zlib.adler32(data)))
+        index.extend(chunk(b"File",entry_chunks))
         body.extend(data)
     if not index:
         raise ValueError("no scripts")
@@ -270,6 +279,8 @@ if __name__=="__main__":
     parser.add_argument("target",type=Path,nargs="?")
     parser.add_argument("--legacy", choices=sorted(LEGACY))
     parser.add_argument("--flat", action="store_true", help="pack scripts flat at archive root (for Kirikiri patchN.xp3)")
+    parser.add_argument("--save-timestamps", action="store_true", help="write XP3 time chunks when packing")
+    parser.add_argument("--include-path-terminators", action="store_true", help="append UTF-16 null terminator to info paths")
     args=parser.parse_args()
     if args.action=="inspect":
         print(json.dumps(inventory(args.source)))
@@ -299,6 +310,6 @@ if __name__=="__main__":
                 raise ValueError("external link")
             backup=path.with_name(path.name+".vn-original")
             if backup.exists():
-                files.append((path.relative_to(folder).as_posix(),path.read_bytes()))
-        pack(files,args.target,encodings,flat=args.flat)
+                files.append((path.relative_to(folder).as_posix(),path.read_bytes(),int(path.stat().st_mtime*1000)))
+        pack(files,args.target,encodings,flat=args.flat,save_timestamps=args.save_timestamps,include_path_terminators=args.include_path_terminators)
     print("Scripts:",len(files))

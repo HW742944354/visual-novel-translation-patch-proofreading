@@ -150,7 +150,7 @@ partial class App {
     if(proof!=null)proof.ItemsSource=null;
     focus=null;ShowProof();
     var cnt=Get<TextBlock>("ProofCount");
-    if(cnt!=null)cnt.Text=hasRows?"工程尚未保存（先到「2. 工程与翻译」保存）":"未加载工程";
+    if(cnt!=null)cnt.Text=hasRows?"工程尚未保存（先到「工程与翻译」保存）":"未加载工程";
    }
    UpdateWorkflowBanner();
   }

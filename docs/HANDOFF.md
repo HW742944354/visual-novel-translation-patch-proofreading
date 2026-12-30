@@ -1,7 +1,19 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v1.9.6 · longlong/saku-flow
+# 当前基线 v1.9.7 · longlong/saku-flow
+
+## 2026-12-31 03:36 猫猫 & 龙龙完成 `v1.9.7` 标题去序号、四面板导航补齐与合规归档浏览器 / BlueKiri 工具集成
+
+- **标题与导航条**：去除四功能标题、侧边栏、提示与弹窗中的步骤编号（保留全部流程与跳转）；为 `ProjectPanel` 与 `PackPanel` 补齐 4 芯片导航栏（含 `重打包验证`），全部同步高亮与批翻禁用（`XpFlat`/`XpSaveTime`/`XpIncludeTerm` 同步纳入批翻禁用）。
+- **原生合规集成（零第三方 DRM DLL、零 Python/Tk 打包）**：
+  - `src/ArchiveWorkshop.cs`：双栏本地浏览器 + 标准无保护 XP3 / ZIP 只读树与列表视图（>2000 条自动切列表）、筛选/展开折叠、文本/图片预览、防公式注入 CSV 清单、原始索引导出（校验重解析点）、单包/批量解包（同名子目录安全校验、默认拒绝覆盖、逐段防重解析点逃逸）、可选无密钥 KiriKiri `FE FE 00/01/02` 格式还原、安全递归目录打包（`flatten` / `save-timestamps` / `omit-path-terminators`，先写临时文件后原子发布）；`scripts/xp3.py` 新增 `--save-timestamps` 与 `--include-path-terminators`。
+  - `src/BlueKiriTools.cs`：4 表单标签页（拆分 `.ks` / 回填 `.ks` / TL 读取 / TL 回填 + 使用说明），严格编码检测与换行边界保护，拒绝覆盖源文件，拆分双文件临时写入+失败回滚。
+  - **合规排除项**：严禁且未集成 `GARbro`（951 商业方案/`CxEncryption`）、`garbro_bridge.exe`、`attempt` 试探、`krkrxp3.exe` 及硬编码商业密钥（`neko_vol0`/`neko_vol1`/Steam）。加密 XP3（含 `FILE_IS_ENCRYPTED` 与重复 `info`）严格拒绝提取。
+- **龙龙（`gpt-6.3-astra`）审查修复**：全部 10 项阻断（逐段重解析点检查、批量 `...xp3` 穿越防护、默认禁覆盖+禁自覆源包、XP3 子块越界/溢出与重复块拒绝、打包前防链接与大小预检+临时原子发布、BlueKiri 换行防合并、无 BOM 编码歧义拒读、拒绝覆盖源文件与事务拆分）与主要次要意见已修完，并强化断言 **87**。
+- **下一步（`v1.9.8`）**：双主线（《Saku Saku》全程实时 + 《三色绘恋》隔离副本补丁）完整实机验收与还原演练；三方复核并获用户确认后晋升 `v2.0.0`。
+
+# 上一基线 v1.9.6 · longlong/saku-flow
 
 ## 2026-12-31 02:55 猫猫 & 龙龙完成 `v1.9.6` 四阶段功能重组（保留「实时翻译」不动）
 

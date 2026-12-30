@@ -194,7 +194,11 @@ partial class App {
     using(var f=new FileStream(script,FileMode.CreateNew))s.CopyTo(f);
     var flatCb=Get<System.Windows.Controls.CheckBox>("XpFlat");
     bool flat=pack&&flatCb!=null&&flatCb.IsChecked==true;
-    string args="-3.12 -I \""+script+"\" "+(pack?"pack":"extract")+" \""+source+"\" \""+target+"\""+(flat?" --flat":"")+(!pack&&legacy!=null?" --legacy "+legacy:"");
+    var tsCb=Get<System.Windows.Controls.CheckBox>("XpSaveTime");
+    bool saveTs=pack&&tsCb!=null&&tsCb.IsChecked==true;
+    var termCb=Get<System.Windows.Controls.CheckBox>("XpIncludeTerm");
+    bool incTerm=pack&&termCb!=null&&termCb.IsChecked==true;
+    string args="-3.12 -I \""+script+"\" "+(pack?"pack":"extract")+" \""+source+"\" \""+target+"\""+(flat?" --flat":"")+(saveTs?" --save-timestamps":"")+(incTerm?" --include-path-terminators":"")+(!pack&&legacy!=null?" --legacy "+legacy:"");
     var info=new System.Diagnostics.ProcessStartInfo("py.exe",args){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true};
     using(var proc=System.Diagnostics.Process.Start(info)){
      string err=proc.StandardError.ReadToEnd();proc.WaitForExit();

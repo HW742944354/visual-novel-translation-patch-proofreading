@@ -13,13 +13,13 @@
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#0C1522" Width="186" Padding="12,26"><DockPanel>
 <StackPanel DockPanel.Dock="Top" Margin="12,0,0,30"><TextBlock FontSize="22" FontWeight="Bold"><Run Foreground="#5CD6F3">VN</Run>Translate</TextBlock><TextBlock Foreground="#738CA8" Margin="0,6" FontSize="12">视觉小说翻译助手</TextBlock></StackPanel>
-<TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.9.6</TextBlock>
+<TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.9.7</TextBlock>
 <StackPanel>
 <Button Name="Library" Tag="游戏库" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE80F;</TextBlock><TextBlock FontSize="13">游戏库</TextBlock></StackPanel></Button>
-<Button Name="ExtractPage" Tag="1. 内容解包与文本搜索" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="第 1 步：无保护 XP3 解包、智能发现明文脚本与只读跨文件搜索"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE8B7;</TextBlock><TextBlock FontSize="13">1. 解包与搜索</TextBlock></StackPanel></Button>
-<Button Name="ProjectPage" Tag="2. 工程制作与自动翻译" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="第 2 步：建/开工程、术语表、范围自动批量翻译、重试失败与单句即时翻译"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE8C1;</TextBlock><TextBlock FontSize="13">2. 工程与翻译</TextBlock></StackPanel></Button>
-<Button Name="Review" Tag="3. 人工校对工作台" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="第 3 步：10 项筛选精修、双候选并排对比、锁定与质量/姓名/字体检查"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE70F;</TextBlock><TextBlock FontSize="13">3. 人工校对</TextBlock></StackPanel></Button>
-<Button Name="PackPage" Tag="4. 重打包与还原验证" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="第 4 步：全量预检、扁平 patchN.xp3 回读验证、.vnpatch 安装备份与原版还原验证"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE74E;</TextBlock><TextBlock FontSize="13">4. 重打包与验证</TextBlock></StackPanel></Button>
+<Button Name="ExtractPage" Tag="内容解包与文本搜索" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="无保护 XP3/ZIP 归档浏览与解包、智能发现明文脚本、BlueKiri 文本工具与只读跨文件搜索"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE8B7;</TextBlock><TextBlock FontSize="13">解包与搜索</TextBlock></StackPanel></Button>
+<Button Name="ProjectPage" Tag="工程制作与自动翻译" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="建/开工程、术语表、范围自动批量翻译、重试失败与单句即时翻译"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE8C1;</TextBlock><TextBlock FontSize="13">工程与翻译</TextBlock></StackPanel></Button>
+<Button Name="Review" Tag="人工校对工作台" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="10 项筛选精修、双候选并排对比、锁定与质量/姓名/字体检查"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE70F;</TextBlock><TextBlock FontSize="13">人工校对</TextBlock></StackPanel></Button>
+<Button Name="PackPage" Tag="重打包与还原验证" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="全量预检、扁平 patchN.xp3 回读验证、.vnpatch 安装备份与原版还原验证"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE74E;</TextBlock><TextBlock FontSize="13">重打包与验证</TextBlock></StackPanel></Button>
 <Button Name="LivePage" Tag="实时翻译" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="保持原有实时翻译（OCR / HOOK）功能不变"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE7F4;</TextBlock><TextBlock FontSize="13">实时翻译</TextBlock></StackPanel></Button>
 <Button Name="Settings" Tag="翻译设置" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE713;</TextBlock><TextBlock FontSize="13">翻译设置</TextBlock></StackPanel></Button>
 </StackPanel></DockPanel></Border>
@@ -67,15 +67,15 @@
 <StackPanel DockPanel.Dock="Top">
 <Border Background="#162436" CornerRadius="6" Padding="10,7" Margin="0,0,0,8"><StackPanel>
 <WrapPanel VerticalAlignment="Center">
-<Button Name="WizS1Ex" Content="1. 解包与搜索" Padding="10,4" Background="#137F70" ToolTip="当前阶段：解包无保护资源、智能发现脚本与只读搜索"/>
+<Button Name="WizS1Ex" Content="解包与搜索" Padding="10,4" Background="#137F70" ToolTip="当前页面：解包无保护资源、智能发现脚本与只读搜索"/>
 <TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
-<Button Name="WizS2Ex" Content="2. 工程与翻译" Padding="10,4" Background="#28384C" ToolTip="前往「2. 工程制作与自动翻译」"/>
+<Button Name="WizS2Ex" Content="工程与翻译" Padding="10,4" Background="#28384C" ToolTip="前往「工程制作与自动翻译」"/>
 <TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
-<Button Name="WizS3Ex" Content="3. 人工校对" Padding="10,4" Background="#28384C" ToolTip="前往「3. 人工校对工作台」"/>
+<Button Name="WizS3Ex" Content="人工校对" Padding="10,4" Background="#28384C" ToolTip="前往「人工校对工作台」"/>
 <TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
-<Button Name="WizS4Ex" Content="4. 重打包验证" Padding="10,4" Background="#28384C" ToolTip="前往「4. 重打包与还原验证」"/>
+<Button Name="WizS4Ex" Content="重打包验证" Padding="10,4" Background="#28384C" ToolTip="前往「重打包与还原验证」"/>
 </WrapPanel>
-<TextBlock Name="WizHintEx" Foreground="#87D4F5" FontSize="12" Margin="2,4,0,0" TextWrapping="Wrap" Text="第 1 步：解包无保护 XP3 或选择已解包目录执行智能发现与文本搜索。"/>
+<TextBlock Name="WizHintEx" Foreground="#87D4F5" FontSize="12" Margin="2,4,0,0" TextWrapping="Wrap" Text="解包无保护 XP3/ZIP 或选择已解包目录执行智能发现与文本搜索。"/>
 </StackPanel></Border>
 <Border Background="#132030" CornerRadius="6" Padding="10,8" Margin="0,0,0,6"><StackPanel>
 <WrapPanel VerticalAlignment="Center">
@@ -87,6 +87,8 @@
 <Button Name="XpLeave" Content="退出工作副本" ToolTip="解除当前工作副本绑定，补丁目标恢复为游戏库所选游戏"/>
 </WrapPanel>
 <WrapPanel VerticalAlignment="Center" Margin="0,2,0,0">
+<Button Name="OpenArchiveWorkshop" Background="#246CB4" Padding="10,5" Content="归档浏览器" ToolTip="双栏只读浏览标准无保护 XP3 / ZIP 索引、预览文本或图片、批量解包、导出清单与重打包（不含商业解密破解）"/>
+<Button Name="OpenBlueKiri" Background="#273B52" Padding="10,5" Content="BlueKiri 文本工具" ToolTip="拆分 .ks / 回填 .ks / TL 读取 / TL 回填（UTF-16LE 与 UTF-8 自动识别）"/>
 <Button Name="EnableRP" Background="#324860" Padding="10,5" Content="启用 Ren’Py 接口" ToolTip="为 Ren'Py 开发工程写入只读桥接脚本"/>
 <Button Name="DisableRP" Background="#324860" Padding="10,5" Content="停用 Ren’Py 接口"/>
 <TextBlock VerticalAlignment="Center" Foreground="#9BB3CE" FontSize="12" Margin="6,0,0,0" Text="合规说明：仅支持标准无保护封包或已授权明文脚本；受保护游戏请使用「实时翻译」。"/>
@@ -99,8 +101,8 @@
 <ComboBox Name="UnpackSearchScope" Width="136" Margin="0,2,6,2" SelectedIndex="0"><ComboBoxItem>当前列表</ComboBoxItem><ComboBoxItem>指定明文目录</ComboBoxItem></ComboBox>
 <Button Name="UnpackSearchBtn" Content="搜索文本" Padding="12,5" Margin="0,2,6,2" Background="#246CB4"/>
 <Button Name="UnpackSearchClear" Content="清空" Padding="10,5" Margin="0,2,8,2" Background="#324860"/>
-<Button Name="Use" Content="送至单句翻译" Padding="12,5" Margin="0,2,6,2" Background="#273B52" ToolTip="将选中行原文填入「2. 工程与翻译」的单句即时翻译框"/>
-<Button Name="GoProjectBtn" Content="前往 2. 工程与翻译 →" Padding="12,5" Margin="0,2,0,2" Background="#137F70"/>
+<Button Name="Use" Content="送至单句翻译" Padding="12,5" Margin="0,2,6,2" Background="#273B52" ToolTip="将选中行原文填入「工程与翻译」的单句即时翻译框"/>
+<Button Name="GoProjectBtn" Content="前往 工程与翻译 →" Padding="12,5" Margin="0,2,0,2" Background="#137F70"/>
 </WrapPanel>
 <TextBlock Name="UnpackSearchHint" Foreground="#8CA9C7" FontSize="12" Margin="2,3,0,0" Text="输入关键字可在当前提取结果中实时过滤，或选择「指定明文目录」做跨文件只读检索。"/>
 </StackPanel></Border>
@@ -120,11 +122,18 @@
 </DockPanel>
 <DockPanel Name="ProjectPanel">
 <StackPanel DockPanel.Dock="Top">
-<Border Background="#162436" CornerRadius="6" Padding="10,7" Margin="0,0,0,8"><WrapPanel VerticalAlignment="Center">
-<Button Name="GoUnpackFromProj" Content="← 1. 解包与搜索" Padding="10,4" Background="#245C8A"/>
-<TextBlock VerticalAlignment="Center" Foreground="#9EDBFF" FontWeight="Bold" Margin="6,0" Text="▶ 2. 工程制作与自动翻译"/>
-<Button Name="GoProofFromProj" Content="3. 人工校对工作台 →" Padding="10,4" Background="#137F70" Margin="6,0,0,0"/>
-</WrapPanel></Border>
+<Border Background="#162436" CornerRadius="6" Padding="10,7" Margin="0,0,0,8"><StackPanel>
+<WrapPanel VerticalAlignment="Center">
+<Button Name="GoUnpackFromProj" Content="解包与搜索" Padding="10,4" Background="#245C8A" ToolTip="前往「内容解包与文本搜索」"/>
+<TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
+<Button Name="WizS2Pj" Content="工程与翻译" Padding="10,4" Background="#137F70" ToolTip="当前页面：工程制作、术语、批量翻译与单句即时翻译"/>
+<TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
+<Button Name="GoProofFromProj" Content="人工校对" Padding="10,4" Background="#28384C" ToolTip="前往「人工校对工作台」"/>
+<TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
+<Button Name="GoPackFromProj" Content="重打包验证" Padding="10,4" Background="#8A5A19" ToolTip="前往「重打包与还原验证」"/>
+</WrapPanel>
+<TextBlock Name="WizHintPj" Foreground="#87D4F5" FontSize="12" Margin="2,4,0,0" TextWrapping="Wrap" Text="建/开工程并生成初版译稿；完成后前往「人工校对」或「重打包验证」。"/>
+</StackPanel></Border>
 <Border Background="#132030" CornerRadius="6" Padding="10,8" Margin="0,0,0,6"><StackPanel>
 <WrapPanel VerticalAlignment="Center">
 <Button Name="ImportPatchWork" Content="导入补丁工作台" Background="#137F70" ToolTip="多选源无保护 XP3 与可选已有 .vnpatch，在隔离目录建立补丁工程"/>
@@ -132,6 +141,7 @@
 <Button Name="RecordedLines" Content="打开所选游戏对白" Background="#246CB4" ToolTip="打开游戏库所选游戏当前语言方向的实时翻译记录"/>
 <Button Name="SaveProject" Content="保存工程" ToolTip="将当前列表保存为 .vnproj 工程存档"/>
 <Button Name="Terms" Content="工程术语" ToolTip="设置仅对当前工程生效的 原文=译名 术语表"/>
+<Button Name="OpenBlueKiriProj" Content="BlueKiri 文本工具" Background="#273B52" ToolTip="拆分 .ks / 回填 .ks / TL 读取 / TL 回填（UTF-16LE 与 UTF-8 自动识别）"/>
 <Button Name="Export" Content="导出 JSON" Background="#526681" IsEnabled="False" ToolTip="导出当前工程为 JSON（含原文与来源，只创建新文件）"/>
 </WrapPanel>
 <TextBlock Name="ProjectStageInfo" Foreground="#87D4F5" FontSize="12" Margin="2,4,0,0" TextWrapping="Wrap" Text="尚未加载工程"/>
@@ -150,7 +160,7 @@
 <WrapPanel VerticalAlignment="Center" Margin="0,2,0,0">
 <Button Name="ProofBatch" Content="批量翻译初稿" Padding="14,6" Margin="0,2,6,2" Background="#137F70" ToolTip="对所选范围内的未锁定空行生成初版译文（支持暂停、断点续跑并实时刷新表格）"/>
 <Button Name="ProofRetryFailed" Content="重试失败" Padding="10,6" Margin="0,2,6,2" Background="#8A5A19" ToolTip="仅重试本轮失败/控制符异常的空行，无失败记录时补译空行"/>
-<Button Name="ProofFailedList" Content="查看失败" Padding="10,6" Margin="0,2,6,2" Background="#324860" ToolTip="跳转到「3. 人工校对工作台」并筛出失败行"/>
+<Button Name="ProofFailedList" Content="查看失败" Padding="10,6" Margin="0,2,6,2" Background="#324860" ToolTip="跳转到「人工校对工作台」并筛出失败行"/>
 <Button Name="WizDraftBtn" Content="初稿来源向导" Padding="10,6" Margin="0,2,10,2" Background="#273B52" ToolTip="选择批量初稿、导入 .vnpatch 回填或从实时记录精确填充空行"/>
 <TextBlock Name="ProofBatchStatus" VerticalAlignment="Center" Foreground="#87D4F5" FontSize="12" Text="待译空行：—"/>
 </WrapPanel>
@@ -188,15 +198,15 @@
 <DockPanel Name="ProofPanel">
 <Border DockPanel.Dock="Top" Background="#162436" CornerRadius="6" Padding="10,7" Margin="0,0,0,8"><StackPanel>
 <WrapPanel VerticalAlignment="Center">
-<Button Name="WizS1Pr" Content="1. 解包与搜索" Padding="10,4" Background="#245C8A" ToolTip="前往「1. 内容解包与文本搜索」"/>
+<Button Name="WizS1Pr" Content="解包与搜索" Padding="10,4" Background="#245C8A" ToolTip="前往「内容解包与文本搜索」"/>
 <TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
-<Button Name="WizS2Pr" Content="2. 工程与翻译" Padding="10,4" Background="#245C8A" ToolTip="前往「2. 工程制作与自动翻译」"/>
+<Button Name="WizS2Pr" Content="工程与翻译" Padding="10,4" Background="#245C8A" ToolTip="前往「工程制作与自动翻译」"/>
 <TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
-<Button Name="WizS3Pr" Content="3. 人工校对" Padding="10,4" Background="#137F70" ToolTip="当前页：10 项筛选精修、双候选对比、锁定与质量检查"/>
+<Button Name="WizS3Pr" Content="人工校对" Padding="10,4" Background="#137F70" ToolTip="当前页面：10 项筛选精修、双候选对比、锁定与质量检查"/>
 <TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
-<Button Name="WizS4Pr" Content="4. 重打包验证" Padding="10,4" Background="#8A5A19" ToolTip="前往「4. 重打包与还原验证」"/>
+<Button Name="WizS4Pr" Content="重打包验证" Padding="10,4" Background="#8A5A19" ToolTip="前往「重打包与还原验证」"/>
 </WrapPanel>
-<TextBlock Name="WizHintPr" Foreground="#87D4F5" FontSize="12" Margin="2,4,0,0" TextWrapping="Wrap" Text="第 3 步：筛选精修并锁定满意译文，结束后点「4. 重打包验证」。"/>
+<TextBlock Name="WizHintPr" Foreground="#87D4F5" FontSize="12" Margin="2,4,0,0" TextWrapping="Wrap" Text="筛选精修并锁定满意译文，结束后点「重打包验证」。"/>
 </StackPanel></Border>
 <WrapPanel DockPanel.Dock="Top">
 <TextBox Name="Query" Width="170" ToolTip="按关键字搜索原文、译文、位置（文件名）或角色名"/>
@@ -242,7 +252,7 @@
 </StackPanel>
 </Expander>
 <TextBox Name="ProofText" Height="74" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" ToolTip="编辑当前行译文，切换行或点「保存并下一条」自动保存"/>
-<WrapPanel><Button Name="ProofNext" Content="保存并下一条" ToolTip="保存修改并跳到下一行"/><Button Name="ProofLock" Content="锁定" ToolTip="锁定已确认译文，避免后续批量操作误改"/><Button Name="Undo" Content="撤销记录" ToolTip="回退当前未锁定行的上一次修改"/><Button Name="Check" Content="质量检查" ToolTip="筛选空译文、控制符不符、数字变化、疑似重复等异常行"/><Button Name="AuditSpeakers" Content="姓名核对" ToolTip="检查并按术语统一【角色名】标签"/><Button Name="AuditFonts" Content="字体预检" ToolTip="检查本机常用字体对工程字符是否缺字（不改游戏字体）"/><Button Name="SendFocusToQuick" Content="送至单句翻译" Background="#273B52" ToolTip="将当前行原文和译文填入「2. 工程与翻译」的单句即时翻译框"/><Button Name="GoPackBtn" Content="前往 4. 重打包验证 →" Background="#8A5A19"/></WrapPanel>
+<WrapPanel><Button Name="ProofNext" Content="保存并下一条" ToolTip="保存修改并跳到下一行"/><Button Name="ProofLock" Content="锁定" ToolTip="锁定已确认译文，避免后续批量操作误改"/><Button Name="Undo" Content="撤销记录" ToolTip="回退当前未锁定行的上一次修改"/><Button Name="Check" Content="质量检查" ToolTip="筛选空译文、控制符不符、数字变化、疑似重复等异常行"/><Button Name="AuditSpeakers" Content="姓名核对" ToolTip="检查并按术语统一【角色名】标签"/><Button Name="AuditFonts" Content="字体预检" ToolTip="检查本机常用字体对工程字符是否缺字（不改游戏字体）"/><Button Name="SendFocusToQuick" Content="送至单句翻译" Background="#273B52" ToolTip="将当前行原文和译文填入「工程与翻译」的单句即时翻译框"/><Button Name="GoPackBtn" Content="前往 重打包验证 →" Background="#8A5A19"/></WrapPanel>
 </StackPanel>
 <DataGrid Name="ProofGrid" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single" HeadersVisibility="Column" RowHeight="32" Background="#142133">
 <DataGrid.Columns>
@@ -255,6 +265,18 @@
 </DockPanel>
 <DockPanel Name="PackPanel">
 <StackPanel DockPanel.Dock="Top">
+<Border Background="#162436" CornerRadius="6" Padding="10,7" Margin="0,0,0,8"><StackPanel>
+<WrapPanel VerticalAlignment="Center">
+<Button Name="WizS1Pk" Content="解包与搜索" Padding="10,4" Background="#245C8A" ToolTip="前往「内容解包与文本搜索」"/>
+<TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
+<Button Name="WizS2Pk" Content="工程与翻译" Padding="10,4" Background="#245C8A" ToolTip="前往「工程制作与自动翻译」"/>
+<TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
+<Button Name="WizS3Pk" Content="人工校对" Padding="10,4" Background="#245C8A" ToolTip="前往「人工校对工作台」"/>
+<TextBlock VerticalAlignment="Center" Foreground="#6D89A8" Margin="0,0,6,0" Text="→"/>
+<Button Name="WizS4Pk" Content="重打包验证" Padding="10,4" Background="#137F70" ToolTip="当前页面：全量预检、XP3 回读验证与原版还原"/>
+</WrapPanel>
+<TextBlock Name="WizHintPk" Foreground="#87D4F5" FontSize="12" Margin="2,4,0,0" TextWrapping="Wrap" Text="先运行全量预检，再导出 patchN.xp3 或执行 .vnpatch 安装/还原验证。"/>
+</StackPanel></Border>
 <Border Background="#162436" CornerRadius="6" Padding="12,10" Margin="0,0,0,10"><StackPanel>
 <TextBlock FontSize="15" FontWeight="Bold" Foreground="#9EDBFF" Text="当前工程就绪状态"/>
 <TextBlock Name="PackStatus" Foreground="#DCEBFA" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,6" Text="尚未加载工程"/>
@@ -262,8 +284,12 @@
 </StackPanel></Border>
 <Border Background="#132030" CornerRadius="6" Padding="12,10" Margin="0,0,0,8"><StackPanel>
 <TextBlock FontSize="15" FontWeight="Bold" Foreground="#9EDBFF" Margin="0,0,0,4" Text="Kirikiri XP3 覆盖包重打包与回读校验"/>
-<WrapPanel VerticalAlignment="Center">
+<WrapPanel VerticalAlignment="Center" Margin="0,0,0,4">
 <CheckBox Name="XpFlat" IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0" Content="扁平覆盖包（兼容 Kirikiri patchN.xp3）" ToolTip="仅保留文件名平铺于 XP3 根目录（同名脚本自动报错）"/>
+<CheckBox Name="XpSaveTime" IsChecked="False" VerticalAlignment="Center" Margin="0,0,14,0" Content="保留时间戳（save-timestamps）" ToolTip="在 XP3 索引中写入文件修改时间戳 time 块"/>
+<CheckBox Name="XpIncludeTerm" IsChecked="False" VerticalAlignment="Center" Margin="0,0,14,0" Content="写入 UTF-16 路径终止符" ToolTip="默认省略以兼容 patchN.xp3；部分旧版读取器如需结尾空字符可勾选"/>
+</WrapPanel>
+<WrapPanel VerticalAlignment="Center">
 <Button Name="RebuildPatch" Content="导出并回读校验 patchN.xp3" Background="#137F70" ToolTip="全量校验 → 临时目录安装 → 打包 XP3 → 回读解包逐文件 SHA256 对账 → 输出 patch.vnpatch + patchN.xp3 + 无原文 report.json"/>
 <Button Name="XpWrite" Content="手动导出工作副本 XP3" Background="#324860" ToolTip="直接将当前绑定工作副本打包成新 XP3（绝不覆盖原包）"/>
 </WrapPanel>

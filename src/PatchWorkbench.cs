@@ -356,6 +356,9 @@ public static class PatchWorkbench {
   }
  }
  public static RebuildResult ExportUpdatedPatch(string workDir,Extraction project,string outDir,string xp3FileName,bool flat){
+  return ExportUpdatedPatch(workDir,project,outDir,xp3FileName,flat,false,false);
+ }
+ public static RebuildResult ExportUpdatedPatch(string workDir,Extraction project,string outDir,string xp3FileName,bool flat,bool saveTimestamps,bool includePathTerminators){
   if(project==null||project.Rows==null||project.Rows.Count==0)throw new IOException("当前工程为空。");
   if(String.IsNullOrWhiteSpace(xp3FileName)||xp3FileName.IndexOfAny(Path.GetInvalidFileNameChars())>=0||!xp3FileName.EndsWith(".xp3",StringComparison.OrdinalIgnoreCase))
    throw new IOException("输出 XP3 文件名无效。");
@@ -381,7 +384,7 @@ public static class PatchWorkbench {
   try{
    CopyDirectoryClean(workDir,stageDir);
    App.InstallPatchForWorkbench(stageDir,items);
-   RunXp3("pack \""+stageDir+"\" \""+tempXp3+"\""+(flat?" --flat":""));
+   RunXp3("pack \""+stageDir+"\" \""+tempXp3+"\""+(flat?" --flat":"")+(saveTimestamps?" --save-timestamps":"")+(includePathTerminators?" --include-path-terminators":""));
    string legacyArg=null;
    if(items.Any(x=>x.Encoding=="cp932"))legacyArg="cp932";
    else if(items.Any(x=>x.Encoding=="gbk"))legacyArg="gbk";
@@ -551,12 +554,16 @@ partial class App {
   string xp3Name=Path.GetFileName(dlg.FileName);
   var flatCb=Get<CheckBox>("XpFlat");
   bool flat=flatCb==null||flatCb.IsChecked==true;
+  var tsCb=Get<CheckBox>("XpSaveTime");
+  bool saveTs=tsCb!=null&&tsCb.IsChecked==true;
+  var termCb=Get<CheckBox>("XpIncludeTerm");
+  bool incTerm=termCb!=null&&termCb.IsChecked==true;
   busy=true;
   Say("正在全量校验、隔离安装、打包并回读验证…");
   try{
    var projSnap=Json().Deserialize<Extraction>(Json().Serialize(current));
    string workSnap=xpFolder;
-   var res=await Task.Run(()=>PatchWorkbench.ExportUpdatedPatch(workSnap,projSnap,outDir,xp3Name,flat));
+   var res=await Task.Run(()=>PatchWorkbench.ExportUpdatedPatch(workSnap,projSnap,outDir,xp3Name,flat,saveTs,incTerm));
    string okMsg=String.Format("导出并回读验证通过：{0} 个脚本 / {1} 行（扁平={2}）· {3} · SHA256={4}…",res.Files,res.Lines,res.Flat,Path.GetFileName(res.Xp3Path),res.Xp3Sha256.Substring(0,12));
    AppendPackLog(okMsg+"\n输出目录："+res.OutputDir+"\n补丁 SHA256："+res.PatchSha256+"\nXP3 SHA256："+res.Xp3Sha256+"\n回读校验通过文件："+res.VerifiedFiles+" / "+res.Files+"（保留未译空行 "+res.SkippedEmpty+" 条）");
    Say(okMsg);

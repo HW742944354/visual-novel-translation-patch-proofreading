@@ -1,0 +1,1195 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+public class ArchiveSegment {
+ public bool IsCompressed;
+ public ulong Offset;
+ public ulong UncompressedSize;
+ public ulong CompressedSize;
+}
+
+public class ArchiveEntryItem {
+ public int Index {get;set;}
+ public int ZipIndex {get;set;}
+ public string Path {get;set;}
+ public string DisplayName {get;set;}
+ public string Extension {get;set;}
+ public long UncompressedSize {get;set;}
+ public long CompressedSize {get;set;}
+ public bool IsEncrypted {get;set;}
+ public long TimestampMs {get;set;}
+ public uint Adler32 {get;set;}
+ public List<ArchiveSegment> Segments=new List<ArchiveSegment>();
+ public string FormatKind="XP3";
+ public string SizeText {get{return ArchiveWorkshopCore.HumanSize(UncompressedSize);}}
+ public string PackedText {get{return ArchiveWorkshopCore.HumanSize(CompressedSize);}}
+ public string FlagText {get{return IsEncrypted?"加密(不支持破解)":FormatKind=="ZIP"?"未标加密":"明文";}}
+ public string TimeText {get{return ArchiveWorkshopCore.FormatTimestamp(TimestampMs);}}
+}
+
+public class ArchiveExtractOutcome {
+ public List<string> Written=new List<string>();
+ public List<string> SkippedEncrypted=new List<string>();
+ public List<string> Errors=new List<string>();
+}
+
+public class Xp3RepackOptions {
+ public bool Flatten;
+ public bool SaveTimestamps;
+ public bool OmitPathTerminators=true;
+}
+
+public static class ArchiveWorkshopCore {
+ public static readonly byte[] Xp3Signature={0x58,0x50,0x33,0x0D,0x0A,0x20,0x0A,0x1A,0x8B,0x67,0x01};
+ const byte IndexContinue=0x80;
+ const byte IndexCompressed=0x01;
+ const byte IndexUncompressed=0x00;
+ const uint FileIsEncrypted=1u<<31;
+ const long MaxIndexBytes=128L*1024*1024;
+ const long MaxEntryBytes=128L*1024*1024;
+ const int MaxComponentBytes=240;
+ const int MaxArchivePathChars=1024;
+
+ static readonly string[] ProtectedMarkers={
+  "This is a protected archive",
+  "Warning! Extracting this archive",
+  "著作者はこのアーカイブ",
+  "正規の利用方法以外",
+  "著作者の権利を侵害"
+ };
+
+ static readonly HashSet<string> TextExts=new HashSet<string>(StringComparer.OrdinalIgnoreCase){
+  "txt","ks","tjs","json","csv","xml","ini","cfg","conf","md","log","yaml","yml","html","htm","asd","rpy","tsv"
+ };
+ static readonly HashSet<string> ImageExts=new HashSet<string>(StringComparer.OrdinalIgnoreCase){
+  "png","jpg","jpeg","bmp","gif","ico"
+ };
+
+ public static bool IsTextExt(string ext){return TextExts.Contains((ext??"").TrimStart('.'));}
+ public static bool IsImageExt(string ext){return ImageExts.Contains((ext??"").TrimStart('.'));}
+
+ public static string HumanSize(long n){
+  if(n<0)return "—";
+  if(n<1024)return n+" B";
+  double v=n/1024.0;
+  if(v<1024)return v.ToString("0.0")+" KB";
+  v/=1024.0;
+  if(v<1024)return v.ToString("0.0")+" MB";
+  return (v/1024.0).ToString("0.00")+" GB";
+ }
+
+ public static string FormatTimestamp(long ms){
+  if(ms<=0)return "";
+  try{
+   var epoch=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc);
+   return epoch.AddMilliseconds(ms).ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+  }catch{return "";}
+ }
+
+ public static uint ComputeAdler32(byte[] data,int offset,int length){
+  const uint Mod=65521;
+  uint a=1,b=0;
+  int end=offset+length;
+  for(int i=offset;i<end;i++){
+   a+=data[i];if(a>=Mod)a-=Mod;
+   b+=a;if(b>=Mod)b-=Mod;
+  }
+  return (b<<16)|a;
+ }
+
+ public static uint ComputeAdler32(byte[] data){return ComputeAdler32(data,0,data.Length);}
+
+ public static bool IsProtectedMarker(string name){
+  if(String.IsNullOrEmpty(name))return false;
+  string norm=name.Replace('\\','/');
+  int slash=norm.LastIndexOf('/');
+  string baseName=slash>=0?norm.Substring(slash+1):norm;
+  foreach(var m in ProtectedMarkers)if(baseName.IndexOf(m,StringComparison.OrdinalIgnoreCase)>=0)return true;
+  return false;
+ }
+
+ public static string[] SafeMemberParts(string name){
+  if(String.IsNullOrEmpty(name))throw new IOException("空路径");
+  string raw=name.Replace('\\','/');
+  if(raw.StartsWith("/",StringComparison.Ordinal))throw new IOException("危险路径（绝对路径）");
+  if(raw.Length>1&&raw[1]==':')throw new IOException("危险路径（包含驱动器）");
+  if(raw.IndexOf('\0')>=0)throw new IOException("危险路径（包含 NUL）");
+  var parts=new List<string>();
+  foreach(string part in raw.Split('/')){
+   if(part==""||part==".")continue;
+   if(part=="..")throw new IOException("危险路径（包含 ..）");
+   if(part.IndexOf(':')>=0||part.IndexOfAny(Path.GetInvalidFileNameChars())>=0)throw new IOException("路径包含非法字符");
+   if(part.TrimEnd(' ','.')!=part)throw new IOException("路径包含非法尾部字符");
+   if(Encoding.UTF8.GetByteCount(part)>MaxComponentBytes)throw new IOException("路径组件过长，已跳过");
+   parts.Add(part);
+  }
+  if(parts.Count==0)throw new IOException("空路径");
+  string norm=String.Join("/",parts);
+  if(norm.Length>MaxArchivePathChars)throw new IOException("归档路径过长，已跳过");
+  if(IsProtectedMarker(norm))throw new IOException("版权保护提示条目，拒绝提取");
+  return parts.ToArray();
+ }
+
+ public static bool IsSafeMemberPath(string name){
+  try{SafeMemberParts(name);return true;}catch{return false;}
+ }
+
+ public static string SafeBatchSubdir(string outRoot,string archivePath){
+  string stem=Path.GetFileNameWithoutExtension(archivePath??"");
+  if(String.IsNullOrWhiteSpace(stem)||stem=="."||stem==".."||stem.IndexOfAny(Path.GetInvalidFileNameChars())>=0||stem.TrimEnd(' ','.')!=stem)
+   throw new IOException("归档文件名无法安全映射为子目录："+stem);
+  string[] parts=SafeMemberParts(stem);
+  if(parts.Length!=1)throw new IOException("归档子目录名非法："+stem);
+  string rootFull=Path.GetFullPath(outRoot);
+  string sub=Path.GetFullPath(Path.Combine(rootFull,parts[0]));
+  if(!PatchWorkbench.IsUnderDirectory(sub,rootFull))throw new IOException("批量解包目标子目录越界："+sub);
+  PatchWorkbench.RejectReparseChain(sub);
+  return sub;
+ }
+
+ public static byte[] ZlibDecompress(byte[] input,int expectedSize){
+  if(input==null||input.Length<6)throw new IOException("zlib 数据过短");
+  byte cmf=input[0],flg=input[1];
+  int cm=cmf&0x0F,cinfo=(cmf>>4)&0x0F;
+  if(cm!=8||cinfo>7||((cmf*256+flg)%31)!=0||(flg&0x20)!=0)throw new IOException("无效 zlib 头部");
+  using(var ms=new MemoryStream(input,2,input.Length-6))
+  using(var ds=new DeflateStream(ms,CompressionMode.Decompress))
+  using(var outMs=new MemoryStream()){
+   byte[] buf=new byte[65536];
+   int n;long total=0;
+   while((n=ds.Read(buf,0,buf.Length))>0){
+    total+=n;
+    if(total>MaxEntryBytes||(expectedSize>=0&&total>expectedSize))throw new IOException("解压结果超过预期大小");
+    outMs.Write(buf,0,n);
+   }
+   byte[] result=outMs.ToArray();
+   if(expectedSize>=0&&result.Length!=expectedSize)throw new IOException("解压大小不匹配");
+   uint expectedAdler=((uint)input[input.Length-4]<<24)|((uint)input[input.Length-3]<<16)|((uint)input[input.Length-2]<<8)|(uint)input[input.Length-1];
+   if(ComputeAdler32(result)!=expectedAdler)throw new IOException("zlib Adler-32 校验失败");
+   return result;
+  }
+ }
+
+ public static byte[] ZlibCompress(byte[] input){
+  using(var outMs=new MemoryStream()){
+   outMs.WriteByte(0x78);
+   outMs.WriteByte(0x9C);
+   using(var ds=new DeflateStream(outMs,CompressionLevel.Optimal,true)){
+    ds.Write(input,0,input.Length);
+   }
+   uint adler=ComputeAdler32(input);
+   outMs.WriteByte((byte)((adler>>24)&0xFF));
+   outMs.WriteByte((byte)((adler>>16)&0xFF));
+   outMs.WriteByte((byte)((adler>>8)&0xFF));
+   outMs.WriteByte((byte)(adler&0xFF));
+   return outMs.ToArray();
+  }
+ }
+
+ // KiriKiri2 built-in text obfuscation/compression (FE FE 00/01/02 FF FE, zero game key).
+ public static byte[] DescrambleKirikiriText(byte[] data){
+  if(data==null||data.Length<5||data[0]!=0xFE||data[1]!=0xFE||data[3]!=0xFF||data[4]!=0xFE)return null;
+  byte mode=data[2];
+  byte[] utf16;
+  int bodyLen=data.Length-5;
+  if(mode==0){
+   if((bodyLen%2)!=0)throw new IOException("scrambled UTF-16 长度异常");
+   utf16=new byte[bodyLen];
+   Buffer.BlockCopy(data,5,utf16,0,bodyLen);
+   for(int i=0;i<utf16.Length;i+=2){
+    if(utf16[i+1]==0&&utf16[i]<0x20)continue;
+    utf16[i+1]^=(byte)(utf16[i]&0xFE);
+    utf16[i]^=1;
+   }
+  }else if(mode==1){
+   if((bodyLen%2)!=0)throw new IOException("scrambled UTF-16 长度异常");
+   utf16=new byte[bodyLen];
+   Buffer.BlockCopy(data,5,utf16,0,bodyLen);
+   for(int i=0;i<utf16.Length;i+=2){
+    ushort c=(ushort)(utf16[i]|(utf16[i+1]<<8));
+    c=(ushort)(((c&0xAAAA)>>1)|((c&0x5555)<<1));
+    utf16[i]=(byte)(c&0xFF);
+    utf16[i+1]=(byte)((c>>8)&0xFF);
+   }
+  }else if(mode==2){
+   if(bodyLen<16)throw new IOException("压缩文本头不完整");
+   ulong compLen=BitConverter.ToUInt64(data,5);
+   ulong rawLen=BitConverter.ToUInt64(data,13);
+   if(compLen>(ulong)(bodyLen-16)||rawLen>(ulong)MaxEntryBytes)throw new IOException("压缩文本长度越界");
+   byte[] zbuf=new byte[(int)compLen];
+   Buffer.BlockCopy(data,21,zbuf,0,(int)compLen);
+   utf16=ZlibDecompress(zbuf,(int)rawLen);
+  }else{
+   throw new IOException("不支持的 KiriKiri 文本编码模式："+mode);
+  }
+  string s=Encoding.Unicode.GetString(utf16);
+  return new UTF8Encoding(false).GetBytes(s);
+ }
+
+ static byte[] ReadExact(Stream s,int count){
+  if(count<0||count>MaxIndexBytes)throw new IOException("块大小无效或过大");
+  byte[] buf=new byte[count];
+  int got=0;
+  while(got<count){
+   int n=s.Read(buf,got,count-got);
+   if(n<=0)throw new IOException("归档数据意外截断");
+   got+=n;
+  }
+  return buf;
+ }
+
+ static ushort ReadU16(byte[] b,int limit,ref int pos){
+  if(limit-pos<2)throw new IOException("索引数据截断");
+  ushort v=BitConverter.ToUInt16(b,pos);pos+=2;return v;
+ }
+ static uint ReadU32(byte[] b,int limit,ref int pos){
+  if(limit-pos<4)throw new IOException("索引数据截断");
+  uint v=BitConverter.ToUInt32(b,pos);pos+=4;return v;
+ }
+ static ulong ReadU64(byte[] b,int limit,ref int pos){
+  if(limit-pos<8)throw new IOException("索引数据截断");
+  ulong v=BitConverter.ToUInt64(b,pos);pos+=8;return v;
+ }
+ static string ReadTag(byte[] b,int limit,ref int pos){
+  if(limit-pos<4)throw new IOException("索引数据截断");
+  string t=Encoding.ASCII.GetString(b,pos,4);pos+=4;return t;
+ }
+
+ static string ReadSizedUtf16Path(byte[] b,int limit,ref int pos,ulong chunkSize,ulong fixedSize,ushort charLen){
+  ulong expected=(ulong)charLen*2;
+  bool terminated;
+  if(chunkSize==fixedSize+expected)terminated=false;
+  else if(chunkSize==fixedSize+expected+2)terminated=true;
+  else throw new IOException("路径块长度不合法");
+  if(expected>(ulong)(limit-pos))throw new IOException("路径块越界");
+  string name=Encoding.Unicode.GetString(b,pos,(int)expected).TrimEnd('\0');
+  pos+=(int)expected;
+  if(terminated){if(limit-pos<2)throw new IOException("终止符越界");pos+=2;}
+  return name;
+ }
+
+ public static byte[] ReadRawXp3Index(string archivePath){
+  PatchWorkbench.RejectReparseChain(archivePath);
+  using(var fs=File.OpenRead(archivePath)){
+   long fileLen=fs.Length;
+   byte[] sig=ReadExact(fs,Xp3Signature.Length);
+   for(int i=0;i<Xp3Signature.Length;i++)if(sig[i]!=Xp3Signature[i])throw new IOException("不是标准 XP3 归档（文件头不匹配）");
+   ulong offset=BitConverter.ToUInt64(ReadExact(fs,8),0);
+   if(offset==0||offset>=(ulong)fileLen)throw new IOException("XP3 索引偏移无效");
+   int hops=0;
+   while(true){
+    if(++hops>16)throw new IOException("续索引链过深");
+    fs.Seek((long)offset,SeekOrigin.Begin);
+    int flag=fs.ReadByte();
+    if(flag<0)throw new IOException("无法读取索引标志");
+    if(flag==IndexContinue){
+     ulong stubSize=BitConverter.ToUInt64(ReadExact(fs,8),0);
+     if(stubSize!=0)throw new IOException("不支持非空续索引块");
+     offset=BitConverter.ToUInt64(ReadExact(fs,8),0);
+     if(offset==0||offset>=(ulong)fileLen)throw new IOException("续索引偏移越界");
+     continue;
+    }
+    if(flag==IndexCompressed){
+     byte[] sz=ReadExact(fs,16);
+     ulong comp=BitConverter.ToUInt64(sz,0);
+     ulong uncomp=BitConverter.ToUInt64(sz,8);
+     if(comp>(ulong)MaxIndexBytes||uncomp>(ulong)MaxIndexBytes)throw new IOException("索引过大，拒绝加载");
+     byte[] cdata=ReadExact(fs,(int)comp);
+     return ZlibDecompress(cdata,(int)uncomp);
+    }
+    if(flag==IndexUncompressed){
+     ulong sz=BitConverter.ToUInt64(ReadExact(fs,8),0);
+     if(sz>(ulong)MaxIndexBytes)throw new IOException("索引过大，拒绝加载");
+     return ReadExact(fs,(int)sz);
+    }
+    throw new IOException("未知的 XP3 索引标志：0x"+flag.ToString("X2"));
+   }
+  }
+ }
+
+ public static List<ArchiveEntryItem> ParseXp3Index(string archivePath){
+  byte[] index=ReadRawXp3Index(archivePath);
+  var entries=new List<ArchiveEntryItem>();
+  int pos=0;
+  while(pos<index.Length){
+   if(index.Length-pos<12)throw new IOException("索引项头部截断");
+   string firstTag=ReadTag(index,index.Length,ref pos);
+   bool encChunk=false;string encPath=null;
+   if(firstTag!="File"){
+    ulong esz=ReadU64(index,index.Length,ref pos);
+    if(esz<6||esz>(ulong)(index.Length-pos))throw new IOException("加密块越界");
+    int eend=pos+(int)esz;
+    encChunk=true;
+    ReadU32(index,eend,ref pos);
+    ushort elen=ReadU16(index,eend,ref pos);
+    encPath=ReadSizedUtf16Path(index,eend,ref pos,esz,6,elen);
+    pos=eend;
+    if(index.Length-pos<12)throw new IOException("缺少 File 块");
+    string fileTag=ReadTag(index,index.Length,ref pos);
+    if(fileTag!="File")throw new IOException("缺少 File 块");
+   }
+   ulong fsz=ReadU64(index,index.Length,ref pos);
+   if(fsz>(ulong)(index.Length-pos))throw new IOException("File 块越界");
+   int fend=pos+(int)fsz;
+   long ts=0;uint adler=0;bool infoEnc=false,seenInfo=false,seenSegm=false,seenAdlr=false;
+   ulong infoUncomp=0,infoComp=0;
+   string infoPath=null;
+   var segs=new List<ArchiveSegment>();
+   while(pos<fend){
+    if(fend-pos<12)throw new IOException("File 子块头部截断");
+    string tag=ReadTag(index,fend,ref pos);
+    ulong csz=ReadU64(index,fend,ref pos);
+    if(csz>(ulong)(fend-pos))throw new IOException("File 子块越界");
+    int cend=pos+(int)csz;
+    if(tag=="time"){
+     if(csz!=8)throw new IOException("time 块长度不合法");
+     ts=(long)ReadU64(index,cend,ref pos);
+    }else if(tag=="adlr"){
+     if(seenAdlr)throw new IOException("重复的 adlr 块");
+     if(csz!=4)throw new IOException("adlr 块长度不合法");
+     seenAdlr=true;adler=ReadU32(index,cend,ref pos);
+    }else if(tag=="segm"){
+     if(seenSegm)throw new IOException("重复的 segm 块");
+     if((csz%28)!=0)throw new IOException("segm 块长度不合法");
+     seenSegm=true;
+     int cnt=(int)(csz/28);
+     for(int i=0;i<cnt;i++){
+      uint method=ReadU32(index,cend,ref pos);
+      if(method!=0&&method!=1)throw new IOException("不支持的 segm 压缩方式："+method);
+      ulong off=ReadU64(index,cend,ref pos);
+      ulong ulen=ReadU64(index,cend,ref pos);
+      ulong clen=ReadU64(index,cend,ref pos);
+      segs.Add(new ArchiveSegment{IsCompressed=method==1,Offset=off,UncompressedSize=ulen,CompressedSize=clen});
+     }
+    }else if(tag=="info"){
+     if(seenInfo)throw new IOException("重复的 info 块（拒绝歧义元数据）");
+     if(csz<22)throw new IOException("info 块长度不合法");
+     seenInfo=true;
+     uint flags=ReadU32(index,cend,ref pos);
+     if(flags!=0){
+      if((flags&FileIsEncrypted)!=0)infoEnc=true;
+      else throw new IOException("不支持的 info 标志位：0x"+flags.ToString("X8"));
+     }
+     infoUncomp=ReadU64(index,cend,ref pos);
+     infoComp=ReadU64(index,cend,ref pos);
+     ushort plen=ReadU16(index,cend,ref pos);
+     infoPath=ReadSizedUtf16Path(index,cend,ref pos,csz,22,plen);
+    }
+    pos=cend;
+   }
+   if(!seenInfo||!seenSegm||infoPath==null||segs.Count==0)throw new IOException("File 块缺少 info 或 segm");
+   ulong totU=0,totC=0;
+   checked{
+    foreach(var s in segs){totU+=s.UncompressedSize;totC+=s.CompressedSize;}
+   }
+   if(totU>long.MaxValue||totC>long.MaxValue)throw new IOException("条目大小溢出");
+   if(!encChunk&&!infoEnc&&(totU!=infoUncomp||totC!=infoComp))throw new IOException("info 大小与 segm 汇总不一致："+infoPath);
+   string path=((!String.IsNullOrEmpty(encPath)?encPath:infoPath)??"").Replace('\\','/');
+   string ext=System.IO.Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
+   entries.Add(new ArchiveEntryItem{
+    Index=entries.Count,Path=path,DisplayName=path,Extension=ext,
+    UncompressedSize=(long)totU,CompressedSize=(long)totC,IsEncrypted=encChunk||infoEnc,
+    TimestampMs=ts,Adler32=adler,Segments=segs,FormatKind="XP3"
+   });
+  }
+  return entries;
+ }
+
+ public static byte[] ReadXp3EntryData(string archivePath,ArchiveEntryItem entry,bool descramble){
+  if(entry==null)throw new ArgumentNullException("entry");
+  if(entry.IsEncrypted)throw new IOException("检测到加密条目，本软件不支持破解或绕过受保护封包；受保护游戏请使用「实时翻译」。");
+  PatchWorkbench.RejectReparseChain(archivePath);
+  using(var fs=File.OpenRead(archivePath))
+  using(var ms=new MemoryStream()){
+   long fileLen=fs.Length;
+   long total=0;
+   foreach(var seg in entry.Segments){
+    if(seg.CompressedSize>(ulong)MaxEntryBytes||seg.UncompressedSize>(ulong)MaxEntryBytes)throw new IOException("条目超过大小限制");
+    if(seg.Offset>(ulong)fileLen||seg.CompressedSize>(ulong)(fileLen-(long)seg.Offset))throw new IOException("分段偏移越界");
+    fs.Seek((long)seg.Offset,SeekOrigin.Begin);
+    byte[] raw=ReadExact(fs,(int)seg.CompressedSize);
+    if(seg.IsCompressed)raw=ZlibDecompress(raw,(int)seg.UncompressedSize);
+    else if(raw.Length!=(int)seg.UncompressedSize)throw new IOException("分段大小不一致");
+    total+=raw.Length;
+    if(total>MaxEntryBytes)throw new IOException("条目解压后过大");
+    ms.Write(raw,0,raw.Length);
+   }
+   byte[] data=ms.ToArray();
+   if(ComputeAdler32(data)!=entry.Adler32)throw new IOException("Adler-32 校验失败："+entry.Path);
+   if(descramble){
+    byte[] descrambled=DescrambleKirikiriText(data);
+    if(descrambled!=null)data=descrambled;
+   }
+   return data;
+  }
+ }
+
+ public static List<ArchiveEntryItem> ParseZipIndex(string archivePath){
+  PatchWorkbench.RejectReparseChain(archivePath);
+  var list=new List<ArchiveEntryItem>();
+  using(var fs=File.OpenRead(archivePath))
+  using(var zip=new ZipArchive(fs,ZipArchiveMode.Read)){
+   for(int i=0;i<zip.Entries.Count;i++){
+    var ze=zip.Entries[i];
+    string norm=(ze.FullName??"").Replace('\\','/');
+    if(norm.EndsWith("/",StringComparison.Ordinal))continue;
+    string ext=System.IO.Path.GetExtension(norm).TrimStart('.').ToLowerInvariant();
+    long ms=0;
+    try{ms=(long)(ze.LastWriteTime.UtcDateTime-new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc)).TotalMilliseconds;}catch{}
+    list.Add(new ArchiveEntryItem{
+     Index=list.Count,ZipIndex=i,Path=norm,DisplayName=norm,Extension=ext,
+     UncompressedSize=ze.Length,CompressedSize=ze.CompressedLength,IsEncrypted=false,
+     TimestampMs=ms,Adler32=0,FormatKind="ZIP"
+    });
+   }
+  }
+  return list;
+ }
+
+ public static byte[] ReadZipEntryData(string archivePath,ArchiveEntryItem entry){
+  PatchWorkbench.RejectReparseChain(archivePath);
+  using(var fs=File.OpenRead(archivePath))
+  using(var zip=new ZipArchive(fs,ZipArchiveMode.Read)){
+   if(entry.ZipIndex<0||entry.ZipIndex>=zip.Entries.Count)throw new IOException("ZIP 条目索引无效："+entry.Path);
+   var ze=zip.Entries[entry.ZipIndex];
+   if(!String.Equals((ze.FullName??"").Replace('\\','/'),entry.Path,StringComparison.Ordinal))
+    throw new IOException("ZIP 条目已变化，请重新打开归档："+entry.Path);
+   if(ze.Length>MaxEntryBytes)throw new IOException("条目过大，拒绝读取");
+   try{
+    using(var s=ze.Open())
+    using(var ms=new MemoryStream()){
+     byte[] buf=new byte[65536];int n;long total=0;
+     while((n=s.Read(buf,0,buf.Length))>0){
+      total+=n;if(total>MaxEntryBytes)throw new IOException("解压结果超过大小限制");
+      ms.Write(buf,0,n);
+     }
+     return ms.ToArray();
+    }
+   }catch(InvalidDataException ex){
+    throw new IOException("无法读取该 ZIP 条目（可能已加密或使用不支持的压缩方式）："+ex.Message);
+   }
+  }
+ }
+
+ public static List<ArchiveEntryItem> LoadArchiveIndex(string archivePath,out string formatLabel){
+  string ext=System.IO.Path.GetExtension(archivePath).ToLowerInvariant();
+  if(ext==".xp3"){formatLabel="XP3 归档（只读 · 无破解）";return ParseXp3Index(archivePath);}
+  if(ext==".zip"){formatLabel="ZIP 归档（只读）";return ParseZipIndex(archivePath);}
+  throw new IOException("仅支持标准无保护 .xp3 与 .zip 归档只读浏览；受保护格式或商业加密归档不在支持范围内。");
+ }
+
+ public static byte[] ReadEntryData(string archivePath,ArchiveEntryItem entry,bool descramble){
+  if(entry.FormatKind=="ZIP")return ReadZipEntryData(archivePath,entry);
+  return ReadXp3EntryData(archivePath,entry,descramble);
+ }
+
+ public static ArchiveExtractOutcome ExtractEntries(string archivePath,IList<ArchiveEntryItem> entries,string outDir,bool descramble,Action<int,int,string> onProgress,CancellationToken ct){
+  return ExtractEntries(archivePath,entries,outDir,descramble,false,onProgress,ct);
+ }
+ public static ArchiveExtractOutcome ExtractEntries(string archivePath,IList<ArchiveEntryItem> entries,string outDir,bool descramble,bool allowOverwrite,Action<int,int,string> onProgress,CancellationToken ct){
+  var outcome=new ArchiveExtractOutcome();
+  PatchWorkbench.RejectReparseChain(outDir);
+  Directory.CreateDirectory(outDir);
+  string outRoot=System.IO.Path.GetFullPath(outDir);
+  string arcFull=System.IO.Path.GetFullPath(archivePath);
+  for(int i=0;i<entries.Count;i++){
+   if(ct.IsCancellationRequested){outcome.Errors.Add("已取消剩余条目");break;}
+   var e=entries[i];
+   if(onProgress!=null)onProgress(i+1,entries.Count,e.Path);
+   if(e.IsEncrypted){outcome.SkippedEncrypted.Add(e.Path);continue;}
+   try{
+    string[] parts=SafeMemberParts(e.Path);
+    string dest=System.IO.Path.GetFullPath(System.IO.Path.Combine(new[]{outRoot}.Concat(parts).ToArray()));
+    if(!PatchWorkbench.IsUnderDirectory(dest,outRoot))throw new IOException("目标路径越界");
+    if(String.Equals(dest,arcFull,StringComparison.OrdinalIgnoreCase))throw new IOException("拒绝覆盖源归档自身");
+    // Validate every path segment beneath outRoot BEFORE creating directories or writing bytes.
+    string probe=outRoot;
+    for(int pi=0;pi<parts.Length;pi++){
+     probe=System.IO.Path.Combine(probe,parts[pi]);
+     if((Directory.Exists(probe)||File.Exists(probe))&&(File.GetAttributes(probe)&FileAttributes.ReparsePoint)!=0)
+      throw new IOException("拒绝穿过重解析点/链接路径："+probe);
+    }
+    if(!allowOverwrite&&File.Exists(dest))throw new IOException("目标文件已存在（未启用覆盖）："+e.Path);
+    byte[] data=ReadEntryData(archivePath,e,descramble);
+    string parent=System.IO.Path.GetDirectoryName(dest);
+    Directory.CreateDirectory(parent);
+    PatchWorkbench.RejectReparseChain(dest);
+    using(var fs=new FileStream(dest,allowOverwrite?FileMode.Create:FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+     fs.Write(data,0,data.Length);
+    }
+    outcome.Written.Add(e.Path);
+   }catch(Exception ex){
+    outcome.Errors.Add(e.Path+": "+ex.Message);
+   }
+  }
+  return outcome;
+ }
+
+ public static void ExportManifestCsv(string outCsv,IList<ArchiveEntryItem> entries){
+  PatchWorkbench.RejectReparseChain(outCsv);
+  var sb=new StringBuilder();
+  sb.AppendLine("Path,UncompressedSize,CompressedSize,Encrypted,Timestamp");
+  foreach(var e in entries){
+   string p=CsvSafe(e.Path);
+   sb.AppendLine(p+","+e.UncompressedSize+","+e.CompressedSize+","+(e.IsEncrypted?"true":"false")+","+CsvSafe(e.TimeText));
+  }
+  File.WriteAllText(outCsv,sb.ToString(),new UTF8Encoding(true));
+ }
+
+ static string CsvSafe(string s){
+  s=s??"";
+  if(s.Length>0&&("=+-@\t\r".IndexOf(s[0])>=0))s="'"+s;
+  return "\""+s.Replace("\"","\"\"")+"\"";
+ }
+
+ static List<string> EnumerateFilesNoReparse(string rootDir){
+  var files=new List<string>();
+  var dirs=new Stack<string>();
+  dirs.Push(System.IO.Path.GetFullPath(rootDir));
+  while(dirs.Count>0){
+   string cur=dirs.Pop();
+   if((File.GetAttributes(cur)&FileAttributes.ReparsePoint)!=0)throw new IOException("拒绝遍历链接目录："+cur);
+   foreach(string d in Directory.GetDirectories(cur)){
+    if((File.GetAttributes(d)&FileAttributes.ReparsePoint)!=0)throw new IOException("拒绝遍历链接目录："+d);
+    dirs.Push(d);
+   }
+   foreach(string f in Directory.GetFiles(cur)){
+    if((File.GetAttributes(f)&FileAttributes.ReparsePoint)!=0)throw new IOException("拒绝打包链接文件："+f);
+    files.Add(f);
+   }
+  }
+  return files.OrderBy(p=>p,StringComparer.OrdinalIgnoreCase).ToList();
+ }
+
+ public static int RepackDirectoryToXp3(string sourceDir,string targetXp3,Xp3RepackOptions opts){
+  if(opts==null)opts=new Xp3RepackOptions();
+  PatchWorkbench.RejectReparseChain(sourceDir);
+  if(!Directory.Exists(sourceDir))throw new IOException("源目录不存在："+sourceDir);
+  string targetFull=System.IO.Path.GetFullPath(targetXp3);
+  PatchWorkbench.RejectReparseChain(targetFull);
+  if(PatchWorkbench.IsUnderDirectory(targetFull,sourceDir))throw new IOException("输出 XP3 文件不能位于源打包目录内。");
+  if(File.Exists(targetFull))throw new IOException("输出文件已存在，请指定新文件名："+targetFull);
+  string targetDir=System.IO.Path.GetDirectoryName(targetFull);
+  if(!String.IsNullOrEmpty(targetDir))Directory.CreateDirectory(targetDir);
+  string srcRoot=System.IO.Path.GetFullPath(sourceDir);
+  var files=EnumerateFilesNoReparse(srcRoot);
+  if(files.Count==0)throw new IOException("源目录为空，没有可打包的文件。");
+  var flatSeen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  var indexMs=new MemoryStream();
+  long totalBytes=0;
+  var epoch=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc);
+  string tmpPath=targetFull+"."+Guid.NewGuid().ToString("N")+".tmp";
+  bool moved=false;
+  try{
+   using(var outFs=new FileStream(tmpPath,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+    outFs.Write(Xp3Signature,0,Xp3Signature.Length);
+    outFs.Write(new byte[8],0,8);
+    foreach(string fp in files){
+     string rel=fp.Substring(srcRoot.Length).TrimStart(System.IO.Path.DirectorySeparatorChar,System.IO.Path.AltDirectorySeparatorChar).Replace('\\','/');
+     string entryName=opts.Flatten?System.IO.Path.GetFileName(rel):rel;
+     SafeMemberParts(entryName);
+     if(!flatSeen.Add(entryName))throw new IOException("存在重名打包条目："+entryName);
+     var fi=new FileInfo(fp);
+     if(fi.Length>MaxEntryBytes)throw new IOException("单个文件超过 128 MB："+rel);
+     totalBytes+=fi.Length;
+     if(totalBytes>2L*1024*1024*1024)throw new IOException("总打包体积超过 2 GB");
+     byte[] raw=File.ReadAllBytes(fp);
+     long offset=outFs.Position;
+     outFs.Write(raw,0,raw.Length);
+     uint adler=ComputeAdler32(raw);
+
+     byte[] nameBytes=Encoding.Unicode.GetBytes(entryName);
+     if(nameBytes.Length/2>ushort.MaxValue)throw new IOException("路径长度超过 XP3 限制："+entryName);
+     ushort charCount=(ushort)(nameBytes.Length/2);
+     using(var fileChunk=new MemoryStream()){
+      if(opts.SaveTimestamps){
+       long ms=Math.Max(0,(long)(fi.LastWriteTimeUtc-epoch).TotalMilliseconds);
+       WriteChunk(fileChunk,"time",BitConverter.GetBytes((ulong)ms));
+      }
+      using(var infoMs=new MemoryStream()){
+       WriteU32(infoMs,0);
+       WriteU64(infoMs,(ulong)raw.Length);
+       WriteU64(infoMs,(ulong)raw.Length);
+       WriteU16(infoMs,charCount);
+       infoMs.Write(nameBytes,0,nameBytes.Length);
+       if(!opts.OmitPathTerminators){infoMs.WriteByte(0);infoMs.WriteByte(0);}
+       WriteChunk(fileChunk,"info",infoMs.ToArray());
+      }
+      using(var segMs=new MemoryStream()){
+       WriteU32(segMs,0);
+       WriteU64(segMs,(ulong)offset);
+       WriteU64(segMs,(ulong)raw.Length);
+       WriteU64(segMs,(ulong)raw.Length);
+       WriteChunk(fileChunk,"segm",segMs.ToArray());
+      }
+      WriteChunk(fileChunk,"adlr",BitConverter.GetBytes(adler));
+      WriteChunk(indexMs,"File",fileChunk.ToArray());
+     }
+    }
+    long indexOffset=outFs.Position;
+    byte[] idxRaw=indexMs.ToArray();
+    outFs.WriteByte(IndexUncompressed);
+    outFs.Write(BitConverter.GetBytes((ulong)idxRaw.Length),0,8);
+    outFs.Write(idxRaw,0,idxRaw.Length);
+    outFs.Seek(Xp3Signature.Length,SeekOrigin.Begin);
+    outFs.Write(BitConverter.GetBytes((ulong)indexOffset),0,8);
+   }
+   File.Move(tmpPath,targetFull);
+   moved=true;
+   return files.Count;
+  }finally{
+   if(!moved){try{if(File.Exists(tmpPath))File.Delete(tmpPath);}catch{}}
+  }
+ }
+
+ static void WriteU16(Stream s,ushort v){byte[] b=BitConverter.GetBytes(v);s.Write(b,0,2);}
+ static void WriteU32(Stream s,uint v){byte[] b=BitConverter.GetBytes(v);s.Write(b,0,4);}
+ static void WriteU64(Stream s,ulong v){byte[] b=BitConverter.GetBytes(v);s.Write(b,0,8);}
+ static void WriteChunk(Stream s,string tag,byte[] data){
+  byte[] t=Encoding.ASCII.GetBytes(tag);
+  s.Write(t,0,4);
+  WriteU64(s,(ulong)data.Length);
+  s.Write(data,0,data.Length);
+ }
+}
+
+public class LocalFsRow {
+ public string FullPath {get;set;}
+ public string Name {get;set;}
+ public bool IsDir {get;set;}
+ public long Size {get;set;}
+ public string Kind {get;set;}
+ public string SizeText {get{return IsDir?"":ArchiveWorkshopCore.HumanSize(Size);}}
+ public string Modified {get;set;}
+}
+
+public class ArchiveWorkshopWindow : Window {
+ const int MaxTreeNodes=2000;
+ string curDir;
+ string curArchive;
+ string curFormat="";
+ List<ArchiveEntryItem> allEntries=new List<ArchiveEntryItem>();
+ CancellationTokenSource cts;
+ bool busy;
+ bool closed;
+ bool suppressSingleClick;
+
+ readonly TextBox pathBox=new TextBox();
+ readonly ListBox localList=new ListBox();
+ readonly TextBox filterBox=new TextBox();
+ readonly TreeView archiveTree=new TreeView();
+ readonly DataGrid archiveGrid=new DataGrid();
+ readonly CheckBox treeModeBox=new CheckBox();
+ readonly CheckBox descrambleBox=new CheckBox();
+ readonly TextBlock archiveTitle=new TextBlock();
+ readonly TextBlock statusText=new TextBlock();
+ readonly ProgressBar progressBar=new ProgressBar();
+ readonly List<Button> actionButtons=new List<Button>();
+
+ public ArchiveWorkshopWindow(Window owner,string initialDir){
+  Title="归档浏览器（标准无保护 XP3 / ZIP · 只读管理与重打包）";
+  Owner=owner;Width=1240;Height=780;MinWidth=960;MinHeight=620;
+  WindowStartupLocation=WindowStartupLocation.CenterOwner;
+  Background=new SolidColorBrush(Color.FromRgb(17,27,41));
+  Foreground=new SolidColorBrush(Color.FromRgb(232,240,251));
+  FontFamily=new FontFamily("Microsoft YaHei UI");FontSize=13;
+  Closing+=delegate{closed=true;if(cts!=null)cts.Cancel();};
+
+  curDir=!String.IsNullOrEmpty(initialDir)&&Directory.Exists(initialDir)
+   ?initialDir:Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+  var root=new DockPanel{Margin=new Thickness(14)};
+  var topBar=new WrapPanel{Margin=new Thickness(0,0,0,10),VerticalAlignment=VerticalAlignment.Center};
+  var bPickFile=Btn("选择归档…",Color.FromRgb(19,127,112));bPickFile.Click+=delegate{PickArchive();};
+  var bPickDir=Btn("选择文件夹…",Color.FromRgb(36,108,180));bPickDir.Click+=delegate{PickFolder();};
+  var bBk=Btn("BlueKiri 文本工具",Color.FromRgb(50,72,96));bBk.Click+=delegate{new BlueKiriWindow(this).Show();};
+  var bRefresh=Btn("刷新本地目录",Color.FromRgb(50,72,96));bRefresh.Click+=delegate{LoadLocalDir(curDir);};
+  var bHelp=Btn("使用说明",Color.FromRgb(40,56,76));bHelp.Click+=delegate{ShowHelp();};
+  topBar.Children.Add(bPickFile);topBar.Children.Add(bPickDir);topBar.Children.Add(bBk);topBar.Children.Add(bRefresh);topBar.Children.Add(bHelp);
+  topBar.Children.Add(new TextBlock{Text="仅支持标准无保护 XP3 与 ZIP（不含商业加密破解方案）",VerticalAlignment=VerticalAlignment.Center,Foreground=new SolidColorBrush(Color.FromRgb(145,173,204)),FontSize=12,Margin=new Thickness(8,0,0,0)});
+  DockPanel.SetDock(topBar,Dock.Top);root.Children.Add(topBar);
+
+  var bot=new DockPanel{Margin=new Thickness(0,8,0,0)};
+  progressBar.Width=180;progressBar.Height=14;progressBar.Margin=new Thickness(0,0,10,0);progressBar.Visibility=Visibility.Collapsed;
+  DockPanel.SetDock(progressBar,Dock.Left);bot.Children.Add(progressBar);
+  statusText.Text="就绪：单击左侧 .xp3 / .zip 即可在右侧读取目录；Ctrl/Shift 多选可批量解包多个无保护 XP3。";
+  statusText.Foreground=new SolidColorBrush(Color.FromRgb(135,212,245));statusText.TextTrimming=TextTrimming.CharacterEllipsis;
+  bot.Children.Add(statusText);
+  DockPanel.SetDock(bot,Dock.Bottom);root.Children.Add(bot);
+
+  var split=new Grid();
+  split.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star),MinWidth=300});
+  split.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(8)});
+  split.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1.6,GridUnitType.Star),MinWidth=420});
+
+  var leftCard=new Border{Background=new SolidColorBrush(Color.FromRgb(20,33,51)),CornerRadius=new CornerRadius(6),Padding=new Thickness(10)};
+  var leftDock=new DockPanel();
+  var navRow=new DockPanel{Margin=new Thickness(0,0,0,6)};
+  var bUp=Btn("↑",Color.FromRgb(40,56,76));bUp.Padding=new Thickness(10,4,10,4);bUp.Click+=delegate{var par=Directory.GetParent(curDir);if(par!=null)LoadLocalDir(par.FullName);};
+  var bHome=Btn("主目录",Color.FromRgb(40,56,76));bHome.Padding=new Thickness(8,4,8,4);bHome.Click+=delegate{LoadLocalDir(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));};
+  var bGo=Btn("转到",Color.FromRgb(36,108,180));bGo.Padding=new Thickness(10,4,10,4);bGo.Click+=delegate{LoadLocalDir(pathBox.Text);};
+  DockPanel.SetDock(bUp,Dock.Left);DockPanel.SetDock(bHome,Dock.Left);DockPanel.SetDock(bGo,Dock.Right);
+  pathBox.Background=new SolidColorBrush(Color.FromRgb(25,42,64));pathBox.Foreground=Brushes.White;pathBox.CaretBrush=Brushes.White;
+  pathBox.Padding=new Thickness(6,4,6,4);pathBox.Margin=new Thickness(4,0,4,0);pathBox.BorderBrush=new SolidColorBrush(Color.FromRgb(53,75,100));
+  pathBox.KeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Enter)LoadLocalDir(pathBox.Text);};
+  navRow.Children.Add(bUp);navRow.Children.Add(bHome);navRow.Children.Add(bGo);navRow.Children.Add(pathBox);
+  DockPanel.SetDock(navRow,Dock.Top);leftDock.Children.Add(navRow);
+
+  var leftBottom=new WrapPanel{Margin=new Thickness(0,6,0,0)};
+  var bPackDir=Btn("打包当前文件夹为 XP3…",Color.FromRgb(138,90,25));bPackDir.Click+=delegate{OpenRepackDialog(curDir);};
+  actionButtons.Add(bPackDir);leftBottom.Children.Add(bPackDir);
+  DockPanel.SetDock(leftBottom,Dock.Bottom);leftDock.Children.Add(leftBottom);
+
+  localList.SelectionMode=SelectionMode.Extended;
+  localList.Background=new SolidColorBrush(Color.FromRgb(14,24,38));localList.Foreground=new SolidColorBrush(Color.FromRgb(232,240,251));
+  localList.BorderThickness=new Thickness(0);
+  localList.PreviewMouseLeftButtonDown+=(s,e)=>{
+   suppressSingleClick=(System.Windows.Input.Keyboard.Modifiers&(System.Windows.Input.ModifierKeys.Control|System.Windows.Input.ModifierKeys.Shift))!=0;
+  };
+  localList.SelectionChanged+=delegate{
+   if(suppressSingleClick||localList.SelectedItems.Count!=1)return;
+   var row=localList.SelectedItem as LocalFsRow;
+   if(row!=null&&!row.IsDir&&IsSupportedArchive(row.FullPath))OpenArchive(row.FullPath);
+  };
+  localList.MouseDoubleClick+=delegate{
+   var row=localList.SelectedItem as LocalFsRow;
+   if(row==null)return;
+   if(row.IsDir)LoadLocalDir(row.FullPath);
+   else if(IsSupportedArchive(row.FullPath))OpenArchive(row.FullPath);
+  };
+  leftDock.Children.Add(localList);
+  leftCard.Child=leftDock;
+  Grid.SetColumn(leftCard,0);split.Children.Add(leftCard);
+
+  var splitter=new GridSplitter{Width=8,HorizontalAlignment=HorizontalAlignment.Stretch,Background=Brushes.Transparent};
+  Grid.SetColumn(splitter,1);split.Children.Add(splitter);
+
+  var rightCard=new Border{Background=new SolidColorBrush(Color.FromRgb(20,33,51)),CornerRadius=new CornerRadius(6),Padding=new Thickness(10)};
+  var rightDock=new DockPanel();
+
+  var rightTop=new StackPanel{Margin=new Thickness(0,0,0,6)};
+  archiveTitle.Text="未打开归档";archiveTitle.FontSize=15;archiveTitle.FontWeight=FontWeights.Bold;archiveTitle.Foreground=new SolidColorBrush(Color.FromRgb(158,219,255));
+  rightTop.Children.Add(archiveTitle);
+  var filterRow=new WrapPanel{Margin=new Thickness(0,6,0,0),VerticalAlignment=VerticalAlignment.Center};
+  filterRow.Children.Add(new TextBlock{Text="筛选",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,6,0)});
+  filterBox.Width=200;filterBox.Padding=new Thickness(6,4,6,4);filterBox.Background=new SolidColorBrush(Color.FromRgb(25,42,64));
+  filterBox.Foreground=Brushes.White;filterBox.CaretBrush=Brushes.White;filterBox.BorderBrush=new SolidColorBrush(Color.FromRgb(53,75,100));
+  filterBox.TextChanged+=delegate{RefreshArchiveView();};
+  filterRow.Children.Add(filterBox);
+  var bClr=Btn("清空",Color.FromRgb(40,56,76));bClr.Padding=new Thickness(8,4,8,4);bClr.Margin=new Thickness(6,0,6,0);bClr.Click+=delegate{filterBox.Clear();};
+  var bExp=Btn("展开全部",Color.FromRgb(40,56,76));bExp.Padding=new Thickness(8,4,8,4);bExp.Click+=delegate{SetTreeExpanded(true);};
+  var bCol=Btn("折叠全部",Color.FromRgb(40,56,76));bCol.Padding=new Thickness(8,4,8,4);bCol.Click+=delegate{SetTreeExpanded(false);};
+  treeModeBox.Content="目录树视图";treeModeBox.IsChecked=true;treeModeBox.Foreground=new SolidColorBrush(Color.FromRgb(220,235,250));treeModeBox.VerticalAlignment=VerticalAlignment.Center;treeModeBox.Margin=new Thickness(6,0,0,0);
+  treeModeBox.Checked+=delegate{ToggleViewMode();};treeModeBox.Unchecked+=delegate{ToggleViewMode();};
+  filterRow.Children.Add(bClr);filterRow.Children.Add(bExp);filterRow.Children.Add(bCol);filterRow.Children.Add(treeModeBox);
+  rightTop.Children.Add(filterRow);
+  DockPanel.SetDock(rightTop,Dock.Top);rightDock.Children.Add(rightTop);
+
+  var rightBot=new StackPanel{Margin=new Thickness(0,8,0,0)};
+  descrambleBox.Content="尝试还原 KiriKiri 内置文本格式 (FE FE 00/01/02)";
+  descrambleBox.Foreground=new SolidColorBrush(Color.FromRgb(190,212,235));descrambleBox.FontSize=12;descrambleBox.Margin=new Thickness(0,0,0,6);
+  rightBot.Children.Add(descrambleBox);
+  var actRow=new WrapPanel();
+  var bPrev=Btn("预览",Color.FromRgb(36,108,180));bPrev.Click+=delegate{PreviewSelected();};
+  var bExtSel=Btn("解包选中…",Color.FromRgb(19,127,112));bExtSel.Click+=delegate{ExtractSelected();};
+  var bExtAll=Btn("解包全部…",Color.FromRgb(19,127,112));bExtAll.Click+=delegate{ExtractAll();};
+  var bBatch=Btn("批量解包 XP3…",Color.FromRgb(138,90,25));bBatch.Click+=delegate{BatchExtractXp3();};
+  var bCsv=Btn("导出 CSV 清单…",Color.FromRgb(50,72,96));bCsv.Click+=delegate{ExportCsv();};
+  var bDump=Btn("导出原始索引…",Color.FromRgb(50,72,96));bDump.Click+=delegate{DumpIndex();};
+  var bCancel=Btn("取消",Color.FromRgb(120,52,52));bCancel.Click+=delegate{if(cts!=null)cts.Cancel();};
+  foreach(var b in new[]{bPrev,bExtSel,bExtAll,bBatch,bCsv,bDump}){actionButtons.Add(b);actRow.Children.Add(b);}
+  actRow.Children.Add(bCancel);
+  rightBot.Children.Add(actRow);
+  DockPanel.SetDock(rightBot,Dock.Bottom);rightDock.Children.Add(rightBot);
+
+  var viewHost=new Grid();
+  archiveTree.Background=new SolidColorBrush(Color.FromRgb(14,24,38));archiveTree.Foreground=new SolidColorBrush(Color.FromRgb(232,240,251));
+  archiveTree.BorderThickness=new Thickness(0);
+  archiveTree.MouseDoubleClick+=delegate{if(GetSelectedEntries().Count==1)PreviewSelected();};
+  archiveGrid.AutoGenerateColumns=false;archiveGrid.IsReadOnly=true;archiveGrid.SelectionMode=DataGridSelectionMode.Extended;
+  archiveGrid.Background=new SolidColorBrush(Color.FromRgb(14,24,38));archiveGrid.Foreground=new SolidColorBrush(Color.FromRgb(232,240,251));
+  archiveGrid.RowBackground=new SolidColorBrush(Color.FromRgb(20,33,51));archiveGrid.AlternatingRowBackground=new SolidColorBrush(Color.FromRgb(27,43,64));
+  archiveGrid.BorderThickness=new Thickness(0);archiveGrid.HeadersVisibility=DataGridHeadersVisibility.Column;
+  archiveGrid.Columns.Add(new DataGridTextColumn{Header="路径",Binding=new System.Windows.Data.Binding("Path"),Width=new DataGridLength(3,DataGridLengthUnitType.Star)});
+  archiveGrid.Columns.Add(new DataGridTextColumn{Header="原始大小",Binding=new System.Windows.Data.Binding("SizeText"),Width=new DataGridLength(90)});
+  archiveGrid.Columns.Add(new DataGridTextColumn{Header="压缩大小",Binding=new System.Windows.Data.Binding("PackedText"),Width=new DataGridLength(90)});
+  archiveGrid.Columns.Add(new DataGridTextColumn{Header="状态",Binding=new System.Windows.Data.Binding("FlagText"),Width=new DataGridLength(110)});
+  archiveGrid.Columns.Add(new DataGridTextColumn{Header="时间",Binding=new System.Windows.Data.Binding("TimeText"),Width=new DataGridLength(130)});
+  archiveGrid.MouseDoubleClick+=delegate{if(GetSelectedEntries().Count==1)PreviewSelected();};
+  archiveGrid.Visibility=Visibility.Collapsed;
+  viewHost.Children.Add(archiveTree);viewHost.Children.Add(archiveGrid);
+  rightDock.Children.Add(viewHost);
+  rightCard.Child=rightDock;
+  Grid.SetColumn(rightCard,2);split.Children.Add(rightCard);
+
+  root.Children.Add(split);
+  Content=root;
+  LoadLocalDir(curDir);
+  ToggleViewMode();
+ }
+
+ static Button Btn(string text,Color bg){
+  return new Button{
+   Content=text,Background=new SolidColorBrush(bg),Foreground=Brushes.White,
+   Padding=new Thickness(10,5,10,5),Margin=new Thickness(0,2,6,2),BorderThickness=new Thickness(0),Cursor=System.Windows.Input.Cursors.Hand
+  };
+ }
+
+ static bool IsSupportedArchive(string path){
+  string ext=System.IO.Path.GetExtension(path).ToLowerInvariant();
+  return ext==".xp3"||ext==".zip";
+ }
+
+ void SetBusy(bool v,string msg){
+  busy=v;
+  foreach(var b in actionButtons)b.IsEnabled=!v;
+  progressBar.Visibility=v?Visibility.Visible:Visibility.Collapsed;
+  progressBar.IsIndeterminate=v;
+  if(msg!=null)statusText.Text=msg;
+ }
+
+ void LoadLocalDir(string dir){
+  if(String.IsNullOrWhiteSpace(dir)||!Directory.Exists(dir)){statusText.Text="目录不存在："+dir;return;}
+  try{
+   PatchWorkbench.RejectReparseChain(dir);
+   curDir=System.IO.Path.GetFullPath(dir);
+   pathBox.Text=curDir;
+   var rows=new List<LocalFsRow>();
+   foreach(string d in Directory.GetDirectories(curDir).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase)){
+    var di=new DirectoryInfo(d);
+    rows.Add(new LocalFsRow{FullPath=d,Name="[目录] "+di.Name,IsDir=true,Kind="目录",Modified=di.LastWriteTime.ToString("yyyy-MM-dd HH:mm")});
+   }
+   foreach(string f in Directory.GetFiles(curDir).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase)){
+    var fi=new FileInfo(f);
+    string tag=IsSupportedArchive(f)?"★ ":"";
+    rows.Add(new LocalFsRow{FullPath=f,Name=tag+fi.Name+"  ("+ArchiveWorkshopCore.HumanSize(fi.Length)+")",IsDir=false,Size=fi.Length,Kind=fi.Extension,Modified=fi.LastWriteTime.ToString("yyyy-MM-dd HH:mm")});
+   }
+   localList.DisplayMemberPath="Name";
+   localList.ItemsSource=rows;
+   statusText.Text="目录："+curDir+"（共 "+rows.Count+" 项）";
+  }catch(Exception ex){statusText.Text="读取目录失败："+ex.Message;}
+ }
+
+ void PickArchive(){
+  var d=new Microsoft.Win32.OpenFileDialog{Title="选择无保护归档",Filter="支持的归档 (*.xp3;*.zip)|*.xp3;*.zip|所有文件|*.*",InitialDirectory=curDir};
+  if(d.ShowDialog(this)!=true)return;
+  string dir=System.IO.Path.GetDirectoryName(d.FileName);
+  if(Directory.Exists(dir))LoadLocalDir(dir);
+  OpenArchive(d.FileName);
+ }
+
+ void PickFolder(){
+  var d=new System.Windows.Forms.FolderBrowserDialog{Description="选择文件夹",SelectedPath=curDir};
+  if(d.ShowDialog()==System.Windows.Forms.DialogResult.OK)LoadLocalDir(d.SelectedPath);
+ }
+
+ async void OpenArchive(string path){
+  if(busy||closed)return;
+  SetBusy(true,"正在读取归档索引："+System.IO.Path.GetFileName(path)+"…");
+  try{
+   string fmt="";
+   var items=await Task.Run(()=>ArchiveWorkshopCore.LoadArchiveIndex(path,out fmt));
+   if(closed)return;
+   curArchive=path;curFormat=fmt;allEntries=items;
+   int encCnt=items.Count(x=>x.IsEncrypted);
+   long totalU=items.Sum(x=>x.UncompressedSize);
+   archiveTitle.Text=System.IO.Path.GetFileName(path)+" — "+fmt+" · "+items.Count+" 项 · "+ArchiveWorkshopCore.HumanSize(totalU)+(encCnt>0?" · ⚠ 含 "+encCnt+" 项加密":"");
+   if(items.Count>MaxTreeNodes)treeModeBox.IsChecked=false;
+   RefreshArchiveView();
+   statusText.Text="已加载 "+items.Count+" 个条目"+(encCnt>0?"（检测到加密条目，本软件仅浏览索引，不破解加密）":items.Count>MaxTreeNodes?"（条目较多，已切换列表视图）":"。");
+  }catch(Exception ex){
+   if(!closed){
+    statusText.Text="无法打开归档："+ex.Message;
+    MessageBox.Show(this,ex.Message,"打开归档失败",MessageBoxButton.OK,MessageBoxImage.Warning);
+   }
+  }finally{if(!closed)SetBusy(false,null);}
+ }
+
+ void ToggleViewMode(){
+  bool tree=treeModeBox.IsChecked==true;
+  archiveTree.Visibility=tree?Visibility.Visible:Visibility.Collapsed;
+  archiveGrid.Visibility=tree?Visibility.Collapsed:Visibility.Visible;
+ }
+
+ void RefreshArchiveView(){
+  string kw=(filterBox.Text??"").Trim();
+  var filtered=String.IsNullOrEmpty(kw)?allEntries:allEntries.Where(e=>e.Path.IndexOf(kw,StringComparison.OrdinalIgnoreCase)>=0).ToList();
+  archiveGrid.ItemsSource=filtered;
+  archiveTree.Items.Clear();
+  if(filtered.Count>MaxTreeNodes){
+   archiveTree.Items.Add(new TreeViewItem{Header="条目超过 "+MaxTreeNodes+"，请使用列表视图或先筛选。"});
+   return;
+  }
+  var dirNodes=new Dictionary<string,TreeViewItem>(StringComparer.OrdinalIgnoreCase);
+  foreach(var e in filtered.OrderBy(x=>x.Path,StringComparer.OrdinalIgnoreCase)){
+   string[] parts=e.Path.Split('/');
+   ItemCollection parent=archiveTree.Items;
+   string acc="";
+   int maxDepth=Math.Min(parts.Length-1,12);
+   for(int i=0;i<maxDepth;i++){
+    acc=acc.Length==0?parts[i]:(acc+"/"+parts[i]);
+    TreeViewItem node;
+    if(!dirNodes.TryGetValue(acc,out node)){
+     node=new TreeViewItem{Header=parts[i]+"/",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255)),IsExpanded=filtered.Count<=200};
+     dirNodes[acc]=node;parent.Add(node);
+    }
+    parent=node.Items;
+   }
+   string tail=parts.Length-1>maxDepth?String.Join("/",parts.Skip(maxDepth)):parts[parts.Length-1];
+   string label=tail+"   ["+e.SizeText+(e.IsEncrypted?" · 加密":"")+"]";
+   var leaf=new TreeViewItem{
+    Header=label,Tag=e,
+    Foreground=e.IsEncrypted?new SolidColorBrush(Color.FromRgb(255,190,120)):new SolidColorBrush(Color.FromRgb(232,240,251))
+   };
+   parent.Add(leaf);
+  }
+ }
+
+ void SetTreeExpanded(bool expanded){
+  Action<ItemCollection> walk=null;
+  walk=items=>{
+   foreach(var obj in items){
+    var tvi=obj as TreeViewItem;
+    if(tvi!=null&&tvi.Items.Count>0){tvi.IsExpanded=expanded;walk(tvi.Items);}
+   }
+  };
+  walk(archiveTree.Items);
+ }
+
+ List<ArchiveEntryItem> GetSelectedEntries(){
+  var list=new List<ArchiveEntryItem>();
+  if(treeModeBox.IsChecked==true){
+   var tvi=archiveTree.SelectedItem as TreeViewItem;
+   if(tvi!=null)CollectTreeEntries(tvi,list);
+  }else{
+   foreach(var item in archiveGrid.SelectedItems){
+    var e=item as ArchiveEntryItem;if(e!=null)list.Add(e);
+   }
+  }
+  return list;
+ }
+
+ static void CollectTreeEntries(TreeViewItem node,List<ArchiveEntryItem> acc){
+  var e=node.Tag as ArchiveEntryItem;
+  if(e!=null){acc.Add(e);return;}
+  foreach(var child in node.Items){
+   var c=child as TreeViewItem;if(c!=null)CollectTreeEntries(c,acc);
+  }
+ }
+
+ async void PreviewSelected(){
+  if(busy||closed||String.IsNullOrEmpty(curArchive))return;
+  var sel=GetSelectedEntries();
+  if(sel.Count!=1){statusText.Text="请选中单个文件后预览。";return;}
+  var e=sel[0];
+  if(e.IsEncrypted){MessageBox.Show(this,"该条目已加密。本软件不支持破解或绕过商业加密归档；受保护游戏请使用「实时翻译」。","无法预览");return;}
+  bool desc=descrambleBox.IsChecked==true;
+  SetBusy(true,"正在读取预览："+e.Path);
+  try{
+   byte[] data=await Task.Run(()=>ArchiveWorkshopCore.ReadEntryData(curArchive,e,desc));
+   if(closed)return;
+   ShowPreviewDialog(e,data);
+   statusText.Text="已预览："+e.Path;
+  }catch(Exception ex){if(!closed){MessageBox.Show(this,"预览失败："+ex.Message,"预览");statusText.Text="预览失败："+ex.Message;}}
+  finally{if(!closed)SetBusy(false,null);}
+ }
+
+ void ShowPreviewDialog(ArchiveEntryItem e,byte[] data){
+  var win=new Window{
+   Title="预览 — "+e.Path+" ("+ArchiveWorkshopCore.HumanSize(data.Length)+")",
+   Owner=this,Width=800,Height=560,WindowStartupLocation=WindowStartupLocation.CenterOwner,
+   Background=new SolidColorBrush(Color.FromRgb(17,27,41)),Foreground=Brushes.White
+  };
+  if(ArchiveWorkshopCore.IsImageExt(e.Extension)){
+   try{
+    var bmp=new BitmapImage();
+    using(var ms=new MemoryStream(data)){
+     bmp.BeginInit();bmp.CacheOption=BitmapCacheOption.OnLoad;bmp.StreamSource=ms;bmp.EndInit();bmp.Freeze();
+    }
+    var dock=new DockPanel{Margin=new Thickness(12)};
+    var info=new TextBlock{Text=String.Format("{0} · {1} × {2} px · {3}",e.Path,bmp.PixelWidth,bmp.PixelHeight,ArchiveWorkshopCore.HumanSize(data.Length)),Foreground=new SolidColorBrush(Color.FromRgb(158,219,255)),Margin=new Thickness(0,0,0,8)};
+    DockPanel.SetDock(info,Dock.Top);dock.Children.Add(info);
+    dock.Children.Add(new ScrollViewer{Content=new Image{Source=bmp,Stretch=Stretch.None},HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+    win.Content=dock;win.Show();return;
+   }catch{}
+  }
+  string text;string enc="二进制十六进制预览";
+  try{
+   if(ArchiveWorkshopCore.IsTextExt(e.Extension)||data.Length<200000){
+    string detected;
+    text=Extraction.DecodeText(data,"cp932",out detected);
+    enc="编码："+detected;
+    if(text.Length>150000)text=text.Substring(0,150000)+"\n…（已截断）";
+   }else throw new Exception("bin");
+  }catch{
+   int show=Math.Min(data.Length,2048);
+   text=BitConverter.ToString(data,0,show).Replace("-"," ");
+  }
+  var td=new DockPanel{Margin=new Thickness(12)};
+  var ti=new TextBlock{Text=e.Path+"  ·  "+enc+"  ·  "+ArchiveWorkshopCore.HumanSize(data.Length),Foreground=new SolidColorBrush(Color.FromRgb(158,219,255)),Margin=new Thickness(0,0,0,8)};
+  DockPanel.SetDock(ti,Dock.Top);td.Children.Add(ti);
+  td.Children.Add(new TextBox{Text=text,IsReadOnly=true,TextWrapping=TextWrapping.NoWrap,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=new SolidColorBrush(Color.FromRgb(12,21,34)),Foreground=new SolidColorBrush(Color.FromRgb(232,240,251)),FontFamily=new FontFamily("Consolas, Microsoft YaHei UI"),FontSize=12});
+  win.Content=td;win.Show();
+ }
+
+ async void RunExtract(IList<ArchiveEntryItem> targets){
+  if(busy||closed||String.IsNullOrEmpty(curArchive)||targets.Count==0)return;
+  var fbd=new System.Windows.Forms.FolderBrowserDialog{Description="选择解包输出目录",SelectedPath=curDir};
+  if(fbd.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
+  string outDir=fbd.SelectedPath;
+  bool allowOverwrite=false;
+  try{
+   PatchWorkbench.RejectReparseChain(outDir);
+   if(Directory.Exists(outDir)&&Directory.EnumerateFileSystemEntries(outDir).Any()){
+    var ans=MessageBox.Show(this,"输出目录非空：\n"+outDir+"\n\n点击「是」仅写入新文件（跳过已存在同名文件），\n点击「否」允许覆盖同名文件，\n点击「取消」中止解包。","确认输出目录",MessageBoxButton.YesNoCancel);
+    if(ans==MessageBoxResult.Cancel)return;
+    allowOverwrite=ans==MessageBoxResult.No;
+   }
+  }catch(Exception ex){MessageBox.Show(this,"无法使用输出目录："+ex.Message,"解包");return;}
+  bool desc=descrambleBox.IsChecked==true;
+  cts=new CancellationTokenSource();
+  SetBusy(true,"正在解包 0 / "+targets.Count+"…");
+  progressBar.IsIndeterminate=false;progressBar.Maximum=targets.Count;progressBar.Value=0;
+  try{
+   var res=await Task.Run(()=>ArchiveWorkshopCore.ExtractEntries(curArchive,targets,outDir,desc,allowOverwrite,(i,t,n)=>{
+    if(!closed)Dispatcher.BeginInvoke(new Action(()=>{if(!closed){progressBar.Value=i;statusText.Text="解包 "+i+" / "+t+"："+n;}}));
+   },cts.Token));
+   if(closed)return;
+   string msg=String.Format("解包完成：成功 {0} · 跳过加密 {1} · 失败/跳过不安全或已存在 {2}",res.Written.Count,res.SkippedEncrypted.Count,res.Errors.Count);
+   statusText.Text=msg;
+   if(MessageBox.Show(this,msg+(res.Errors.Count>0?"\n示例：\n"+String.Join("\n",res.Errors.Take(6)):"")+"\n\n是否打开输出文件夹？","解包结果",MessageBoxButton.YesNo)==MessageBoxResult.Yes){
+    try{Process.Start("explorer.exe","\""+outDir+"\"");}catch{}
+   }
+  }catch(Exception ex){if(!closed)MessageBox.Show(this,"解包失败："+ex.Message,"解包");}
+  finally{cts=null;if(!closed)SetBusy(false,null);}
+ }
+
+ void ExtractSelected(){
+  var sel=GetSelectedEntries();
+  if(sel.Count==0){statusText.Text="请先在右侧选中要解包的文件或文件夹。";return;}
+  RunExtract(sel);
+ }
+ void ExtractAll(){RunExtract(allEntries);}
+
+ async void BatchExtractXp3(){
+  if(busy||closed)return;
+  var picks=localList.SelectedItems.Cast<LocalFsRow>().Where(r=>!r.IsDir&&r.FullPath.EndsWith(".xp3",StringComparison.OrdinalIgnoreCase)).Select(r=>r.FullPath).ToList();
+  if(picks.Count<2){
+   var d=new Microsoft.Win32.OpenFileDialog{Title="多选要批量解包的无保护 XP3",Filter="XP3 归档|*.xp3",Multiselect=true,InitialDirectory=curDir};
+   if(d.ShowDialog(this)!=true||d.FileNames.Length==0)return;
+   picks=d.FileNames.ToList();
+  }
+  var fbd=new System.Windows.Forms.FolderBrowserDialog{Description="选择批量解包输出根目录（每个包写入同名子文件夹）",SelectedPath=curDir};
+  if(fbd.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
+  string outRoot=fbd.SelectedPath;
+  try{PatchWorkbench.RejectReparseChain(outRoot);}catch(Exception ex){MessageBox.Show(this,"输出目录无效："+ex.Message,"批量解包");return;}
+  int nonEmptyDirs=0;
+  foreach(string arc in picks){
+   try{
+    string sub=ArchiveWorkshopCore.SafeBatchSubdir(outRoot,arc);
+    if(Directory.Exists(sub)&&Directory.EnumerateFileSystemEntries(sub).Any())nonEmptyDirs++;
+   }catch{}
+  }
+  bool allowOverwrite=false;
+  if(nonEmptyDirs>0){
+   var ans=MessageBox.Show(this,"发现 "+nonEmptyDirs+" 个同名目标子目录已存在且非空。\n点击「是」跳过已存在同名文件（推荐），\n点击「否」允许覆盖，\n点击「取消」中止批量解包。","批量解包确认",MessageBoxButton.YesNoCancel);
+   if(ans==MessageBoxResult.Cancel)return;
+   allowOverwrite=ans==MessageBoxResult.No;
+  }
+  bool desc=descrambleBox.IsChecked==true;
+  cts=new CancellationTokenSource();
+  SetBusy(true,"正在批量解包 "+picks.Count+" 个 XP3…");
+  int okArc=0,failArc=0,totFiles=0,skipEnc=0;
+  var notes=new List<string>();
+  try{
+   await Task.Run(()=>{
+    foreach(string arc in picks){
+     if(cts.IsCancellationRequested)break;
+     try{
+      string sub=ArchiveWorkshopCore.SafeBatchSubdir(outRoot,arc);
+      var items=ArchiveWorkshopCore.ParseXp3Index(arc);
+      var r=ArchiveWorkshopCore.ExtractEntries(arc,items,sub,desc,allowOverwrite,null,cts.Token);
+      okArc++;totFiles+=r.Written.Count;skipEnc+=r.SkippedEncrypted.Count;
+      if(r.Errors.Count>0)notes.Add(System.IO.Path.GetFileName(arc)+": "+r.Errors.Count+" 项失败/跳过");
+     }catch(Exception ex){failArc++;notes.Add(System.IO.Path.GetFileName(arc)+": "+ex.Message);}
+    }
+   });
+   if(closed)return;
+   string msg=String.Format("批量解包完成：成功包 {0} / 失败包 {1} · 写出文件 {2} · 跳过加密条目 {3}",okArc,failArc,totFiles,skipEnc);
+   statusText.Text=msg;
+   if(MessageBox.Show(this,msg+(notes.Count>0?"\n"+String.Join("\n",notes.Take(8)):"")+"\n\n是否打开输出根目录？","批量解包完成",MessageBoxButton.YesNo)==MessageBoxResult.Yes){
+    try{Process.Start("explorer.exe","\""+outRoot+"\"");}catch{}
+   }
+  }finally{cts=null;if(!closed)SetBusy(false,null);}
+ }
+
+ void ExportCsv(){
+  if(allEntries.Count==0){statusText.Text="当前没有可导出的归档条目。";return;}
+  var d=new Microsoft.Win32.SaveFileDialog{Title="导出 CSV 清单",Filter="CSV 清单|*.csv",FileName=System.IO.Path.GetFileNameWithoutExtension(curArchive??"archive")+"_manifest.csv"};
+  if(d.ShowDialog(this)!=true)return;
+  try{ArchiveWorkshopCore.ExportManifestCsv(d.FileName,allEntries);statusText.Text="已导出 CSV 清单："+d.FileName;}
+  catch(Exception ex){MessageBox.Show(this,"导出失败："+ex.Message,"导出 CSV");}
+ }
+
+ void DumpIndex(){
+  if(String.IsNullOrEmpty(curArchive)||!curArchive.EndsWith(".xp3",StringComparison.OrdinalIgnoreCase)){statusText.Text="仅 XP3 支持导出原始索引。";return;}
+  var d=new Microsoft.Win32.SaveFileDialog{Title="导出 XP3 原始索引",Filter="索引文件|*.index",FileName=System.IO.Path.GetFileNameWithoutExtension(curArchive)+".index"};
+  if(d.ShowDialog(this)!=true)return;
+  try{
+   PatchWorkbench.RejectReparseChain(d.FileName);
+   File.WriteAllBytes(d.FileName,ArchiveWorkshopCore.ReadRawXp3Index(curArchive));
+   statusText.Text="已导出原始索引："+d.FileName;
+  }catch(Exception ex){MessageBox.Show(this,"导出失败："+ex.Message,"导出索引");}
+ }
+
+ void OpenRepackDialog(string defaultDir){
+  var dlg=new Window{Title="重新打包文件夹为标准无保护 XP3",Owner=this,Width=560,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new SolidColorBrush(Color.FromRgb(17,27,41)),Foreground=Brushes.White};
+  var sp=new StackPanel{Margin=new Thickness(16)};
+  sp.Children.Add(new TextBlock{Text="源文件夹",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255))});
+  var srcBox=new TextBox{Text=defaultDir,Padding=new Thickness(6),Margin=new Thickness(0,4,0,8),Background=new SolidColorBrush(Color.FromRgb(25,42,64)),Foreground=Brushes.White,CaretBrush=Brushes.White};
+  sp.Children.Add(srcBox);
+  sp.Children.Add(new TextBlock{Text="输出新 XP3 文件（绝不覆盖已有文件）",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255))});
+  var outBox=new TextBox{Text=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(defaultDir.TrimEnd('\\'))??defaultDir,System.IO.Path.GetFileName(defaultDir.TrimEnd('\\'))+"_repack.xp3"),Padding=new Thickness(6),Margin=new Thickness(0,4,0,10),Background=new SolidColorBrush(Color.FromRgb(25,42,64)),Foreground=Brushes.White,CaretBrush=Brushes.White};
+  sp.Children.Add(outBox);
+  var chkFlat=new CheckBox{Content="扁平化路径（flatten，兼容 Kirikiri patchN.xp3）",IsChecked=false,Foreground=Brushes.White,Margin=new Thickness(0,2,0,4)};
+  var chkTs=new CheckBox{Content="保留文件时间戳（save-timestamps）",IsChecked=true,Foreground=Brushes.White,Margin=new Thickness(0,2,0,4)};
+  var chkOmit=new CheckBox{Content="省略 UTF-16 路径终止符（omit-path-terminators）",IsChecked=true,Foreground=Brushes.White,Margin=new Thickness(0,2,0,10)};
+  sp.Children.Add(chkFlat);sp.Children.Add(chkTs);sp.Children.Add(chkOmit);
+  var go=Btn("开始打包",Color.FromRgb(19,127,112));
+  go.Click+=async delegate{
+   string src=srcBox.Text.Trim(),dst=outBox.Text.Trim();
+   var opts=new Xp3RepackOptions{Flatten=chkFlat.IsChecked==true,SaveTimestamps=chkTs.IsChecked==true,OmitPathTerminators=chkOmit.IsChecked==true};
+   go.IsEnabled=false;
+   try{
+    int cnt=await Task.Run(()=>ArchiveWorkshopCore.RepackDirectoryToXp3(src,dst,opts));
+    if(closed)return;
+    MessageBox.Show(dlg,"打包完成："+cnt+" 个文件\n"+dst,"重打包完成");
+    dlg.Close();LoadLocalDir(System.IO.Path.GetDirectoryName(dst));
+   }catch(Exception ex){if(!closed)MessageBox.Show(dlg,"打包失败："+ex.Message,"重打包");}
+   finally{if(!closed)go.IsEnabled=true;}
+  };
+  sp.Children.Add(go);dlg.Content=sp;dlg.ShowDialog();
+ }
+
+ void ShowHelp(){
+  MessageBox.Show(this,
+   "归档浏览器使用说明：\n\n"+
+   "1. 左侧浏览本地目录：单击标准无保护 .xp3 或 .zip 即可在右侧查看索引；按住 Ctrl / Shift 多选多个 .xp3 后点「批量解包 XP3…」可分别解包到同名子文件夹。\n"+
+   "2. 右侧支持目录树 / 列表视图切换（条目 >2000 自动切列表）、文件名筛选、展开/折叠全部、文本与图片预览、导出 CSV 清单与导出 XP3 原始索引。\n"+
+   "3. 左下角「打包当前文件夹为 XP3…」支持 flatten / save-timestamps / omit-path-terminators，采用临时文件写入完成后原子发布，绝不覆盖原包。\n"+
+   "4. 顶栏「BlueKiri 文本工具」提供 拆分 .ks / 回填 .ks / TL 读取 / TL 回填。\n\n"+
+   "合规边界：仅处理标准无保护 XP3 与 ZIP，不包含 GARbro 商业解密方案、自动试探密钥或硬编码商业游戏密钥；受保护游戏请使用「实时翻译」。",
+   "归档浏览器说明");
+ }
+}

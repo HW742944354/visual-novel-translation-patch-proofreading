@@ -3,7 +3,18 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.9.6`（当前 · 四阶段工作流重构：解包搜索 / 工程翻译 / 人工校对 / 重打包验证，保留实时翻译不动）
+## `v1.9.7`（当前 · 去除标题步骤编号、补齐四模块跳转栏、原生集成合规归档浏览器与 BlueKiri 文本工具）
+
+- **标题与导航条统一（`src/Shell.xaml`、`src/App.cs`、`src/Proof.cs`、`src/StageWorkbench.cs`、`src/WorkflowWizard.cs`、`src/Batch.cs`）**：
+  - 去除四个功能标题、侧边栏、提示与向导弹窗中的步骤序号（`1.`–`4.` / `第 N 步` / `①`–`④`），保留全部业务流程与跳转功能。
+  - 为「工程与翻译」（`ProjectPanel`）与「重打包与验证」（`PackPanel`）补齐完整的 **4 芯片导航栏**（含此前缺失的 `重打包验证`），全部四个面板同步高亮与批翻互斥禁用。
+- **原生合规集成 `KiriKiri工坊.exe` 的安全生产力功能（零第三方 DLL / 零 Python/Tk 打包依赖）**：
+  - **归档浏览器（`src/ArchiveWorkshop.cs`）**：双栏本地目录 + 右侧只读索引树/列表视图（>2000 条自动切列表）、文件名筛选、展开/折叠全部、文本与图片预览、CSV 清单导出（防公式注入）、XP3 原始索引导出、单包/批量解包（同名子目录安全校验、默认拒绝覆盖、逐段防重解析点逃逸）、可选 KiriKiri 内置无密钥文本格式还原（`FE FE 00/01/02 FF FE`）、目录重打包为标准无保护 XP3（`flatten` / `save-timestamps` / `omit-path-terminators`，先写临时文件再原子发布）；同步扩展 `scripts/xp3.py` 支持 `--save-timestamps` 与 `--include-path-terminators` 及 `PackPanel` 对应开关。
+  - **BlueKiri 文本工具（`src/BlueKiriTools.cs`）**：原生 C# 四表单标签页（拆分 `.ks` / 回填 `.ks` / TL 读取 / TL 回填 + 说明），兼容 BlueKiri 0.6 `IsScriptLine` 规则，严格编码检测与换行边界保护，拒绝覆盖输入源文件，拆分双文件临时写入并带失败回滚。
+  - **严格排除合规红线组件**：未集成、未打包亦不调用 `GARbro`（951 条商业加密方案/`CxEncryption`）、`garbro_bridge.exe`、`attempt` 密钥试探、`krkrxp3.exe` 及硬编码商业密钥（`neko_vol0`/`neko_vol1`/Steam）。加密 XP3 条目（含 `FILE_IS_ENCRYPTED` 与重复 `info` 歧义块）严格只读提示并拒绝提取。
+- **审查与测试**：经龙龙（`gpt-6.3-astra`）只读 diff 审查（确认 `LiveScroll`/`Live.cs`/`Overlay.cs` 零改动、`ProofFilter=10`、`JournalFile`/`Build` 单声明及 5 参 `ExportUpdatedPatch` 保留），修完 **10 项阻断与多项次要意见**；`tests/Features.cs` 扩充断言 **87**；[Setup.cs](scripts/Setup.cs) 与界面版本同步为 `1.9.7`。
+
+## `v1.9.6`（四阶段工作流重构：解包搜索 / 工程翻译 / 人工校对 / 重打包验证，保留实时翻译不动）
 
 - **重构为清晰四阶段（`src/Shell.xaml`、`src/App.cs`、`src/StageWorkbench.cs`、`src/WorkflowWizard.cs`）**：
   - 侧边栏更新为：`游戏库 (0)` / **`1. 内容解包与文本搜索 (1)`** / **`2. 工程制作与自动翻译 (2)`** / **`3. 人工校对工作台 (3)`** / **`4. 重打包与还原验证 (4)`** / **`实时翻译 (5)`（原样保留不动，仅更新页码索引）** / `翻译设置 (6)`。

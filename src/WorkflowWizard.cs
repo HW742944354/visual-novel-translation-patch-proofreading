@@ -156,11 +156,11 @@ public static class WorkflowWizard {
   return filled;
  }
  public static string DescribeActiveStep(bool hasProject,int emptyCount,bool hasXpFolder,bool isJournal,out int activeStep){
-  if(!hasProject){activeStep=1;return "第 1 步：点「补丁向导」，自动检测游戏类型与旧工程。";}
-  if(emptyCount>0){activeStep=2;return "第 2 步：还有 "+emptyCount+" 条未译，可直接在本页顶部选引擎并点「批量翻译初稿」，或先跳过开始人工精修。";}
-  if(isJournal){activeStep=3;return "第 3/4 步：这是实时翻译记录，校对锁定后点「应用锁定字幕」（不改游戏文件）。";}
-  if(hasXpFolder){activeStep=4;return "第 3/4 步：校对筛选完后，点「导出更新补丁」生成扁平 patchN.xp3 放入测试副本。";}
-  activeStep=4;return "第 3/4 步：校对完成后，点「生成补丁」导出 .vnpatch。";
+  if(!hasProject){activeStep=1;return "点「补丁向导」自动检测游戏类型与旧工程，或使用「归档浏览器」浏览无保护 XP3/ZIP。";}
+  if(emptyCount>0){activeStep=2;return "还有 "+emptyCount+" 条未译，可在「工程与翻译」选引擎并点「批量翻译初稿」，或先跳过开始人工精修。";}
+  if(isJournal){activeStep=3;return "这是实时翻译记录，校对锁定后点「应用实时锁定字幕」（不改游戏文件）。";}
+  if(hasXpFolder){activeStep=4;return "校对筛选完成后，前往「重打包验证」导出扁平 patchN.xp3 并自动回读校验。";}
+  activeStep=4;return "校对完成后，前往「重打包验证」生成 .vnpatch 补丁。";
  }
 }
 
@@ -176,11 +176,12 @@ partial class App {
   bool isJ=IsActiveProjectJournal();
   int step;
   string hint=WorkflowWizard.DescribeActiveStep(hasProj,empty,!String.IsNullOrEmpty(xpFolder),isJ,out step);
-  foreach(string suffix in new[]{"Ex","Pr"}){
+  foreach(string suffix in new[]{"Ex","Pj","Pr","Pk"}){
    var h=w.FindName("WizHint"+suffix) as TextBlock;
    if(h!=null)h.Text=hint;
+   string[] names=suffix=="Pj"?new[]{"GoUnpackFromProj","WizS2Pj","GoProofFromProj","GoPackFromProj"}:new[]{"WizS1"+suffix,"WizS2"+suffix,"WizS3"+suffix,"WizS4"+suffix};
    for(int i=1;i<=4;i++){
-    var btn=w.FindName("WizS"+i+suffix) as Button;
+    var btn=w.FindName(names[i-1]) as Button;
     if(btn==null)continue;
     btn.Background=new SolidColorBrush(i==step?Color.FromRgb(19,127,112):i<step?Color.FromRgb(36,92,138):Color.FromRgb(40,56,76));
    }
@@ -217,7 +218,7 @@ partial class App {
    }
   }
   var dlg=new Window{
-   Title="第 2 步 · 生成基础翻译稿",Owner=w,Width=580,SizeToContent=SizeToContent.Height,
+   Title="生成基础翻译稿",Owner=w,Width=580,SizeToContent=SizeToContent.Height,
    WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new SolidColorBrush(Color.FromRgb(17,27,41))
   };
   var sp=new StackPanel{Margin=new Thickness(18)};
@@ -320,7 +321,7 @@ partial class App {
   }
   if(gameType.Contains("Ren’Py")||gameType.Contains("RPG Maker")||gameType.Contains("明文")){
    Extract(true);
-   Say("已启动扫描，完成后点上方「② 生成初稿」选择批量初稿或导入记录。");
+   Say("已启动扫描，完成后前往「工程与翻译」选择批量初稿或导入记录。");
    return;
   }
   var goLive=MessageBox.Show("当前游戏类型（"+gameType+"）暂无可直接识别的明文脚本。\n- 若你已有解包后的明文目录，点「否」后再点「智能发现文本」即可自动筛查并识别对白/旁白/心声/选项；\n- 若为受保护封包，推荐点「是」跳转「实时翻译」（OCR 或 HOOK）。","未发现明文脚本",MessageBoxButton.YesNo);
@@ -344,7 +345,7 @@ partial class App {
    return;
   }
   var dlg=new Window{
-   Title="补丁向导 · 第 1 步（检测旧工程与游戏类型）",Owner=w,Width=720,SizeToContent=SizeToContent.Height,
+   Title="补丁向导（检测旧工程与游戏类型）",Owner=w,Width=720,SizeToContent=SizeToContent.Height,
    WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new SolidColorBrush(Color.FromRgb(17,27,41))
   };
   var sp=new StackPanel{Margin=new Thickness(18)};
@@ -359,9 +360,9 @@ partial class App {
   sp.Children.Add(lb);
   int action=0;DiscoveredProject picked=null;
   var bar=new WrapPanel();
-  var bOpen=new Button{Content="① 读取选中旧工程继续",Background=new SolidColorBrush(Color.FromRgb(19,127,112)),ToolTip="打开选中的 .vnproj，并自动恢复关联的 XP3 工作副本。"};
+  var bOpen=new Button{Content="读取选中旧工程继续",Background=new SolidColorBrush(Color.FromRgb(19,127,112)),ToolTip="打开选中的 .vnproj，并自动恢复关联的 XP3 工作副本。"};
   bOpen.Click+=delegate{var li=lb.SelectedItem as ListBoxItem;if(li==null)return;picked=li.Tag as DiscoveredProject;action=1;dlg.Close();};
-  var bNew=new Button{Content="② 解包 / 扫描生成新工程",Background=new SolidColorBrush(Color.FromRgb(36,108,180)),ToolTip="在全新的隔离目录重新解包或扫描，不覆盖旧工程。"};
+  var bNew=new Button{Content="解包 / 扫描生成新工程",Background=new SolidColorBrush(Color.FromRgb(36,108,180)),ToolTip="在全新的隔离目录重新解包或扫描，不覆盖旧工程。"};
   bNew.Click+=delegate{action=2;dlg.Close();};
   var bManual=new Button{Content="手动浏览 .vnproj",Background=new SolidColorBrush(Color.FromRgb(50,72,96))};
   bManual.Click+=delegate{action=3;dlg.Close();};
@@ -391,7 +392,7 @@ partial class App {
  static void SetupWorkflowWizard(){
   var libBtn=w.FindName("PatchWizardLib") as Button;
   if(libBtn!=null)libBtn.Click+=delegate{RunPatchWizard();};
-  foreach(string suffix in new[]{"Ex","Pr"}){
+  foreach(string suffix in new[]{"Ex","Pr","Pk"}){
    var s1=w.FindName("WizS1"+suffix) as Button;if(s1!=null)s1.Click+=delegate{Page(1);UpdateWorkflowBanner();};
    var s2=w.FindName("WizS2"+suffix) as Button;if(s2!=null)s2.Click+=delegate{Page(2);UpdateWorkflowBanner();};
    var s3=w.FindName("WizS3"+suffix) as Button;if(s3!=null)s3.Click+=delegate{Page(3);UpdateWorkflowBanner();};
