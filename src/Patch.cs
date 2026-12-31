@@ -155,6 +155,61 @@ partial class App {
   }catch{foreach(var path in completed)File.Replace(path+suffix,path,null);throw;}
   if(restore)foreach(var path in completed){File.Delete(path+".vn-undo");File.Delete(path+".vn-original");}
  }
+ static bool IsSakuCxPatch(List<PatchFile> items){
+  if(items==null||items.Count==0)return false;
+  foreach(var item in items){
+   string name=item==null||item.Name==null?"":item.Name.Replace('/','\\');
+   if(!name.StartsWith("data\\scenario\\",StringComparison.OrdinalIgnoreCase)||!name.EndsWith(".txt",StringComparison.OrdinalIgnoreCase))return false;
+  }
+  return true;
+ }
+ static string SakuCxTarget(string root){return Path.Combine(root,"patch2.xp3");}
+ static string SakuCxBackup(string root){return SakuCxTarget(root)+".vn-original";}
+ static string SakuCxMarker(string root){return SakuCxTarget(root)+".vn-created";}
+ static int BuildSakuCxPatch(string root,List<PatchFile> items,string target){
+  // KiriKiri 的 patch2.xp3 是平铺读取：原版 Saku 的 172 个场景脚本都必须
+  // 以文件名放在归档根目录，并沿用原 patch.xp3 的 Cx scheme 加密。
+  string stage=Path.Combine(Path.GetTempPath(),"vn-saku-"+Guid.NewGuid().ToString("N"));
+  try{
+   Directory.CreateDirectory(stage);
+   var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+   foreach(var item in items){
+    string name=Path.GetFileName(item.Name);
+    if(!name.EndsWith(".txt",StringComparison.OrdinalIgnoreCase))throw new IOException("Saku 加密覆盖包只接受 .txt 场景脚本："+item.Name);
+    if(!names.Add(name))throw new IOException("Saku 加密覆盖包内存在同名脚本："+name);
+    File.WriteAllBytes(Path.Combine(stage,name),Render(root,item));
+   }
+   return ArchiveExternal.RepackXp3Cx(stage,target,ArchiveExternal.SakuCxScheme);
+  }finally{try{Directory.Delete(stage,true);}catch{}}
+ }
+ static string InstallSakuCxPatch(string root,List<PatchFile> items){
+  if(!File.Exists(Path.Combine(root,"sakusaku.exe")))throw new IOException("Saku 加密覆盖包只适用于目录内有 sakusaku.exe 的 Saku Saku 游戏目录。");
+  string target=SakuCxTarget(root),backup=SakuCxBackup(root),marker=SakuCxMarker(root);
+  if(File.Exists(backup))throw new IOException("已有 patch2.xp3.vn-original 备份，请先执行「校验并恢复原版」。");
+  if(File.Exists(marker))throw new IOException("已安装过 Saku 加密覆盖包（patch2.xp3.vn-created），请先执行「校验并恢复原版」。");
+  string tmp=target+".new-"+Guid.NewGuid().ToString("N");
+  try{
+   int count=BuildSakuCxPatch(root,items,tmp);
+   if(File.Exists(target))File.Replace(tmp,target,backup);
+   else{File.Move(tmp,target);File.WriteAllText(marker,"VNTranslate Saku Cx patch\r\n"+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")+"\r\n");}
+   return "Saku Cx 加密覆盖包已安装（patch2.xp3 / "+count+" 个脚本）；原 patch2.xp3 已备份为 patch2.xp3.vn-original。请启动游戏验证中文。";
+  }finally{try{if(File.Exists(tmp))File.Delete(tmp);}catch{}}
+ }
+ static string RestoreSakuCxPatch(string root){
+  string target=SakuCxTarget(root),backup=SakuCxBackup(root),marker=SakuCxMarker(root);
+  if(File.Exists(backup)){
+   if(File.Exists(target))File.Delete(target);
+   File.Move(backup,target);
+   if(File.Exists(marker))File.Delete(marker);
+   return "已恢复 Saku 原版 patch2.xp3（备份已移回）。";
+  }
+  if(File.Exists(marker)){
+   if(File.Exists(target))File.Delete(target);
+   File.Delete(marker);
+   return "已移除 VNTranslate 创建的 Saku 加密覆盖包 patch2.xp3（原本无 patch2.xp3）。";
+  }
+  throw new IOException("未找到 Saku 加密覆盖包备份 patch2.xp3.vn-original 或安装标记 patch2.xp3.vn-created。");
+ }
  static void PatchAction(int action){
   try{
    if(busy||!Btn("Scan").IsEnabled||(xpFolder==null&&(Selected==null||running.ContainsKey(Selected)))){Say("请先在游戏库选择已关闭的游戏。");return;}
@@ -171,9 +226,16 @@ partial class App {
    var d=new Microsoft.Win32.OpenFileDialog{Filter="差异补丁|*.vnpatch"};
    if(d.ShowDialog(w)!=true)return;
    var patch=Json().Deserialize<List<PatchFile>>(File.ReadAllText(d.FileName));
-   if(MessageBox.Show((action==1?"安装并备份":"恢复原版")+" · "+patch.Count+" 个文件\n"+root+"\n请关闭游戏，仅使用可信补丁。","确认目标",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-   Install(root,patch,action==2);
-   string doneMsg=action==1?"补丁已安装（"+patch.Count+" 个文件，已保留 .vn-original 备份）。":"已校验并恢复原版（"+patch.Count+" 个文件）。";
+   bool sakuCx=IsSakuCxPatch(patch);
+   string hint=sakuCx?"\nSaku 文本工程：自动生成 Cx 加密 patch2.xp3 覆盖包（不改 patch.xp3）。":"";
+   if(MessageBox.Show((action==1?"安装并备份":"恢复原版")+" · "+patch.Count+" 个文件\n"+root+hint+"\n请关闭游戏，仅使用可信补丁。","确认目标",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+   string doneMsg;
+   if(sakuCx){
+    doneMsg=action==1?InstallSakuCxPatch(root,patch):RestoreSakuCxPatch(root);
+   }else{
+    Install(root,patch,action==2);
+    doneMsg=action==1?"补丁已安装（"+patch.Count+" 个文件，已保留 .vn-original 备份）。":"已校验并恢复原版（"+patch.Count+" 个文件）。";
+   }
    AppendPackLog(doneMsg);Say(doneMsg);
   }catch(Exception e){AppendPackLog("操作失败："+e.Message);Say(e.Message);}
  }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Windows;
 using System.Threading.Tasks;
@@ -887,6 +888,31 @@ partial class App {
   if(saku89again.Rows.Count!=4||saku89again.Rows[0].Text.Contains("こんにちは")||!saku89again.Rows[0].Text.Contains("你好，世界。"))return 89;
   Install(saku89root,saku89patch,true);
   if(Hash(File.ReadAllBytes(saku89file))!=Hash(saku89orig))return 89;
+  // Verify v1.9.10: Saku scenario patches take the Cx-encrypted patch2.xp3 override path,
+  // with backup/restore markers and no fallback to loose UTF-16 files.
+  if(!IsSakuCxPatch(saku89patch))return 90;
+  if(IsSakuCxPatch(new List<PatchFile>{new PatchFile{Name="game\\script.rpy"}}))return 90;
+  if(IsSakuCxPatch(new List<PatchFile>()))return 90;
+  if(!ArchiveExternal.GarbroCxRepackAvailable)return 90;
+  File.WriteAllBytes(Path.Combine(saku89root,"sakusaku.exe"),new byte[]{0});
+  string saku90target=Path.Combine(saku89root,"patch2.xp3");
+  string saku90backup=saku90target+".vn-original";
+  string saku90marker=saku90target+".vn-created";
+  File.WriteAllBytes(saku90target,new byte[]{1,2,3});
+  string saku90msg=InstallSakuCxPatch(saku89root,saku89patch);
+  if(!File.Exists(saku90target)||!File.Exists(saku90backup)||File.Exists(saku90marker)||new FileInfo(saku90target).Length<64||saku90msg.IndexOf("Cx",StringComparison.OrdinalIgnoreCase)<0)return 90;
+  bool saku90againRejected=false;
+  try{InstallSakuCxPatch(saku89root,saku89patch);}catch(IOException){saku90againRejected=true;}
+  if(!saku90againRejected)return 90;
+  RestoreSakuCxPatch(saku89root);
+  if(!File.Exists(saku90target)||new FileInfo(saku90target).Length!=3||File.Exists(saku90backup))return 90;
+  byte[] saku90bytes=File.ReadAllBytes(saku90target);
+  if(saku90bytes.Length!=3||saku90bytes[0]!=1||saku90bytes[1]!=2||saku90bytes[2]!=3)return 90;
+  File.Delete(saku90target);
+  InstallSakuCxPatch(saku89root,saku89patch);
+  if(!File.Exists(saku90marker)||File.Exists(saku90backup)||!File.Exists(saku90target))return 90;
+  RestoreSakuCxPatch(saku89root);
+  if(File.Exists(saku90target)||File.Exists(saku90marker))return 90;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

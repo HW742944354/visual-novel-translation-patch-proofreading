@@ -1,7 +1,14 @@
 ﻿> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v1.9.9 · longlong/saku-flow
+# 当前基线 v1.9.10 · longlong/saku-flow
+
+## 2026-12-31 16:55 鱼鱼完成 `v1.9.10` Saku 中文补丁实机生效（Cx 加密 patch2.xp3 覆盖包）
+
+- **根因**：直接写 loose `data\scenario\*.txt`（即使 UTF-16LE BOM）会被 `patch.xp3` 的英语脚本压过，无法正确加载；必须在最高优先级的 `patch2.xp3` 中平铺脚本，并用该作已有的 Cx scheme 加密。
+- **实现**：`src/ArchiveExternal.cs` 新增 `GarbroCxRepackPath` / `GarbroCxRepackAvailable` / `RepackXp3Cx` 与 `SakuCxScheme`；新增随包 `dist\runtime\garbro-bridge\garbro_cx_repack.exe`（及 `.cs`，GARbro `Xp3Opener` + `CxEncryption`；输出 `compressIndex=true, compressContents=false, version=2`）。`src/Patch.cs` 新增 `IsSakuCxPatch` / `BuildSakuCxPatch` / `InstallSakuCxPatch` / `RestoreSakuCxPatch`：仅当补丁全部是 `data\scenario\*.txt` 时走 Cx patch2；无原 patch2 → 新建并留 `patch2.xp3.vn-created`；有原 patch2 → 备份 `.vn-original` 再替换；恢复时回滚或移除。`src/Shell.xaml`、`scripts/Setup.cs` 版本号 1.9.10。`tests/Features.cs` 增加断言 90。
+- **实机验证（G:\SakuSaku_Test_v199）**：`InstallSakuCxPatch` 生成 5,974,198 B patch2.xp3 → 启动 → Load → 存档 1 → 主对话中文正常（说话人「悠真」）；`RestoreSakuCxPatch` 回到无 patch2 原状、原文件 SHA256 一致。截图 `C:\Windows\TEMP\vn1910_install_chinese.png` 未入库。已知读档确认框文字仍乱码；待查。
+- **回归**：`C:\Windows\TEMP\vn1910_iso` 8 套全部 exit 0；`TestLauncher` 断言 1–90 全过；`scripts/package.ps1` PASS。发布哈希：exe 645,120 B `BB0023E7…64552`；Setup 29,088,256 B `30D1996B…89951`；Portable 28,697,556 B `4216D11C…77A78A`。已部署 `%LOCALAPPDATA%\Programs\VNTranslate`（exe 哈希一致，runtime 141 文件，含 cx helper）并成功启动。
 
 ## 2026-12-31 06:22 龙龙完成 `v1.9.9` Saku Saku 剧情文本全量翻译 + UTF-16LE BOM 补丁闭环
 

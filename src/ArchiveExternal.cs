@@ -377,4 +377,35 @@ public static class ArchiveExternal {
   }
   return Directory.GetFiles(sourceDir,"*",SearchOption.AllDirectories).Length;
  }
+
+ // Saku Saku 的 patch.xp3 属于 KiriKiri Cx 加密包。把 UTF-16LE BOM 的
+ // data\scenario 译文平铺成 patch2.xp3 时，必须沿用原包的 Cx scheme，
+ // 否则游戏会跳过 patch2 或在 loadScenario 阶段报 ANSI 转换错误。
+ public const string SakuCxScheme="Koi ga Saku Koro Sakura Doki";
+ public static string GarbroCxRepackPath{
+  get{
+   return FirstFile(
+    Env("VNTRANSLATE_GARBRO_CX_REPACK"),
+    Path.Combine(BaseDir,"runtime","garbro-bridge","garbro_cx_repack.exe"),
+    Path.Combine(BaseDir,"garbro-bridge","garbro_cx_repack.exe"),
+    Path.Combine(DevToolsRoot,"garbro-bridge","garbro_cx_repack.exe"));
+  }
+ }
+ public static bool GarbroCxRepackAvailable{get{return GarbroCxRepackPath!=null&&GarbroDir!=null;}}
+
+ public static int RepackXp3Cx(string sourceDir,string targetXp3,string scheme){
+  string exe=GarbroCxRepackPath;
+  if(exe==null)throw new IOException("找不到 GARbro Cx 加密重打包组件 garbro_cx_repack.exe。请确认 runtime\\garbro-bridge 存在。");
+  string engine=GarbroDir;
+  if(engine==null)throw new IOException("找不到 GARbro 运行时（GameRes.dll / GameData\\Formats.dat）。");
+  if(String.IsNullOrEmpty(scheme))scheme=SakuCxScheme;
+  string so,se;
+  int code=RunProcess(exe,Quote(engine)+" "+Quote(sourceDir)+" "+Quote(targetXp3)+" "+Quote(scheme),null,null,1800000,out so,out se);
+  if(code!=0||!File.Exists(targetXp3)){
+   try{if(File.Exists(targetXp3))File.Delete(targetXp3);}catch{}
+   string msg=FirstNonEmptyLine(so+se,"garbro_cx_repack 返回码 "+code);
+   throw new IOException("XP3 Cx 加密重打包失败："+msg);
+  }
+  return Directory.GetFiles(sourceDir,"*",SearchOption.AllDirectories).Length;
+ }
 }

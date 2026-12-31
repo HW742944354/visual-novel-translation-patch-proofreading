@@ -3,7 +3,14 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.9.9`（当前 · Saku Saku 剧本文本解析、全量翻译与 UTF-16LE 补丁闭环）
+## `v1.9.10`（当前 · Saku 中文补丁实机生效：Cx 加密 patch2.xp3 覆盖包）
+
+- **根因与方案**：v1.9.9 的 loose UTF-16LE BOM 场景文件在 `patch.xp3` / `patch2.xp3` 多层覆盖下无法正确读取。v1.9.10 改用该作原版覆盖层相同的方式：172 个 `data\scenario\*.txt` 平铺于 `patch2.xp3` 根目录，并使用 Cx scheme `Koi ga Saku Koro Sakura Doki` 加密。
+- **实现**：`src/ArchiveExternal.cs` 新增 `SakuCxScheme`、`GarbroCxRepackPath`、`GarbroCxRepackAvailable`、`RepackXp3Cx`；`dist\runtime\garbro-bridge\` 新增 `garbro_cx_repack.exe` 及源码。`src/Patch.cs` 新增 `IsSakuCxPatch`、`BuildSakuCxPatch`、`InstallSakuCxPatch`、`RestoreSakuCxPatch`：所有 `data\scenario\*.txt` 补丁走 Cx patch2 分支；无原 patch2 时创建并写 `patch2.xp3.vn-created`；有原 patch2 时备份为 `patch2.xp3.vn-original` 再替换；恢复时回滚或移除；其他补丁走原逻辑。
+- **实机验证**：在 `G:\SakuSaku_Test_v199`（原版 data/patch、无 patch2）运行 v1.9.10 的 `InstallSakuCxPatch` → 生成 5,974,198 B `patch2.xp3` 并启动游戏 → Load → 存档 1 → 主对话中文正常显示（说话人「悠真」）。`RestoreSakuCxPatch` 后恢复原状、哈希一致。本地截图：`C:\Windows\TEMP\vn1910_install_chinese.png`（未入库）。已知：读档确认框文字仍乱码。
+- **回归与打包（2026-12-31 16:55）**：本地隔离副本 `C:\Windows\TEMP\vn1910_iso` 的 8 套回归全部 exit 0，`TestLauncher` 新增断言 **90** 全过；`scripts/package.ps1` 输出 `PASS: install, shortcut, hash, uninstall, portable ZIP`。发布：`dist\VNTranslate.exe` 645,120 B / 16:54:50 / `BB0023E7DC9EC4BDD54FA59C6A800389A4491656BAA2BA3705C03F0BE4964552`；`dist\VNTranslate-Setup.exe` 29,088,256 B / 16:55:00 / `30D1996B58C025148B97D8712749526BFCF8F8D5E2BC9F8BB7035D9096869951`；`dist\VNTranslate-Portable.zip` 28,697,556 B / 16:55:08 / `4216D11C046286984767631277EBA533F172BDFD7E38027DDF9E9D83A877A78A`。已部署安装版（exe 哈希一致，runtime 141 文件，含 `garbro_cx_repack.exe`，启动标题正常）。
+
+## `v1.9.9`（ Saku Saku 剧本文本解析、全量翻译与 UTF-16LE 补丁闭环）
 
 - **Saku Saku 剧情文本提取（`src/Extraction.cs`）**：新增 `LooksLikeSakuText` / `ReadSakuText`。`Scan` 对 `data` 下 `.txt` 做 Saku 语法嗅探（至少 2 个 `【角色】` 标记 + 2 个 `@` 指令）；按块读取：`@` / `*` / `;` 指令行跳过，`【角色】` 作为说话人，正文多行合并为一块，`Location` 为 `相对路径:起始行-结束行`（如 `data\scenario\Scenario_an01.txt:12-13`）；空行/指令/下一角色处结束块。`HasSakuLanguage` 继续排除纯 `[振動]` 等指令块，但放行 `「……？」` / `「…………」` 这类纯标点对白与旁白（896 条）。
 - **Saku 文本补丁回写（`src/Patch.cs`）**：`SafePath` 仅额外允许 `data\scenario\*.txt`（仍做段级非法路径与重解析点检查）；`Render` 增加 `sakuText` 分支：按 `Location` 的起止行核对原文后整块替换，保留原换行风格；因 CP932 无法编码简体中文，Saku 文本改以 KiriKiri2 原生可读的 UTF-16LE BOM 写回；修复 Saku 文本分支误入 JSON 反序列化的问题。
