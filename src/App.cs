@@ -176,7 +176,7 @@ partial class App {
   using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("Shell.xaml"))w=(Window)XamlReader.Load(s);
   titles=Get<ListBox>("Titles");
   foreach(int j in new[]{0,2,3,4,6}){int idx=j;Btn(nav[idx]).Click+=delegate{Page(idx);};}
-  SetupLive();SetupOverlay();SetupPatch();SetupProof();SetupExtraction();SetupRenpy();SetupLibrary();SetupLauncher();SetupSettingsUi();SetupWorkflowWizard();SetupStageWorkbench();
+  SetupLive();SetupOverlay();SetupPatch();SetupWorkflowOrchestrator();SetupProof();SetupExtraction();SetupRenpy();SetupLibrary();SetupLauncher();SetupSettingsUi();SetupWorkflowWizard();SetupStageWorkbench();
   Btn("Save").Click+=delegate{Configure();};
   Get<PasswordBox>("Key").PasswordChanged+=delegate{if(Get<PasswordBox>("Key").Password.Length>0)Get<CheckBox>("ClearKey").IsChecked=false;};
   Btn("Test").Click+=async delegate{await Translate(true,false);};

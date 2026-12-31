@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Windows;
@@ -927,6 +927,22 @@ partial class App {
    using(var cg4=System.Drawing.Graphics.FromImage(clsBmp))cg4.Clear(System.Drawing.Color.FromArgb(245,245,245));
    if(AutoVerifyClassify(clsBmp)!="white")return 91;
   }
+  // Verify v1.9.12: workflow orchestrator report/state helpers (no game needed).
+  var flowRep=new WorkflowReport{Result="通过",StartedAt="2027-01-01 03:00:00",FinishedAt="2027-01-01 03:01:00",RowsTotal=49721,RowsTranslated=49721,PatchFiles=172,Restored=true};
+  flowRep.Steps.Add(new WorkflowStepInfo{Id="preflight",Title="预检",Status="done",Detail="ok"});
+  flowRep.Steps.Add(new WorkflowStepInfo{Id="verify",Title="实机验收",Status="done",Detail="OCR ok"});
+  flowRep.Verification=new AutoVerifyReport{Passed=true,CjkCount=8,CjkRatio=0.727,OcrText="话题的后续"};
+  flowRep.Log.Add("preflight ok");
+  string flowMd=WorkflowMarkdown(flowRep);
+  if(flowMd.IndexOf("Saku 全流程自动任务报告",StringComparison.Ordinal)<0||flowMd.IndexOf("preflight")<0||flowMd.IndexOf("| 实机验收 | done |",StringComparison.Ordinal)<0)return 92;
+  string flowJs=Json().Serialize(flowRep);
+  var flowBack=Json().Deserialize<WorkflowReport>(flowJs);
+  if(flowBack.Steps.Count!=2||flowBack.Verification==null||!flowBack.Verification.Passed||flowBack.Verification.CjkCount!=8||flowBack.RowsTotal!=49721||flowBack.PatchFiles!=172||!flowBack.Restored)return 92;
+  var flowStep=WorkflowStep(flowBack,"preflight","预检");
+  if(flowStep!=flowBack.Steps[0]||!WorkflowDone(flowBack,"preflight")||WorkflowDone(flowBack,"missing"))return 92;
+  if(WorkflowSafeFile(" \"C:\\temp\\a.vnpatch\" ")!="C:\\temp\\a.vnpatch")return 92;
+  var flowProf=new WorkflowGameProfile();
+  if(flowProf.ExeName!="sakusaku.exe"||flowProf.WindowTitleContains!="Saku Saku"||flowProf.OverlayName!="patch2.xp3"||flowProf.Scheme!="Koi ga Saku Koro Sakura Doki"||!flowProf.RebuildCopy||!flowProf.CloseGame||!flowProf.RestoreAfterSuccess)return 92;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

@@ -166,6 +166,54 @@ partial class App {
  static string SakuCxTarget(string root){return Path.Combine(root,"patch2.xp3");}
  static string SakuCxBackup(string root){return SakuCxTarget(root)+".vn-original";}
  static string SakuCxMarker(string root){return SakuCxTarget(root)+".vn-created";}
+ static void WriteSakuCxDialogCompat(string root,string stage){
+  // Saku 的 patch.xp3 把 MyYesNoDialog.getMessageMap 换成了只做全匹配的版本，
+  // 丢掉了原本的 yesnoMatch 部分匹配；读档触发“ラベル位置変更”确认时
+  // 会把整段提示当 part 名，UILoader 找不到 part 后把全部 dialog 图层叠成乱码。
+  // 在 patch2 的 Cx 覆盖包里同步覆盖 custom.tjs 与 main/dialog.func，
+  // 恢复部分匹配并补上 AskLabelChanged / AskStartFail 的 UI part 定义。
+  string patchXp3=Path.Combine(root,"patch.xp3"),dataXp3=Path.Combine(root,"data.xp3");
+  // 小型 fixture（只含 data\scenario 的合成测试目录）没有原版 patch.xp3 / data.xp3；
+  // 此时只需生成 Cx 覆盖包，跳过“二次确认框兼容”的可选附加层。
+  if(!File.Exists(patchXp3)||!File.Exists(dataXp3))return;
+  byte[] cb=ArchiveExternal.ReadGarbroEntryData(patchXp3,"custom.tjs",ArchiveExternal.SakuCxScheme);
+  string ctext=cb.Length>=2&&cb[0]==0xFF&&cb[1]==0xFE?Encoding.Unicode.GetString(cb,2,cb.Length-2):Encoding.Unicode.GetString(cb);
+  string nl=ctext.Contains("\r\n")?"\r\n":"\n";
+  var cl=ctext.Replace("\r\n","\n").Split('\n').ToList();
+  int gi=-1;
+  for(int i=0;i<cl.Count;i++)if(cl[i].Contains("var r = (yesnoMap[m] != \"\") ? yesnoMap[m] : m;")){gi=i;break;}
+  if(gi<0)throw new IOException("Saku 确认框兼容修复：custom.tjs 中未找到预期的 getMessageMap 实现。");
+  cl.RemoveAt(gi);
+  cl.InsertRange(gi,new[]{
+   "\t\t\tvar r = yesnoMap[m];",
+   "\t\t\tif (r === void || r === \"\") {",
+   "\t\t\t\tif (m.indexOf(\"そのまま再開しますか？\") >= 0) r = \"AskLabelChanged\";",
+   "\t\t\t\telse if (m.indexOf(\"冒頭から再開しますか？\") >= 0) r = \"AskStartFail\";",
+   "\t\t\t\telse if (m.indexOf(\"まで戻りますか?\") >= 0) r = \"AskBackTo\";",
+   "\t\t\t\telse if (m.indexOf(\"をはさみますか?\") >= 0) r = \"AskSave\";",
+   "\t\t\t\telse if (m.indexOf(\"をたどりますか?\") >= 0) r = \"AskLoad\";",
+   "\t\t\t}",
+   "\t\t\tif (r === void || r === \"\") r = m;"
+  });
+  int ri=-1;
+  for(int i=0;i<cl.Count;i++)if(cl[i].Contains("AskNext:")&&cl[i].Contains("次の選択肢に進みますか")){ri=i;break;}
+  if(ri<0)throw new IOException("Saku 确认框兼容修复：custom.tjs 中未找到 replace 表。");
+  cl.Insert(ri+1,"\tAskLabelChanged: \"剧本标签位置发生变化。是否仍要继续读取？\",");
+  cl.Insert(ri+2,"\tAskStartFail:    \"剧本标签不匹配。是否从该场景开头重新开始？\",");
+  File.WriteAllText(Path.Combine(stage,"custom.tjs"),String.Join(nl,cl.ToArray()),new UnicodeEncoding(false,true));
+  byte[] db=ArchiveExternal.ReadGarbroEntryData(dataXp3,"main/dialog.func",ArchiveExternal.SakuCxScheme);
+  var code=Encoding.GetEncoding(932);
+  var dl=code.GetString(db).Replace("\r\n","\n").Split('\n').ToList();
+  if(dl.Any(x=>x.StartsWith("part,AskLabelChanged,")))return;
+  int di=-1;
+  for(int i=0;i<dl.Count;i++)if(dl[i].StartsWith("part,AskNext,")){di=i;break;}
+  if(di<0)throw new IOException("Saku 确认框兼容修复：main/dialog.func 中未找到 AskNext part。");
+  dl.Insert(di+1,"part,AskLabelChanged,\task,");
+  dl.Insert(di+2,"part,AskStartFail,\t\task,");
+  // UILoader 用 Storages.chopStorageExt("dialog.csv")+".func" 查找，实际找的是归档根的 dialog.func。
+  string dpath=Path.Combine(stage,"dialog.func");
+  File.WriteAllBytes(dpath,code.GetBytes(String.Join("\r\n",dl.ToArray())));
+ }
  static int BuildSakuCxPatch(string root,List<PatchFile> items,string target){
   // KiriKiri 的 patch2.xp3 是平铺读取：原版 Saku 的 172 个场景脚本都必须
   // 以文件名放在归档根目录，并沿用原 patch.xp3 的 Cx scheme 加密。
@@ -179,6 +227,7 @@ partial class App {
     if(!names.Add(name))throw new IOException("Saku 加密覆盖包内存在同名脚本："+name);
     File.WriteAllBytes(Path.Combine(stage,name),Render(root,item));
    }
+   WriteSakuCxDialogCompat(root,stage);
    return ArchiveExternal.RepackXp3Cx(stage,target,ArchiveExternal.SakuCxScheme);
   }finally{try{Directory.Delete(stage,true);}catch{}}
  }

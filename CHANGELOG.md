@@ -3,7 +3,16 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.9.11`（当前 · Saku 全自动验收：独立副本隔离 → Cx 补丁 → 实机读档 OCR → 自动还原）
+## `v1.9.12`（当前 · 读档确认框乱码修复 + Saku 全流程自动任务）
+
+- **读档确认框乱码根因**：翻译后的 `Scenario_*.txt` 换行位置变化，会让 KAG 在 Load 存档时弹出第二个确认（`シナリオのラベル位置変更が検出されました。…そのまま再開しますか？`）。`custom.tjs` 重写的 `getMessageMap` 只做 `yesnoMap` 精确匹配，未保留 `MyYesNoDialog.tjs` 的 `yesnoMatch` 部分匹配，于是把原始日文长句当作 `dialog` 图层名传给 `UILoader`；`dialog.func` 又没有 `AskLabelChanged` / `AskStartFail` 两个 part，过滤器不生效，`dialog@*%layer.png` 的所有文字层被叠出来，形成乱码。
+- **修复**：`src/Patch.cs` 新增 `WriteSakuCxDialogCompat`：在 v1.9.10 的 Cx `patch2.xp3` 基础上，从原版 `data.xp3` 读 `main/dialog.func` 并在包根写入合并后的 `dialog.func`（原有 part + `part,AskLabelChanged,ask,` + `part,AskStartFail,ask,`）；把原 `dialog.csv` 改为无 BOM UTF-8 置于包根（`patch2.xp3` 现 174 条目 = 172 场景 + `dialog.func` + `dialog.csv`），并把 `custom.tjs` 的 `getMessageMap` 改为先 `yesnoMap` 再 `yesnoMatch`、最后返回原键。可见文字由 `CustomYesNoDialog` 的 `replace` 映射（`AskLabelChanged` →「剧本标签位置发生变化。是否仍要继续读取？」；`AskStartFail` →「剧本标签不匹配。是否从该场景开头重新开始？」）。小型无 `patch.xp3`/`data.xp3` 的合成 fixture 会跳过该附加层。
+- **全流程自动任务**：新增 `src/WorkflowOrchestrator.cs`（`WorkflowOptions` / `WorkflowReport` / `WorkflowStepInfo` / `WorkflowGameProfile` / `WorkflowWindow`）及 `Shell.xaml` 的「全流程自动任务（Saku）…」入口。顺序：预检 → 复用或创建隔离副本 → 由 `.vnproj` 生成 `.vnpatch` 并校验 → 调用 `RunAutoVerify` → `workflow-report.json` / `workflow-report.md`；失败或取消可保留断点，下次可勾选「复用已有测试副本（断点续跑）」。原版目录只读。
+- **自动验收增强**：`src/AutoVerify.cs` 在确认阶段保存 `confirm.png` / `confirm2.png`；`dialogue.png` 每次循环更新为最新对话栏截图（避免把确认框误当最终画面）。实测点击第一次 YES 后出现正确中文提示「剧本标签位置发生变化。是否仍要继续读取？」（不再乱码），第二次 YES 后正常进入中文对话。
+- **实测（2027-01-01）**：`C:\Users\郝温\AppData\Local\VNTranslate\workflow\reports\20270101-032536` 全流程通过（reuse copy/build/verify 全 done；`AutoVerify` 报告 `auto-verify\reports\20270101-032619`，OCR「话题的后续啊，对了]」8/11=72.7%，`Installed/Restored/GameClosed=True`）。`C:\Windows\TEMP\vn1912_iso` 本地隔离副本 8 套回归全部 exit 0（TestMainline 需清除重复 `NO_PROXY/no_proxy` 环境后通过）；`TestLauncher` 断言 1–92 全过；`scripts/package.ps1` PASS。
+- **发布（2027-01-01 03:42 收口）**：`dist\VNTranslate.exe` 704,000 B / 03:36:34 / `12684749F0A60CCBB12E8092D3E52904976423A48AD0DF2CD8EFFEE9A1F7A2D0`；`dist\VNTranslate-Setup.exe` 29,147,136 B / 03:36:39 / `B58A86773E0539C6BCE77F505E78E71DC66CB994E2A8EBF04492AD0C64E74073`；`dist\VNTranslate-Portable.zip` 28,721,325 B / 03:36:46 / `FDDC4AEDEB034B6D231F9E2C434FDB05B91DD88AC53BEF25075994BDE650C397`。
+
+## `v1.9.11`（已完成 · Saku 全自动验收：独立副本隔离 → Cx 补丁 → 实机读档 OCR → 自动还原）
 
 - **入口**：`src/Shell.xaml`「重打包与还原验证」页新增「全自动验收（Saku）…」按钮，`src/Patch.cs` 的 `SetupPatch` 调 `SetupAutoVerify` 弹出 `AutoVerifyWindow`；`src/AutoVerify.cs` 新增 `AutoVerifyOptions` / `AutoVerifyReport` / `AutoVerifyLast`、`AutoVerifyWindow`，以及 `AutoVerifyCreateTestCopy` / `RunAutoVerify` / `AutoVerifyClassify` 等流程。
 - **全自动验收**：原版目录、测试副本、`.vnpatch` 三项路径 + 选项（验收结束自动关闭测试游戏、成功后自动还原原版；失败时始终尝试还原）。「创建/重建测试副本」从原版 robocopy 全量隔离并生成 sha256 清单 `%LOCALAPPDATA%\VNTranslate\auto-verify\manifests\`；「安装并全自动验收」走 `InstallSakuCxPatch` → 启动 Saku → 像素分类 `warning/load/dim/white` → 自动点击 WARNING、Load Game、存档 1、两次读档确认 YES → 裁剪对话栏 → `RapidOcr` 中文 OCR → 判定（CJK 计数/占比）→ 关游戏 → 自动还原。报告和 `dialogue.png` 落盘 `auto-verify\reports\<时间戳>\`；设置保存 `auto-verify\last.json`。

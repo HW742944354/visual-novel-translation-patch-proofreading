@@ -1,6 +1,6 @@
 ﻿# 1.8 至 2.0 路线图与实施方案
 
-当前基线：**`v1.9.11`**（分支 `longlong/saku-flow`）。严格遵循 [AGENTS.md](../AGENTS.md) 版本号红线：完整游戏实时翻译 + 真实明文原生补丁两主线全部通过并经用户同意前，严禁使用 `v2.0.0` 或任何 `2.x` 预发布号。
+当前基线：**`v1.9.12`**（分支 `longlong/saku-flow`）。严格遵循 [AGENTS.md](../AGENTS.md) 版本号红线：完整游戏实时翻译 + 真实明文原生补丁两主线全部通过并经用户同意前，严禁使用 `v2.0.0` 或任何 `2.x` 预发布号。
 
 ## 用户定型四段式主流程计划（`v1.9.2 → v2.0.0`）
 
@@ -17,7 +17,8 @@
 | **`v1.9.8`（自动化与安装验证通过，实机验收未做）** | **集成 KiriKiri 工坊 v2.3 全部功能 + 新运行时**：五种 XP3 加密方式（`none` / `neko_vol0` / `neko_vol0_steam` / `neko_vol1` / `neko_vol1_steam`）用于预览、解包与加密重打包（多次批量解包共用当前选择，`none` 下含加密条目的包跳过并提示）；新增 `GarSchemeDialog.cs` 方案库（搜索 / 类型筛选 / 对当前可见列表前 240 个方案调用 `garbro_bridge attempt` 自动试探 / 解包全部或选中）；新增 `ArchiveExternal.cs` 支撑 GARbro 通用归档（XP3 / ZIP 优先内置，任一内置解析失败回退 GARbro；7z / rar 等走 GARbro）；本地浏览单击快速打开、`Ctrl` / `Shift` 多选、双击目录或系统默认程序打开、批量解包 XP3 按包名同名子文件夹；新增随包 `dist\runtime`（GARbro、garbro-bridge、krkrxp3）。 | 8 套回归全部 exit 0；`TestLauncher` 断言 **1–88** 全过；`scripts/package.ps1` 输出 `PASS: install, shortcut, hash, uninstall, portable ZIP`；发布哈希与验证记录见 [ACCEPTANCE.md](ACCEPTANCE.md)；独立只读审查初查 B1/B2/B3 及主要建议已整改，第二轮独立复审通过（无阻断项）。双主线实机全流程验收尚未进行。 |
 | **`v1.9.9`（已完成 · Saku 文本翻译+补丁，自动化与隔离验证通过）** | **Saku Saku `data\scenario\*.txt` 块级提取 / 全量翻译 / UTF-16LE BOM 补丁**：`Extraction.cs` 增加 Saku 块解析（`【角色】` + 多行正文、`@`/`*`/`;` 过滤、纯标点对白放行）；`Patch.cs` 增加 `data\scenario\*.txt` 安全路径与块级 `Render`（按行范围校验原文、保留换行、写 UTF-16LE BOM）；实测 172 文件 / 49,721 行全部有译文，生成 `.vnpatch`（172 文件，5,076,949 B）并完成安装→重扫→还原验证（missing=0、mismatch=0、restore changed=0）。 | 8 套回归全部 exit 0；`TestLauncher` 断言 **1–89** 全过；package PASS；未做游戏内目视验收。 |
 | **`v1.9.10`（已完成 · Saku 中文补丁实机生效：Cx 加密 patch2.xp3 覆盖包）** | `ArchiveExternal.cs` 新增 `GarbroCxRepackPath` / `GarbroCxRepackAvailable` / `RepackXp3Cx`；随包新增 `garbro_cx_repack.exe`；`Patch.cs` 全部 Saku 场景补丁改为 `patch2.xp3` Cx 覆盖分支（`.vn-created` / `.vn-original` 标记、纯 Cx 恢复）。`G:\SakuSaku_Test_v199` 安装→Load→存档读档显示中文。 | 8 套回归 exit 0；`TestLauncher` 断言 **1–90** 全过；package PASS；实机读档中文，读档确认框乱码待查；全流程验收未做。 |
-| **`v1.9.11`（当前 · Saku 全自动验收：隔离副本 → Cx 补丁 → 实机读档 OCR → 自动还原）** | 新增「全自动验收（Saku）…」入口；`AutoVerify.cs` 实现 robocopy 隔离副本+sha256 清单、Cx 补丁安装、像素状态机、自动读档、对话栏 RapidOCR 中文判定、自动关闭与还原；`tests/Features.cs` 增断言 91。 | 新副本 `G:\SakuSaku_AutoVerify_Test` 自动验收 Passed=True（OCR 8 汉字 / 72.7%）；`G:\SakuSaku_Test_v199` 复跑通过；TestLauncher 1–91、8 套回归与 package PASS；读档确认框乱码已知。 |
+| **`v1.9.11`（已完成 · Saku 全自动验收：隔离副本 → Cx 补丁 → 实机读档 OCR → 自动还原）** | 新增「全自动验收（Saku）…」入口；`AutoVerify.cs` 实现 robocopy 隔离副本+sha256 清单、Cx 补丁安装、像素状态机、自动读档、对话栏 RapidOCR 中文判定、自动关闭与还原；`tests/Features.cs` 增断言 91。 | 新副本 `G:\SakuSaku_AutoVerify_Test` 自动验收 Passed=True（OCR 8 汉字 / 72.7%）；`G:\SakuSaku_Test_v199` 复跑通过；TestLauncher 1–91、8 套回归与 package PASS；读档确认框乱码已知。 |
+| **`v1.9.12`（当前 · 读档确认框断点修复 + Saku 全流程自动任务）** | 修 `custom.tjs getMessageMap` 丢 `yesnoMatch` 的根因：包根合并 `dialog.func`（原 part + `AskLabelChanged`/`AskStartFail`）+ 无 BOM `dialog.csv` → 174 条目 Cx patch2；`CustomYesNoDialog` 用中文 replace。新增 `src/WorkflowOrchestrator.cs` + Shell「全流程自动任务（Saku）…」：预检 → 复用/创建副本 → 生成 `.vnpatch` → 自动验收 → JSON/MD 报告；`AutoVerify` 保存 `confirm.png/confirm2.png`，`dialogue.png` 只取最终对话截图。 | 全流程真实验收 `workflow\reports\20270101-032536` / auto `20270101-032619`：OCR 8/11=72.7%，还原=通过；`confirm2.png` 中文提示无乱码；8 套回归 + TestLauncher 1–92 全过；package PASS。 |
 | **验收收口（`v2.0.0` 前置）** | **双主线实机验收**：完整验收《Saku Saku》实时主线 + 《三色绘恋》隔离副本补丁（解包/智能发现→建工程/批翻→精修→预检与导出扁平 `patchN.xp3`→实机对话/选项/存读档/还原验证）。 | 问题单清零，形成完整实机验收报告。 |
 | **`v2.0.0`（正式里程碑）** | 两条真实主线全部通过三方复核（猫猫/龙龙/鱼鱼）并获**用户明确确认**后，发布正式 `v2.0.0`。 | 新装/升级/便携包三端校验通过。 |
 
@@ -58,6 +59,7 @@
 - **`v1.9.0–v1.9.1`**：一体化补丁人工精修工作台（支持读取已有 `.vnproj` 或导入 `.vnpatch` + 源 XP3、快速筛选「纯汉字/简中残留/疑问号差异/未锁定/角色名」、编辑锁定并一键生成与更新扁平 `patchN.xp3`）；非默认语言方向独立 `dialogues/<hash>.<pair>.vnproj`；校对台内嵌并排双候选对比面板；`FastMt` SQLite 持久化。
 - **`v1.9.2–v1.9.3`**：《Saku Saku》全程覆盖与《三色绘恋》补丁全流程回归复测。
 - **`v1.9.10`**：Saku 中文补丁改用 Cx 加密 `patch2.xp3` 覆盖包；独立副本实机读档显示中文（说话人「悠真」）；8 套回归 exit 0、断言 1–90、package PASS；读档确认框乱码待查。
+- **`v1.9.12`**：读档确认框乱码修复（包根 `dialog.func` / `dialog.csv` + `getMessageMap` 补丁）+ 全流程自动任务（`WorkflowOrchestrator.cs`）；全流程实测通过，OCR 8/11=72.7%，8 套回归、断言 1–92、package PASS。
 - **`v1.9.11`**：新增 Saku 全自动验收（新建隔离副本→安装 Cx patch2→启动读档→RapidOCR 中文验证→自动还原）；新副本自动验收通过（8 汉字 / 72.7%）；TestLauncher 1–91、8 套回归与 package PASS；读档确认框乱码待查。
 - **`v1.9.9`**：新增 Saku Saku 剧本文本块提取、全量翻译、UTF-16LE BOM 补丁写回与回滚；172 文件 49,721 行全覆盖，隔离验证 missing=0/mismatch=0/restore=0；8 套回归 exit 0、断言 1–89、package PASS。未做游戏内目视验收。
 - **`v1.9.8`**：集成 KiriKiri 工坊 v2.3 全部功能（XP3 五种加密与重打包、GARbro 方案库、GARbro 通用归档、本地浏览增强），安装版与便携包随附 `runtime\`；8 套回归 exit 0、断言 1–88、安装 / 便携包验证 PASS，发布哈希与审查记录见 [ACCEPTANCE.md](ACCEPTANCE.md)；双主线实机验收未做。

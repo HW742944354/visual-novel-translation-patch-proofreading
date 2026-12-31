@@ -18,6 +18,7 @@ partial class App {
  public class AutoVerifyOptions {
   public string OriginalRoot="",TestRoot="",PatchPath="";
   public bool VerifyOnly,CloseGame=true,RestoreAfterSuccess=true;
+  public string ExeName="sakusaku.exe",WindowTitleContains="Saku Saku";
  }
  public class AutoVerifyReport {
   public bool Passed,Installed,WasAlreadyInstalled,Restored,GameClosed;
@@ -200,24 +201,25 @@ partial class App {
  static AutoRect AutoVerifyRect(IntPtr hwnd){
   AutoRect r;GetWindowRect(hwnd,out r);return r;
  }
- static IntPtr AutoVerifyFindWindow(int pid){
+ static IntPtr AutoVerifyFindWindow(int pid,string titleContains){
   IntPtr found=IntPtr.Zero;
+  string want=String.IsNullOrWhiteSpace(titleContains)?"Saku Saku":titleContains;
   AutoEnumWindowsProc cb=delegate(IntPtr h,IntPtr lp){
    uint p;GetWindowThreadProcessId(h,out p);
    if(p!=(uint)pid||!IsWindowVisible(h))return true;
    int n=GetWindowTextLength(h);if(n<=0)return true;
    var sb=new StringBuilder(n+2);GetWindowText(h,sb,n+2);
-   if(sb.ToString().IndexOf("Saku Saku",StringComparison.OrdinalIgnoreCase)<0)return true;
+   if(sb.ToString().IndexOf(want,StringComparison.OrdinalIgnoreCase)<0)return true;
    AutoRect r=AutoVerifyRect(h);
    if(r.Right-r.Left>500&&r.Bottom-r.Top>400){found=h;return false;}
    return true;
   };
   EnumWindows(cb,IntPtr.Zero);return found;
  }
- static IntPtr AutoVerifyWaitWindow(int pid,int timeoutMs,CancellationToken token){
+ static IntPtr AutoVerifyWaitWindow(int pid,int timeoutMs,CancellationToken token,string titleContains){
   var sw=Stopwatch.StartNew();
   while(sw.ElapsedMilliseconds<timeoutMs){
-   IntPtr h=AutoVerifyFindWindow(pid);if(h!=IntPtr.Zero)return h;
+   IntPtr h=AutoVerifyFindWindow(pid,titleContains);if(h!=IntPtr.Zero)return h;
    AutoVerifyWait(300,token);
   }
   throw new IOException("等待 Saku 主窗口超时（45 秒）。");
@@ -331,7 +333,8 @@ partial class App {
   try{
    test=AutoVerifyInputDir(opts.TestRoot);report.TestRoot=test;report.OriginalRoot=AutoVerifyInputDir(opts.OriginalRoot);report.PatchPath=String.IsNullOrWhiteSpace(opts.PatchPath)?"":Path.GetFullPath(opts.PatchPath.Trim().Trim('"'));
    if(test.Length==0||!Directory.Exists(test))throw new IOException("测试副本目录不存在："+opts.TestRoot);
-   if(!File.Exists(Path.Combine(test,"sakusaku.exe")))throw new IOException("测试副本缺少 sakusaku.exe："+test);
+   string exeName=String.IsNullOrWhiteSpace(opts.ExeName)?"sakusaku.exe":opts.ExeName;
+   if(!File.Exists(Path.Combine(test,exeName)))throw new IOException("测试副本缺少 "+exeName+"："+test);
    if(!opts.VerifyOnly){
     if(report.PatchPath.Length==0||!File.Exists(report.PatchPath))throw new IOException("补丁文件不存在："+opts.PatchPath);
    }
@@ -357,10 +360,10 @@ partial class App {
    }
 
    log("启动 sakusaku.exe…");
-   var psi=new ProcessStartInfo(Path.Combine(test,"sakusaku.exe")){WorkingDirectory=test,UseShellExecute=false};
+   var psi=new ProcessStartInfo(Path.Combine(test,exeName)){WorkingDirectory=test,UseShellExecute=false};
    game=Process.Start(psi);if(game==null)throw new IOException("无法启动 sakusaku.exe。");
    log("已启动 PID="+game.Id+"，等待游戏窗口…");
-   hwnd=AutoVerifyWaitWindow(game.Id,45000,token);
+   hwnd=AutoVerifyWaitWindow(game.Id,45000,token,opts.WindowTitleContains);
    AutoRect wr=AutoVerifyRect(hwnd);log("已找到主窗口："+(wr.Right-wr.Left)+" × "+(wr.Bottom-wr.Top)+"，置顶并检测界面。");
    AutoVerifyBringFront(hwnd);AutoVerifyWait(800,token);
 
@@ -383,6 +386,7 @@ partial class App {
    AutoVerifyWait(800,token);
    AutoVerifyClick(hwnd,230,220);
    AutoVerifyWait(6000,token);
+   try{using(var cs=AutoVerifyShot(hwnd)){string cp=Path.Combine(reportDir,"confirm.png");cs.Save(cp,ImageFormat.Png);}}catch{}
    log("点击读档确认 YES…");
    AutoVerifyClick(hwnd,542,423);
 
@@ -390,7 +394,11 @@ partial class App {
    for(int i=0;i<8&&!passed;i++){
     AutoVerifyWait(i==0?3500:3000,token);
     using(var shot=AutoVerifyShot(hwnd)){
-     if(i==0){string sp=Path.Combine(reportDir,"dialogue.png");shot.Save(sp,ImageFormat.Png);report.Screenshot=sp;}
+     if(i==0){
+      string cp=Path.Combine(reportDir,"confirm2.png");shot.Save(cp,ImageFormat.Png);
+      log("已显示二次确认框（标签位置变化），点击 YES 继续…");
+     }
+     string sp=Path.Combine(reportDir,"dialogue.png");shot.Save(sp,ImageFormat.Png);report.Screenshot=sp;
      using(var crop=AutoVerifyCropDialogue(shot)){
       try{
        string t=RapidOcr.Read(crop,"en");
@@ -403,7 +411,11 @@ partial class App {
       }catch(Exception ox){log("OCR 未就绪/失败："+ox.Message);}
      }
     }
-    if(!passed&&i<4){log("尚未检测到中文，补点一次 YES…");AutoVerifyClick(hwnd,542,423);}
+    if(!passed&&i<4){
+     if(i==0)log("二次确认框已确认，继续读档…");
+     else log("尚未检测到中文，补点一次 YES…");
+     AutoVerifyClick(hwnd,542,423);
+    }
    }
    report.OcrText=text;report.CjkCount=cjk;report.CjkRatio=ratio;
    if(!passed)throw new IOException("OCR 未在对话栏检测到足够中文（汉字 "+cjk+"，占比 "+(ratio*100).ToString("0.0")+"%）。");

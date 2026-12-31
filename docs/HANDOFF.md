@@ -1,7 +1,16 @@
 > [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v1.9.11 · longlong/saku-flow
+# 当前基线 v1.9.12 · longlong/saku-flow
+
+## 2027-01-01 03:35 鱼鱼完成 `v1.9.12` 读档确认框修复 + Saku 全流程自动任务
+
+- **读档确认框乱码修复**：`custom.tjs getMessageMap` 覆盖了原版，未调用 `yesnoMatch` 部分匹配；翻译后的标签位置变化提示原始日文长句被当作 dialog 图层名 → `dialog.func` 无该 part → `dialog@*%layer.png` 全部叠层。`Patch.WriteSakuCxDialogCompat` 现在向 `patch2.xp3` 包根写入原版 `dialog.func` + 两个 part（`AskLabelChanged`,`AskStartFail`），以无 BOM UTF-8 的 `dialog.csv` 覆盖原版；`custom.tjs` 的 `getMessageMap` 改成先 `yesnoMap`、再 `yesnoMatch`、最后原键；`CustomYesNoDialog` replace 加中文。`patch2.xp3` 现 174 条目；`confirm2.png` 实测只显示「剧本标签位置发生变化。是否仍要继续读取？」。
+- **全流程自动任务**：新增 `src/WorkflowOrchestrator.cs`（`WorkflowOptions/WorkflowReport/WorkflowStepInfo/WorkflowGameProfile/WorkflowWindow`）与 `Shell.xaml` 的「全流程自动任务（Saku）…」按钮 + `App.SetupWorkflowFlow`/`OpenWorkflowFlow`。真实流程：填原版/测试副本/`.vnproj`/输出 `.vnpatch` → 预检 → 复用或创建测试副本（断点续跑）→ `Build`+写 `.vnpatch`+校验 → `RunAutoVerify` → 写 `workflow-report.json`/`.md`，同时保留 auto-verify 报告；原版只读；可取消，失败不清旧日志。
+- **AutoVerify 增强**：确认阶段保存 `confirm.png`/`confirm2.png`；`dialogue.png` 每轮更新；`AutoVerifyReport` 新增 `ConfirmScreenshot`。
+- **实测**：`C:\Users\郝温\AppData\Local\VNTranslate\workflow\reports\20270101-032536` 全流程成功（preflight/copy/build/verify 全 done）；auto `...\auto-verify\reports\20270101-032619`；OCR 8/11=72.7%、Installed/Restored/GameClosed=True；`G:\SakuSaku_Test_v199` 自动还原。`C:\Windows\TEMP\vn1912_iso`：8 套回归 exit 0（TestMainline 需先清除重复 `NO_PROXY/no_proxy` 环境后重跑通过）；`TestLauncher` 断言 1–92 全过。`src/Shell.xaml:16` / `scripts/Setup.cs:76` 版本 1.9.12。
+- **发布**：`dist\VNTranslate.exe` 704,000 B / 03:36:34 / `12684749F0A60CCBB12E8092D3E52904976423A48AD0DF2CD8EFFEE9A1F7A2D0`；`dist\VNTranslate-Setup.exe` 29,147,136 B / 03:36:39 / `B58A86773E0539C6BCE77F505E78E71DC66CB994E2A8EBF04492AD0C64E74073`；`dist\VNTranslate-Portable.zip` 28,721,325 B / 03:36:46 / `FDDC4AEDEB034B6D231F9E2C434FDB05B91DD88AC53BEF25075994BDE650C397`。`scripts/package.ps1` PASS。
+- **未做**：全流程对白/选项/存读档完整验收；v2.0.0 门槛未达成。
 
 ## 2027-01-01 02:25 鱼鱼完成 `v1.9.11` Saku 全自动验收（独立副本隔离 → Cx patch2 → 实机读档 OCR → 自动还原）
 
