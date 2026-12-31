@@ -398,6 +398,7 @@ public static class ArchiveWorkshopCore {
    if(!encChunk&&!infoEnc&&(totU!=infoUncomp||totC!=infoComp))throw new IOException("info 大小与 segm 汇总不一致："+infoPath);
    string path=((!String.IsNullOrEmpty(encPath)?encPath:infoPath)??"").Replace('\\','/');
    string ext=System.IO.Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
+   if(entries.Count>=200000)throw new IOException("XP3 条目过多");
    entries.Add(new ArchiveEntryItem{
     Index=entries.Count,Path=path,DisplayName=path,Extension=ext,
     UncompressedSize=(long)totU,CompressedSize=(long)totC,IsEncrypted=encChunk||infoEnc,
@@ -478,6 +479,7 @@ public static class ArchiveWorkshopCore {
     string ext=System.IO.Path.GetExtension(norm).TrimStart('.').ToLowerInvariant();
     long ms=0;
     try{ms=(long)(ze.LastWriteTime.UtcDateTime-new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc)).TotalMilliseconds;}catch{}
+    if(list.Count>=200000)throw new IOException("ZIP 条目过多");
     list.Add(new ArchiveEntryItem{
      Index=list.Count,ZipIndex=i,Path=norm,DisplayName=norm,Extension=ext,
      UncompressedSize=ze.Length,CompressedSize=ze.CompressedLength,IsEncrypted=false,
@@ -505,6 +507,7 @@ public static class ArchiveWorkshopCore {
       total+=n;if(total>MaxEntryBytes)throw new IOException("解压结果超过大小限制");
       ms.Write(buf,0,n);
      }
+      if(total!=ze.Length)throw new IOException("ZIP 长度不符");
      return ms.ToArray();
     }
    }catch(InvalidDataException ex){
@@ -537,6 +540,8 @@ public static class ArchiveWorkshopCore {
   return ExtractEntries(archivePath,entries,outDir,descramble,allowOverwrite,"none",onProgress,ct);
  }
  public static ArchiveExtractOutcome ExtractEntries(string archivePath,IList<ArchiveEntryItem> entries,string outDir,bool descramble,bool allowOverwrite,string encryption,Action<int,int,string> onProgress,CancellationToken ct){
+  ValidateBudget(entries);
+  long remainingBytes=16L*1024*1024*1024;
   string enc=ArchiveExternal.NormalizeEncryption(encryption);
   var outcome=new ArchiveExtractOutcome();
   PatchWorkbench.RejectReparseChain(outDir);
@@ -562,12 +567,16 @@ public static class ArchiveWorkshopCore {
     }
     if(!allowOverwrite&&File.Exists(dest))throw new IOException("目标文件已存在（未启用覆盖）："+e.Path);
     byte[] data=ReadEntryData(archivePath,e,descramble,enc);
+    if(data.LongLength>remainingBytes){outcome.Errors.Add("已达到 16 GB 解包上限");break;}
+    remainingBytes-=data.LongLength;
     string parent=System.IO.Path.GetDirectoryName(dest);
     Directory.CreateDirectory(parent);
     PatchWorkbench.RejectReparseChain(dest);
-    using(var fs=new FileStream(dest,allowOverwrite?FileMode.Create:FileMode.CreateNew,FileAccess.Write,FileShare.None)){
-     fs.Write(data,0,data.Length);
-    }
+    string tmp=dest+".tmp-"+Guid.NewGuid().ToString("N");
+    try{
+     using(var fs=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None))fs.Write(data,0,data.Length);
+     if(allowOverwrite&&File.Exists(dest))File.Replace(tmp,dest,null);else File.Move(tmp,dest);
+    }finally{if(File.Exists(tmp))File.Delete(tmp);}
     outcome.Written.Add(e.Path);
    }catch(Exception ex){
     outcome.Errors.Add(e.Path+": "+ex.Message);
@@ -587,9 +596,17 @@ public static class ArchiveWorkshopCore {
   File.WriteAllText(outCsv,sb.ToString(),new UTF8Encoding(true));
  }
 
+ internal static void ValidateBudget(IList<ArchiveEntryItem> entries){
+  if(entries.Count>200000)throw new IOException("归档条目过多");
+  long remaining=16L*1024*1024*1024;
+  foreach(var e in entries){
+   if(e.UncompressedSize<0||e.UncompressedSize>remaining)throw new IOException("解包总量超过 16 GB 或长度无效");
+   remaining-=e.UncompressedSize;
+  }
+ }
  static string CsvSafe(string s){
   s=s??"";
-  if(s.Length>0&&("=+-@\t\r".IndexOf(s[0])>=0))s="'"+s;
+  if(System.Text.RegularExpressions.Regex.IsMatch(s,@"^\s*[=+@\-]|^[\t\r\n]"))s="'"+s;
   return "\""+s.Replace("\"","\"\"")+"\"";
  }
 
@@ -929,6 +946,7 @@ public class ArchiveWorkshopWindow : Window {
 
  static void OpenWithDefault(string path){
   try{
+   if(MessageBox.Show("使用系统默认程序打开以下文件？仅打开可信文件。\n"+path,"打开归档文件",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
    Process.Start(new ProcessStartInfo{FileName=path,UseShellExecute=true});
   }catch(Exception ex){
    MessageBox.Show("无法用系统默认程序打开：\n"+path+"\n\n"+ex.Message,"打开文件",MessageBoxButton.OK,MessageBoxImage.Warning);
@@ -1206,7 +1224,7 @@ public class ArchiveWorkshopWindow : Window {
     try{Process.Start("explorer.exe","\""+outDir+"\"");}catch{}
    }
   }catch(Exception ex){if(!closed)MessageBox.Show(this,"解包失败："+ex.Message,"解包");}
-  finally{cts=null;if(!closed)SetBusy(false,null);}
+  finally{if(cts!=null)cts.Dispose();cts=null;if(!closed)SetBusy(false,null);}
  }
 
  async Task DoGarbroExtract(string scheme,IList<ArchiveEntryItem> targets,string outDir,bool allowOverwrite){
@@ -1214,14 +1232,14 @@ public class ArchiveWorkshopWindow : Window {
   var wanted=targets!=null?targets.ToList():allEntries.ToList();
   if(wanted.Count==0){statusText.Text="没有可解包的条目。";return;}
   int preSkipped=0;
-  if(!allowOverwrite){
+  {
    var fresh=new List<ArchiveEntryItem>();
    foreach(var e in wanted){
     bool skip=false;
     try{
      var parts=ArchiveWorkshopCore.SafeMemberParts(e.Path);
      string dest=System.IO.Path.Combine(new[]{outDir}.Concat(parts).ToArray());
-     skip=File.Exists(dest);
+     PatchWorkbench.RejectReparseChain(dest);skip=!allowOverwrite&&File.Exists(dest);
     }catch{skip=true;}
     if(skip)preSkipped++;else fresh.Add(e);
    }
@@ -1237,6 +1255,7 @@ public class ArchiveWorkshopWindow : Window {
   progressBar.IsIndeterminate=true;
   SetBusy(true,"正在通过 GARbro 解包 "+paths.Count+" 项…");
   try{
+   ArchiveWorkshopCore.ValidateBudget(wanted);
    var res=await Task.Run(()=>ArchiveExternal.ExtractGarbro(archivePath,outDir,scheme??"",paths,1800000));
    if(closed)return;
    string msg=String.Format("GARbro 解包完成：成功 {0} · 失败 {1} · 跳过 {2}",res.OkCount,res.FailedCount,res.SkippedCount);
@@ -1312,7 +1331,7 @@ public class ArchiveWorkshopWindow : Window {
    if(MessageBox.Show(this,msg+(notes.Count>0?"\n"+String.Join("\n",notes.Take(8)):"")+"\n\n是否打开输出根目录？","批量解包完成",MessageBoxButton.YesNo)==MessageBoxResult.Yes){
     try{Process.Start("explorer.exe","\""+outRoot+"\"");}catch{}
    }
-  }finally{cts=null;if(!closed)SetBusy(false,null);}
+  }finally{if(cts!=null)cts.Dispose();cts=null;if(!closed)SetBusy(false,null);}
  }
 
  void ExportCsv(){
@@ -1323,13 +1342,17 @@ public class ArchiveWorkshopWindow : Window {
   catch(Exception ex){MessageBox.Show(this,"导出失败："+ex.Message,"导出 CSV");}
  }
 
- void DumpIndex(){
+ async void DumpIndex(){
+  if(busy||closed)return;
   if(String.IsNullOrEmpty(curArchive)||!curArchive.EndsWith(".xp3",StringComparison.OrdinalIgnoreCase)){statusText.Text="仅 XP3 支持导出原始索引。";return;}
   var d=new Microsoft.Win32.SaveFileDialog{Title="导出 XP3 原始索引",Filter="索引文件|*.index",FileName=System.IO.Path.GetFileNameWithoutExtension(curArchive)+".index"};
   if(d.ShowDialog(this)!=true)return;
   try{
    PatchWorkbench.RejectReparseChain(d.FileName);
-   File.WriteAllBytes(d.FileName,ArchiveWorkshopCore.ReadRawXp3Index(curArchive));
+   string source=curArchive,target=d.FileName;
+   SetBusy(true,"正在导出原始索引…");
+   try{await Task.Run(()=>File.WriteAllBytes(target,ArchiveWorkshopCore.ReadRawXp3Index(source)));}
+   finally{if(!closed)SetBusy(false,null);}
    statusText.Text="已导出原始索引："+d.FileName;
   }catch(Exception ex){MessageBox.Show(this,"导出失败："+ex.Message,"导出索引");}
  }

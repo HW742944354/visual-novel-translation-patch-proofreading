@@ -45,7 +45,11 @@ if(Test-Path -LiteralPath $vpy){
 if(!$venvOk){
  if(Test-Path -LiteralPath (Join-Path $root 'runtime')){
   Write-Warning '检测到损坏的离线虚拟环境 runtime，正在重建…'
-  Remove-Item -LiteralPath (Join-Path $root 'runtime') -Recurse -Force
+  $existing=Join-Path $root 'runtime'
+  if((Get-Item -LiteralPath $existing -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Linked runtime'}
+  $previous=$existing+'.old-'+[guid]::NewGuid().ToString('N')
+  [IO.Directory]::Move($existing,$previous)
+  Write-Output "Previous runtime saved at $previous"
  }
  & $pyExe @pyArgs -m venv runtime
  if($LASTEXITCODE){throw '创建 Python 3.12 虚拟环境失败。'}

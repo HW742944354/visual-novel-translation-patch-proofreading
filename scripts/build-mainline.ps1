@@ -41,7 +41,7 @@ if(!$VerifyPrologueOnly){
   while($active.Count -lt $Workers -and $pending.Count){
    $name=$pending.Dequeue()
    $argsList=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$PSCommandPath,'-GameDir',$GameDir,'-PrologueDir',$PrologueDir,'-OutputDir',$OutputDir,'-VnExe',$VnExe,'-Threads',$Threads,'-SingleChapter',$name)
-   $quoted=($argsList|ForEach-Object {'"'+([string]$_).TrimEnd('\')+'"'}) -join ' '
+   $quoted=($argsList|ForEach-Object {if(([string]$_).Contains('"')){throw 'Invalid argument'};'"'+([string]$_ -replace '(\\+)$','$1$1')+'"'}) -join ' '
    $active[$name]=Start-Process -FilePath "$PSHOME\powershell.exe" -WindowStyle Hidden -ArgumentList $quoted -PassThru -RedirectStandardOutput "$OutputDir\$name.log" -RedirectStandardError "$OutputDir\$name.err"
    [void]$active[$name].Handle
    Write-Output "Started $name"

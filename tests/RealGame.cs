@@ -15,6 +15,7 @@ partial class App {
   AddGame(game);
   if(Selected!=game)return 100;
   string journal=JournalFile(game);
+  if(String.Equals(Path.GetFullPath(original),Path.GetFullPath(journal),StringComparison.OrdinalIgnoreCase)||File.Exists(journal+".bak")||File.Exists(SubtitleFile(game)))return 126;
   Directory.CreateDirectory(Path.GetDirectoryName(journal));
   File.Copy(original,journal);
   try{

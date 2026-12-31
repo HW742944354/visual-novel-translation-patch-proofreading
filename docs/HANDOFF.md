@@ -1,7 +1,17 @@
 > [!CAUTION]
-> **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
+> **历史版本规则（2026-12-30；2027-01-01 已按用户明确同意进入 v2.0.0）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**（2027-01-01 用户 m14213 已明确同意，依此进入 `v2.0.0`）；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v1.9.12 · longlong/saku-flow
+# 当前基线 v2.0.0 · longlong/saku-flow
+
+## 2027-01-01 06:10 鱼鱼完成 `v2.0.0` 正式里程碑（独立审查整改 + 全流程自动任务集成验证）
+
+- **依据**：用户 m14213 明确同意“完成后进入 v2.0.0 大版本”。在 v1.9.12 基础上，落实 Antigravity / Codex 两份独立只读审查的 27 个去重处理项（35 项意见，29 个仓库文件）；Critical/High 已修并通过回归；未声称压缩比、依赖哈希锁定等延后项已解决。
+- **整改要点**：测试副本保护（盘符根/重解析点/`.vntranslate-copy`、先暂存再切换）；GARbro 解包路径校验统一；Windows 参数转义；移除 DevToolsRoot 硬编码（随包 runtime 优先，外部环境变量需 `VNTRANSLATE_ALLOW_EXTERNAL_TOOLS=1`）；Setup 暂存/大小限制/失败回滚；Saku Cx `.vn-state`/`.vn-created` SHA256 与恢复保护；Live CTS；XP3 并发读输出/超时；续跑重新预检；Workbook/SQLite/PE/RapidOcr/Batch/OnlineMt 加固。
+- **验证（2027-01-01）**：`scripts/build.ps1` PASS；`TestLauncher` PASS；`C:\Windows\TEMP\vn200_iso` 8 套回归全部 exit 0。完整 Saku 自动任务 `C:\Users\郝温\AppData\Local\VNTranslate\workflow\reports\20270101-060853` 通过；auto `...\auto-verify\reports\20270101-060857`，OCR「话题的后续啊，对了]」8/11=72.7%、Installed/Restored/GameClosed=True。
+- **发布（2027-01-01 06:13，`scripts/package.ps1` PASS）**：`dist\VNTranslate.exe` 718,336 B `4BFE46B440470D96BDB5254419CF37588284C8595870EE1E5D3DAC503ED4EF52`；`dist\VNTranslate-Setup.exe` 29,163,520 B `B681DE589D9F9BBF3F56BE7C7E395F3253BF6FBBB31D0E5F56D604517A8866C0`；`dist\VNTranslate-Portable.zip` 28,728,097 B `3487D17DACD8623B610E95E02BB4B451706203D1D92D8985F7112CCFDF862068`。
+- **边界**：未在《三色绘恋》上重新跑完整主线全流程验收；本次按用户明确指示进入 v2.0.0；所有延后的安全/压力项仍见审查记录（`C:\Windows\TEMP\vn1912_antigravity_review.md` 为审查临时记录，未入库）。
+
+## 2027-01-01 03:35 鱼鱼完成 `v1.9.12` 读档确认框修复 + Saku 全流程自动任务（历史）
 
 ## 2027-01-01 03:35 鱼鱼完成 `v1.9.12` 读档确认框修复 + Saku 全流程自动任务
 

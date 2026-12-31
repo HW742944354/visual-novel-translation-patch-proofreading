@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 static class FastMt {
  static readonly HttpClient http=CreateClient();
  static HttpClient CreateClient(){
-  var c=new HttpClient{Timeout=TimeSpan.FromSeconds(5)};
+  var c=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(5)};
   c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0");
   return c;
  }

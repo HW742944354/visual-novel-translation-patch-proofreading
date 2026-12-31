@@ -73,13 +73,6 @@ static class RapidOcr {
   KillLocked();
   if(!Installed)throw new IOException("未安装 RapidOCR 离线组件，请运行 scripts/install-rapidocr.ps1。");
   string script=EnsureWorkerScript();
-  // Windows 环境里可能同时存在大小写两份代理变量；ProcessStartInfo.EnvironmentVariables
-  // 内部用大小写不敏感的字典复制，会因此抛 ArgumentException。启动前清理重复项。
-  try{
-   foreach(string n in new[]{"http_proxy","https_proxy","no_proxy"}){
-    for(int ci=0;ci<4;ci++){Environment.SetEnvironmentVariable(n,null);Environment.SetEnvironmentVariable(n.ToUpperInvariant(),null);}
-   }
-  }catch{}
   var psi=new ProcessStartInfo{
    FileName=pythonExe,
    Arguments="-u \""+script+"\"",
@@ -92,6 +85,7 @@ static class RapidOcr {
    StandardOutputEncoding=Encoding.UTF8,
    StandardErrorEncoding=Encoding.UTF8
   };
+  foreach(string name in new[]{"http_proxy","https_proxy","no_proxy"})psi.EnvironmentVariables.Remove(name);
   psi.EnvironmentVariables["PYTHONUTF8"]="1";
   psi.EnvironmentVariables["PYTHONIOENCODING"]="utf-8";
   psi.EnvironmentVariables["VNT_RAPID_MODELS"]=modelsDir;
@@ -118,6 +112,9 @@ static class RapidOcr {
    }catch{}
    KillLocked();
   }
+ }
+ public static string ReadWithConfidence(Bitmap image,string mode,out int confidence){
+  lock(gate){var text=Read(image,mode);confidence=Confidence;return text;}
  }
  public static string Read(Bitmap image,string mode){
   return Read(image,mode,false);

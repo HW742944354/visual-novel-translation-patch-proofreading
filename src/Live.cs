@@ -149,11 +149,12 @@ partial class App {
   return null;
  }
  static async void TranslateSpeakerAsync(string name,int id){
+  CancellationTokenSource local=null;
   try{
    if(liveProfile==null||id!=epoch||(IsOfflineMode&&!IsOfflineProtocol(liveProfile.Protocol)))return;
    var snap=liveProfile;
-   var old=speakerCts;if(old!=null){try{old.Cancel();}catch{}try{old.Dispose();}catch{}}
-   var local=new CancellationTokenSource();speakerCts=local;
+   var old=speakerCts;if(old!=null){try{old.Cancel();}catch{}}
+   local=new CancellationTokenSource();speakerCts=local;
    var prof=IsLlmProtocol(snap.Protocol)?snap.TranslationProfile("将以下视觉小说角色姓名译为固定、自然的简体中文译名（只输出中文姓名本身，如 Yuma=悠马、Yuri=由梨，不要标点、符号、解释或括号）。"):snap;
    string zh=await Request(prof,name,false,local.Token);
    if(id!=epoch||liveProfile!=snap||local.IsCancellationRequested||String.IsNullOrWhiteSpace(zh))return;
@@ -164,17 +165,17 @@ partial class App {
    SaveSessionTerm(name,zh);
    if(String.Equals(lastSpokenSrc,name,StringComparison.OrdinalIgnoreCase))lastSpokenTarget=zh;
    if(String.Equals(currentSpeakerSrc,name,StringComparison.OrdinalIgnoreCase)){currentSpeakerTarget=zh;Display();}
-  }catch{}
+  }catch{}finally{if(local!=null){if(speakerCts==local)speakerCts=null;local.Dispose();}}
  }
  static void CancelSpeakerRequest(){
   var sOld=speakerCts;speakerCts=null;
-  if(sOld!=null){try{sOld.Cancel();}catch{}try{sOld.Dispose();}catch{}}
+  if(sOld!=null){try{sOld.Cancel();}catch{}}
  }
  static void CancelLiveRequest(){
   var old=liveCts;liveCts=null;inflightText=null;
-  if(old!=null){try{old.Cancel();}catch{}try{old.Dispose();}catch{}}
+  if(old!=null){try{old.Cancel();}catch{}}
   var fOld=fastCts;fastCts=null;
-  if(fOld!=null){try{fOld.Cancel();}catch{}try{fOld.Dispose();}catch{}}
+  if(fOld!=null){try{fOld.Cancel();}catch{}}
  }
  static void UpdateModelBadge(){
   if(w==null)return;
@@ -330,7 +331,9 @@ partial class App {
   }
   Box("LiveTarget").Text=value;Display();LiveStatus("正在监听 · "+ProtocolShortLabel(liveProfile.Protocol)+(fuzzyHit?" · 相似复用":fromCache?" · 缓存命中":" · "+elapsedMs+" ms"));
  }
- static async void DispatchFastTranslate(string text,int id,CancellationToken ct){
+ static async void DispatchFastTranslate(string text,int id,CancellationTokenSource owner){
+  try{
+  var ct=owner.Token;
   if(liveProfile==null)return;
   if(!p.FastMtEnabled&&fastOverlay==null)return;
   if(IsOfflineMode||IsOfflineProtocol(liveProfile.Protocol)){
@@ -347,6 +350,7 @@ partial class App {
    DisplayFast(result);
   }catch(OperationCanceledException){}
   catch{if(!ct.IsCancellationRequested&&id==epoch)DisplayFast("快译暂不可用");}
+  }finally{if(fastCts==owner)fastCts=null;owner.Dispose();}
  }
  static async void DispatchLiveTranslate(string text,int id){
   if(String.IsNullOrWhiteSpace(text)||id!=epoch)return;
@@ -362,16 +366,16 @@ partial class App {
    }catch{}
    ClassifyAndApplySpeaker(text,spk);
   }else if(!IsHookMode)ClassifyAndApplySpeaker(text,"");
-  var local=new CancellationTokenSource();
+  var local=new CancellationTokenSource();var requestToken=local.Token;
   liveCts=local;inflightText=text;
   if(!subtitles.ContainsKey(text)){
-   var fOld=fastCts;if(fOld!=null){try{fOld.Cancel();}catch{}try{fOld.Dispose();}catch{}}
+   var fOld=fastCts;if(fOld!=null){try{fOld.Cancel();}catch{}}
    fastCts=new CancellationTokenSource();
-   DispatchFastTranslate(text,id,fastCts.Token);
+   DispatchFastTranslate(text,id,fastCts);
   }
   DateTime lastUi=DateTime.MinValue;
   Action<string> onDelta=partial=>{
-   if(local.IsCancellationRequested||id!=epoch)return;
+   if(requestToken.IsCancellationRequested||id!=epoch)return;
    string kind=null;
    string clean=(askRoleTag&&liveProfile!=null&&IsLlmProtocol(liveProfile.Protocol))?StripRoleTag(partial,true,out kind):partial;
    if(kind==null&&clean.Length==0)return;
@@ -379,16 +383,16 @@ partial class App {
    if(kind==null&&(now-lastUi).TotalMilliseconds<35)return;
    lastUi=now;
    w.Dispatcher.BeginInvoke(new Action(delegate{
-    if(local.IsCancellationRequested||id!=epoch)return;
+    if(requestToken.IsCancellationRequested||id!=epoch)return;
     if(kind!=null)currentLineKind=kind;
     Box("LiveTarget").Text=clean;Display();
    }));
   };
   try{
-   await Receive(text,id,Request,onDelta,local.Token);
+   await Receive(text,id,Request,onDelta,requestToken);
   }catch(OperationCanceledException){
   }catch(Exception e){
-   if(id==epoch&&!local.IsCancellationRequested){StopLive();LiveStatus("已停止 · "+(e.InnerException!=null?e.Message+"（"+e.InnerException.Message+"）":e.Message));}
+   if(id==epoch&&!requestToken.IsCancellationRequested){StopLive();LiveStatus("已停止 · "+(e.InnerException!=null?e.Message+"（"+e.InnerException.Message+"）":e.Message));}
   }finally{
    if(liveCts==local){liveCts=null;inflightText=null;}
    try{local.Dispose();}catch{}

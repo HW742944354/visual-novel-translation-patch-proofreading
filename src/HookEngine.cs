@@ -18,6 +18,7 @@ public class HookThread {
  public string LastText {get;set;}
  public int Count {get;set;}
  public DateTime UpdatedUtc {get;set;}
+ internal HookThread Copy(){return (HookThread)MemberwiseClone();}
 }
 
 static class HookEngine {
@@ -37,9 +38,12 @@ static class HookEngine {
  public static bool Is64BitExe(string exePath){
   using(var fs=File.OpenRead(exePath))
   using(var br=new BinaryReader(fs)){
+   if(fs.Length<64||br.ReadUInt16()!=0x5A4D)throw new IOException("无效的 DOS 文件头");
    fs.Seek(0x3C,SeekOrigin.Begin);
    int peOff=br.ReadInt32();
-   fs.Seek(peOff+4,SeekOrigin.Begin);
+   if(peOff<64||peOff>fs.Length-6)throw new IOException("PE 偏移越界");
+   fs.Position=peOff;
+   if(br.ReadUInt32()!=0x4550)throw new IOException("无效 PE 签名");
    ushort mach=br.ReadUInt16();
    return mach==0x8664;
   }
@@ -180,6 +184,7 @@ static class HookEngine {
        stored.Handle=parsed.Handle;stored.LastText=parsed.LastText;
        stored.Count++;stored.UpdatedUtc=parsed.UpdatedUtc;
       }
+      stored=stored.Copy();
      }
      var handler=TextReceived;
      if(handler!=null)handler(stored,parsed.LastText);
@@ -197,6 +202,7 @@ static class HookEngine {
  }
  public static void AddHookCode(string hookCode){
   if(String.IsNullOrWhiteSpace(hookCode))return;
+  if(hookCode.IndexOfAny(new[]{'\r','\n','\0'})>=0)throw new ArgumentException("Hook 代码必须是单行");
   lock(gate){
    if(proc!=null&&!proc.HasExited&&input!=null&&attachedPid>0){
     input.WriteLine(hookCode.Trim()+" -P"+attachedPid);
@@ -211,7 +217,7 @@ static class HookEngine {
    }
   }catch{}
   try{if(input!=null)input.Dispose();}catch{}
-  try{if(proc!=null&&!proc.HasExited)proc.Kill();}catch{}
+  try{if(proc!=null&&!proc.HasExited){proc.Kill();proc.WaitForExit(1000);}}catch{}
   try{if(proc!=null)proc.Dispose();}catch{}
   input=null;proc=null;attachedPid=0;attachedExe=null;
   Status="未连接";
@@ -219,7 +225,7 @@ static class HookEngine {
  public static void Stop(){lock(gate){StopLocked();}}
  public static List<HookThread> Snapshot(){
   lock(gate){
-   return Threads.Values.OrderByDescending(x=>x.UpdatedUtc).ToList();
+   return Threads.Values.Select(x=>x.Copy()).OrderByDescending(x=>x.UpdatedUtc).ToList();
   }
  }
 }
@@ -324,7 +330,7 @@ partial class App {
    info.Text="已记忆 正文："+(String.IsNullOrEmpty(hookTextKey)?"未绑定":hookTextKey)+"  |  姓名："+(String.IsNullOrEmpty(hookSpeakerKey)?"未绑定":hookSpeakerKey);
   };
   btnRefresh.Click+=delegate{reload();};
-  btnInject.Click+=delegate{HookEngine.AddHookCode(codeBox.Text);codeBox.Clear();reload();};
+  btnInject.Click+=delegate{try{HookEngine.AddHookCode(codeBox.Text);}catch(Exception ex){MessageBox.Show(ex.Message);return;}codeBox.Clear();reload();};
   btnText.Click+=delegate{
    var sel=gridView.SelectedItem as HookThread;if(sel==null)return;
    hookTextKey=sel.Key;hookAutoBound=false;Stats(boundGame).HookTextKey=sel.Key;Save();reload();

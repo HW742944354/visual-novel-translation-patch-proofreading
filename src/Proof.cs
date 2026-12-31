@@ -76,7 +76,7 @@ partial class App {
    csv.SetDelimiters(",");csv.TrimWhiteSpace=false;
    if(String.Join(",",csv.ReadFields())!="Location,Role,Text,Target,Locked")throw new Exception("列名与工程不符");
    while(!csv.EndOfData){
-    var a=csv.ReadFields().Select(x=>x.StartsWith("'")?x.Substring(1):x).ToArray();
+    var a=csv.ReadFields().Select(x=>Regex.IsMatch(x,@"^'\s*[=+@'-]")?x.Substring(1):x).ToArray();
     Segment row;
     if(a.Length!=5||!index.TryGetValue(a[0],out row)||row.Text!=a[2])throw new Exception("原文或位置不符，未合并。");
     if(!row.Locked&&a[3]!=""&&a[3]!=row.Target)updates.Add(row,a[3]);

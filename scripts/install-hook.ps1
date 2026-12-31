@@ -9,8 +9,19 @@ try {
     Invoke-WebRequest -Uri $url -UseBasicParsing -OutFile $zip
     $got=(Get-FileHash -LiteralPath $zip).Hash
     if($got -ne $expected){throw "Textractor 校验失败: $got"}
-    if(Test-Path -LiteralPath $dst){Remove-Item -LiteralPath $dst -Recurse -Force}
-    Expand-Archive -LiteralPath $zip -DestinationPath $dst -Force
+    $stage=$dst+'.new-'+[guid]::NewGuid().ToString('N')
+    $old=$dst+'.old-'+[guid]::NewGuid().ToString('N')
+    try {
+        Expand-Archive -LiteralPath $zip -DestinationPath $stage
+        if(!(Test-Path -LiteralPath (Join-Path $stage 'Textractor'))){throw 'Textractor directory missing'}
+        if(Test-Path -LiteralPath $dst){
+            if((Get-Item -LiteralPath $dst -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Linked destination'}
+            [IO.Directory]::Move($dst,$old)
+        }
+        try { [IO.Directory]::Move($stage,$dst) }
+        catch { if(Test-Path -LiteralPath $old){[IO.Directory]::Move($old,$dst)}; throw }
+        if(Test-Path -LiteralPath $old){Write-Output "Previous version saved at $old"}
+    } finally { if([IO.Directory]::Exists($stage)){[IO.Directory]::Delete($stage,$true)} }
     "PASS: Textractor v5.2.0 installed at $dst"
     "NOTE: 若杀毒软件误报钩子 DLL，请将上述目录加入信任。本组件仅读取运行时渲染文本，不改写游戏文件。"
 } finally {

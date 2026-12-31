@@ -106,23 +106,20 @@ partial class App {
    int ai=Int32.Parse(a.Key.Substring(item.Name.Length+1).Split('-')[0]),bi=Int32.Parse(b.Key.Substring(item.Name.Length+1).Split('-')[0]);
    return bi.CompareTo(ai);
   });
+  var segs=sakuEdits.Count==0?null:Regex.Split(text,@"(\r\n|\r|\n)");
   foreach(var ed in sakuEdits){
    var rng=ed.Key.Substring(item.Name.Length+1).Split('-');
    int first=Int32.Parse(rng[0]),last=Int32.Parse(rng[1]);
-   var segs=Regex.Split(text,@"(\r\n|\r|\n)");
    var orig=new StringBuilder();
    for(int q=first;q<=last;q++){if(q>first)orig.Append('\n');orig.Append(segs[(q-1)*2]);}
    Segment check;if(!map.TryGetValue(ed.Key,out check)||orig.ToString()!=check.Text)throw new IOException("Saku 文本定位失败："+ed.Key);
    string sep="\r\n";
    if(segs.Length>1&&(segs[1]=="\n"||segs[1]=="\r"||segs[1]=="\r\n"))sep=segs[1];
-   var sb=new StringBuilder();
    int startAt=(first-1)*2,endAt=last*2-1;
-   for(int q=0;q<startAt&&q<segs.Length;q++)sb.Append(segs[q]);
-   string[] vl=Regex.Split(ed.Value.Replace("\r\n","\n").Replace('\r','\n'),"\n");
-   for(int q=0;q<vl.Length;q++){if(q>0)sb.Append(sep);sb.Append(vl[q]);}
-   for(int q=endAt;q<segs.Length;q++)sb.Append(segs[q]);
-   text=sb.ToString();
+   segs[startAt]=ed.Value.Replace("\r\n","\n").Replace('\r','\n').Replace("\n",sep);
+   for(int q=startAt+1;q<endAt;q++)segs[q]="";
   }
+  if(segs!=null)text=String.Concat(segs);
   string rendered=script?String.Concat(lines):sakuText?text:json.Serialize(data);
   try{return Extraction.EncodeText(rendered,writeEnc);}
   catch(EncoderFallbackException){throw new IOException("编码 "+actualEnc+" 无法无损写回："+item.Name);}
@@ -136,10 +133,11 @@ partial class App {
     if((File.GetAttributes(backup)&FileAttributes.ReparsePoint)!=0||Hash(File.ReadAllBytes(backup))!=item.Hash)throw new IOException("备份校验失败。");
     var copy=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
     var original=Path.Combine(copy,item.Name);
+    try{
     Directory.CreateDirectory(Path.GetDirectoryName(original));
     File.Copy(backup,original);
-    try{if(Hash(Render(copy,item))!=Hash(File.ReadAllBytes(path)))throw new IOException("已安装文件再次发生变化，停止恢复。");}
-    finally{File.Delete(original);}
+    if(Hash(Render(copy,item))!=Hash(File.ReadAllBytes(path)))throw new IOException("已安装文件再次发生变化，停止恢复。");}
+    finally{if(Directory.Exists(copy))Directory.Delete(copy,true);}
     changes.Add(path,File.ReadAllBytes(backup));
    }else changes.Add(path,Render(root,item));
   }
@@ -149,10 +147,17 @@ partial class App {
    foreach(var pair in changes){
     string tmp=pair.Key+"."+Guid.NewGuid().ToString("N");
     if(File.Exists(pair.Key+suffix))throw new IOException("备份冲突");
-    File.WriteAllBytes(tmp,pair.Value);
-    File.Replace(tmp,pair.Key,pair.Key+suffix);completed.Add(pair.Key);
+    try{File.WriteAllBytes(tmp,pair.Value);
+    File.Replace(tmp,pair.Key,pair.Key+suffix);completed.Add(pair.Key);}finally{if(File.Exists(tmp))File.Delete(tmp);}
    }
-  }catch{foreach(var path in completed)File.Replace(path+suffix,path,null);throw;}
+  }catch(Exception cause){
+   var errors=new List<Exception>{cause};
+   completed.Reverse();
+   foreach(var path in completed)try{File.Replace(path+suffix,path,null);}
+    catch(Exception ex){errors.Add(new IOException("回滚失败："+path,ex));}
+   if(errors.Count>1)throw new AggregateException("补丁回滚不完整："+String.Join("；",errors.Select(x=>x.Message)),errors);
+   throw;
+  }
   if(restore)foreach(var path in completed){File.Delete(path+".vn-undo");File.Delete(path+".vn-original");}
  }
  static bool IsSakuCxPatch(List<PatchFile> items){
@@ -234,38 +239,65 @@ partial class App {
  static string InstallSakuCxPatch(string root,List<PatchFile> items){
   if(!File.Exists(Path.Combine(root,"sakusaku.exe")))throw new IOException("Saku 加密覆盖包只适用于目录内有 sakusaku.exe 的 Saku Saku 游戏目录。");
   string target=SakuCxTarget(root),backup=SakuCxBackup(root),marker=SakuCxMarker(root);
+  string state=target+".vn-state";
+  foreach(var path in new[]{target,backup,marker,state})PatchWorkbench.RejectReparseChain(path);
+  if(File.Exists(state))throw new IOException("已有安装记录，请先恢复原版。");
   if(File.Exists(backup))throw new IOException("已有 patch2.xp3.vn-original 备份，请先执行「校验并恢复原版」。");
   if(File.Exists(marker))throw new IOException("已安装过 Saku 加密覆盖包（patch2.xp3.vn-created），请先执行「校验并恢复原版」。");
   string tmp=target+".new-"+Guid.NewGuid().ToString("N");
   try{
    int count=BuildSakuCxPatch(root,items,tmp);
-   if(File.Exists(target))File.Replace(tmp,target,backup);
-   else{File.Move(tmp,target);File.WriteAllText(marker,"VNTranslate Saku Cx patch\r\n"+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")+"\r\n");}
-   return "Saku Cx 加密覆盖包已安装（patch2.xp3 / "+count+" 个脚本）；原 patch2.xp3 已备份为 patch2.xp3.vn-original。请启动游戏验证中文。";
+   bool existed=File.Exists(target);
+   string record=existed?state:marker;
+   string metadata=AutoVerifyFileSha256(tmp)+"|"+(existed?AutoVerifyFileSha256(target):"new");
+   string pending=record+"."+Guid.NewGuid().ToString("N");
+   try{File.WriteAllText(pending,metadata);File.Move(pending,record);}
+   finally{if(File.Exists(pending))File.Delete(pending);}
+   try{
+    if(existed)File.Replace(tmp,target,backup);
+    else File.Move(tmp,target);
+   }catch{if(File.Exists(tmp)&&!File.Exists(backup))File.Delete(record);throw;}
+   return "Saku Cx 加密覆盖包已安装（patch2.xp3 / "+count+" 个脚本）。"+(existed?"原包已备份为 patch2.xp3.vn-original。":"原本无覆盖包，已记录新建状态。");
   }finally{try{if(File.Exists(tmp))File.Delete(tmp);}catch{}}
  }
  static string RestoreSakuCxPatch(string root){
   string target=SakuCxTarget(root),backup=SakuCxBackup(root),marker=SakuCxMarker(root);
-  if(File.Exists(backup)){
-   if(File.Exists(target))File.Delete(target);
-   File.Move(backup,target);
-   if(File.Exists(marker))File.Delete(marker);
-   return "已恢复 Saku 原版 patch2.xp3（备份已移回）。";
-  }
-  if(File.Exists(marker)){
-   if(File.Exists(target))File.Delete(target);
-   File.Delete(marker);
-   return "已移除 VNTranslate 创建的 Saku 加密覆盖包 patch2.xp3（原本无 patch2.xp3）。";
-  }
-  throw new IOException("未找到 Saku 加密覆盖包备份 patch2.xp3.vn-original 或安装标记 patch2.xp3.vn-created。");
+  string state=target+".vn-state";
+  foreach(var path in new[]{target,backup,marker,state})PatchWorkbench.RejectReparseChain(path);
+  bool existed=File.Exists(backup);
+  string record=existed?state:marker;
+  if(!File.Exists(record)||File.Exists(existed?marker:state)||new FileInfo(record).Length>256)
+   throw new IOException("安装记录缺失或冲突。旧版无校验记录，请保留现有文件并手动核对备份。");
+  string[] parts=File.ReadAllText(record).Split('|');
+  if(parts.Length!=2||!File.Exists(target)||parts[0]!=AutoVerifyFileSha256(target))
+   throw new IOException("当前覆盖包已变化或缺少有效校验记录，已停止恢复。");
+  if(parts[1]!=(existed?AutoVerifyFileSha256(backup):"new"))throw new IOException("备份校验失败。");
+  string undo=target+".undo-"+Guid.NewGuid().ToString("N");
+  if(existed)File.Replace(backup,target,undo);else File.Move(target,undo);
+  File.Delete(record);
+  File.Delete(undo);
+  return existed?"已校验并恢复原版 patch2.xp3。":"已校验并移除新建的 patch2.xp3。";
  }
- static void PatchAction(int action){
+ static List<PatchFile> ReadPatch(string path){
+  PatchWorkbench.RejectReparseChain(path);
+  if(new FileInfo(path).Length>64L*1024*1024)throw new IOException("补丁超过 64 MB");
+  var items=Json().Deserialize<List<PatchFile>>(File.ReadAllText(path));
+  if(items==null||items.Count==0||items.Any(x=>x==null||String.IsNullOrWhiteSpace(x.Name)||x.Lines==null||String.IsNullOrEmpty(x.Hash)))throw new IOException("补丁结构无效");
+  return items;
+ }
+ static async void PatchAction(int action){
   try{
    if(busy||!Btn("Scan").IsEnabled||(xpFolder==null&&(Selected==null||running.ContainsKey(Selected)))){Say("请先在游戏库选择已关闭的游戏。");return;}
    string root=xpFolder??Path.GetDirectoryName(Selected);
    if(action==0){
     if(!Ready())return;
-    var items=Build(root,current);
+    var snapshot=new Extraction{
+     FileEncodings=new Dictionary<string,string>(current.FileEncodings,StringComparer.OrdinalIgnoreCase),
+     Rows=current.Rows.Select(r=>new Segment{Location=r.Location,Text=r.Text,Target=r.Target}).ToList()
+    };
+    List<PatchFile> items;
+    busy=true;
+    try{items=await System.Threading.Tasks.Task.Run(()=>Build(root,snapshot));}finally{busy=false;}
     var save=new Microsoft.Win32.SaveFileDialog{Filter="差异补丁|*.vnpatch",FileName="translation.vnpatch"};
     if(save.ShowDialog(w)!=true)return;
     using(var output=new StreamWriter(new FileStream(save.FileName,FileMode.CreateNew)))output.Write(Json().Serialize(items));
@@ -274,17 +306,23 @@ partial class App {
    }
    var d=new Microsoft.Win32.OpenFileDialog{Filter="差异补丁|*.vnpatch"};
    if(d.ShowDialog(w)!=true)return;
-   var patch=Json().Deserialize<List<PatchFile>>(File.ReadAllText(d.FileName));
+   string inputPath=d.FileName;
+   List<PatchFile> patch;
+   busy=true;
+   try{patch=await System.Threading.Tasks.Task.Run(()=>ReadPatch(inputPath));}finally{busy=false;}
    bool sakuCx=IsSakuCxPatch(patch);
    string hint=sakuCx?"\nSaku 文本工程：自动生成 Cx 加密 patch2.xp3 覆盖包（不改 patch.xp3）。":"";
    if(MessageBox.Show((action==1?"安装并备份":"恢复原版")+" · "+patch.Count+" 个文件\n"+root+hint+"\n请关闭游戏，仅使用可信补丁。","确认目标",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
    string doneMsg;
+   busy=true;
+   try{doneMsg=await System.Threading.Tasks.Task.Run(delegate{
    if(sakuCx){
-    doneMsg=action==1?InstallSakuCxPatch(root,patch):RestoreSakuCxPatch(root);
+    return action==1?InstallSakuCxPatch(root,patch):RestoreSakuCxPatch(root);
    }else{
     Install(root,patch,action==2);
-    doneMsg=action==1?"补丁已安装（"+patch.Count+" 个文件，已保留 .vn-original 备份）。":"已校验并恢复原版（"+patch.Count+" 个文件）。";
+    return action==1?"补丁已安装（"+patch.Count+" 个文件，已保留 .vn-original 备份）。":"已校验并恢复原版（"+patch.Count+" 个文件）。";
    }
+   });}finally{busy=false;}
    AppendPackLog(doneMsg);Say(doneMsg);
   }catch(Exception e){AppendPackLog("操作失败："+e.Message);Say(e.Message);}
  }
@@ -296,9 +334,10 @@ partial class App {
    using(var f=new FileStream(script,FileMode.CreateNew))s.CopyTo(f);
    var info=new System.Diagnostics.ProcessStartInfo("py.exe","-3.12 -I \""+script+"\" inspect \""+Path.Combine(root,".")+"\""){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true};
    using(var proc=System.Diagnostics.Process.Start(info)){
+    var output=ArchiveExternal.Drain(proc.StandardOutput);
     if(!proc.WaitForExit(30000)){proc.Kill();return "XP3 目录检查超时";}
     if(proc.ExitCode!=0)return "目录检查失败，请检查 Python 3.12";
-    var stats=Json().Deserialize<Dictionary<string,int>>(proc.StandardOutput.ReadToEnd());
+    var stats=Json().Deserialize<Dictionary<string,int>>(output.GetAwaiter().GetResult());
     return String.Format("XP3 共 {0} 包，未解析 {1} 包。候选文本条目中，保护标记 {2}，无标记 {3}，可进一步验证的 KS {4}。已排除 {5} 条保护声明。",stats["archives"],stats["failed"],stats["protected"],stats["plain"],stats["ks"],stats["markers"])+
      (stats["ks"]>0?" 可尝试「提取 XP3」验证脚本。":" 可用 OCR 或 HOOK 记录游戏实际显示的对白。");
    }
@@ -311,7 +350,7 @@ partial class App {
   string tag=item!=null?item.Tag as string:null;
   return tag=="cp932"||tag=="gbk"?tag:null;
  }
- static void Archive(bool pack){
+ static async void Archive(bool pack){
   try{
    if(busy||IsListening||fetching||!Btn("Scan").IsEnabled)return;
    string source,target;
@@ -337,12 +376,17 @@ partial class App {
     bool saveTs=pack&&tsCb!=null&&tsCb.IsChecked==true;
     var termCb=Get<System.Windows.Controls.CheckBox>("XpIncludeTerm");
     bool incTerm=pack&&termCb!=null&&termCb.IsChecked==true;
-    string args="-3.12 -I \""+script+"\" "+(pack?"pack":"extract")+" \""+source+"\" \""+target+"\""+(flat?" --flat":"")+(saveTs?" --save-timestamps":"")+(incTerm?" --include-path-terminators":"")+(!pack&&legacy!=null?" --legacy "+legacy:"");
+    string args="-3.12 -I "+ArchiveExternal.Quote(script)+" "+(pack?"pack":"extract")+" "+ArchiveExternal.Quote(source)+" "+ArchiveExternal.Quote(target)+""+(flat?" --flat":"")+(saveTs?" --save-timestamps":"")+(incTerm?" --include-path-terminators":"")+(!pack&&legacy!=null?" --legacy "+legacy:"");
     var info=new System.Diagnostics.ProcessStartInfo("py.exe",args){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true};
+    busy=true;
+    try{await System.Threading.Tasks.Task.Run(delegate{
     using(var proc=System.Diagnostics.Process.Start(info)){
-     string err=proc.StandardError.ReadToEnd();proc.WaitForExit();
+     var errors=ArchiveExternal.Drain(proc.StandardError);
+     if(!proc.WaitForExit(1800000)){proc.Kill();throw new TimeoutException("XP3 处理超时");}
+     string err=errors.GetAwaiter().GetResult();
      if(proc.ExitCode!=0)throw new IOException((pack?"导出 XP3 失败（若启用扁平覆盖包，请确认无同名脚本）。":"支持标准未保护 UTF-8、带 BOM 的 UTF-16 或所选旧编码（cp932 / gbk）KS。请核对「旧编码回退」下拉选项。输出须为新文件。")+err.Trim().Split('\n').Last());
-    }
+     }
+    });}finally{busy=false;}
    }finally{File.Delete(script);}
    if(pack)Say("已导出覆盖包，请在测试副本验证加载顺序。");
    else Extract(true,target);

@@ -89,9 +89,11 @@ partial class App {
  static bool Save(){
   try{
    Directory.CreateDirectory(Path.GetDirectoryName(file));
-   using(var stream=File.Create(file+".tmp"))xml.Serialize(stream,p);
-   if(File.Exists(file)) File.Replace(file+".tmp",file,file+".bak");
-   else File.Move(file+".tmp",file);
+   string tmp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
+   try{
+    using(var stream=new FileStream(tmp,FileMode.CreateNew))xml.Serialize(stream,p);
+    if(File.Exists(file))File.Replace(tmp,file,file+".bak");else File.Move(tmp,file);
+   }finally{if(File.Exists(tmp))File.Delete(tmp);}
    Say("已保存到本机");return true;
   }catch(Exception e){Say("保存失败，请检查目录权限。"+e.Message);return false;}
  }
@@ -183,7 +185,7 @@ partial class App {
   Btn("Go").Click+=async delegate{await Translate(false,false);};
   Btn("Manual").Click+=async delegate{await Translate(false,true);};
   Box("Input").TextChanged+=delegate{Box("Output").Clear();};
-  w.Closing+=(s,e)=>{Flush();if(busy){stop=true;Say("等待当前请求结束后再退出。");e.Cancel=true;return;}if(!Checkpoint()){e.Cancel=true;return;}
+  w.Closing+=(s,e)=>{Flush();if(busy){stop=true;if(batchCancel!=null)batchCancel.Cancel();Say("等待当前请求结束后再退出。");e.Cancel=true;return;}if(!Checkpoint()){e.Cancel=true;return;}
    if(running.Count>0)Tick();
    if(running.Count>0){
     if(MessageBox.Show("退出助手将停止计时，游戏继续运行。仍要退出吗？","VNTranslate",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){e.Cancel=true;return;}
@@ -260,6 +262,6 @@ partial class App {
     return p.Games.Count==1&&p.Model=="local"?0:2;
    }
    return app.Run(w);
-  }catch(Exception ex){if(test)File.WriteAllText("test-error.log",ex.ToString());else MessageBox.Show(ex.Message+"\n配置路径："+file);return 1;}
+  }catch(Exception ex){if(test){try{File.WriteAllText(Path.Combine(Path.GetTempPath(),"VNTranslate-test-"+Guid.NewGuid().ToString("N")+".log"),ex.GetType().Name+"\n"+ex.StackTrace);}catch{}}else MessageBox.Show(ex.Message+"\n配置路径："+file);return 1;}
  }
 }

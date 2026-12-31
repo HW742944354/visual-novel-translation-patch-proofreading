@@ -144,7 +144,7 @@ partial class App {
     Atomic(outPath,Json().Serialize(new Extraction{Engine="HOOK",Rows=captured}));
    }
    return code;
-  }catch{
+  }catch(Exception ex){Console.Error.WriteLine("Hook test: "+ex.GetType().Name+" "+ex.Message);
    code=125;
    return code;
   }finally{

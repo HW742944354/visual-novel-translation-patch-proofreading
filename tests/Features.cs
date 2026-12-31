@@ -904,6 +904,14 @@ partial class App {
   bool saku90againRejected=false;
   try{InstallSakuCxPatch(saku89root,saku89patch);}catch(IOException){saku90againRejected=true;}
   if(!saku90againRejected)return 90;
+  byte[] installed90=File.ReadAllBytes(saku90target);
+  File.WriteAllText(saku90target,"changed");
+  try{RestoreSakuCxPatch(saku89root);return 190;}catch(IOException){}
+  if(File.ReadAllText(saku90target)!="changed")return 191;
+  File.WriteAllBytes(saku90target,installed90);
+  File.WriteAllText(saku90backup,"changed");
+  try{RestoreSakuCxPatch(saku89root);return 192;}catch(IOException){}
+  File.WriteAllBytes(saku90backup,new byte[]{1,2,3});
   RestoreSakuCxPatch(saku89root);
   if(!File.Exists(saku90target)||new FileInfo(saku90target).Length!=3||File.Exists(saku90backup))return 90;
   byte[] saku90bytes=File.ReadAllBytes(saku90target);
@@ -913,6 +921,17 @@ partial class App {
   if(!File.Exists(saku90marker)||File.Exists(saku90backup)||!File.Exists(saku90target))return 90;
   RestoreSakuCxPatch(saku89root);
   if(File.Exists(saku90target)||File.Exists(saku90marker))return 90;
+  if(AutoVerifyInputDir(@"C:\")!=""||AutoVerifyInputDir("C:")!="")return 193;
+  string fixtureSrc=Path.Combine(bkRoot,"fake-src"),fixtureDst=Path.Combine(bkRoot,"unmanaged");
+  Directory.CreateDirectory(fixtureSrc);Directory.CreateDirectory(fixtureDst);
+  foreach(var n in new[]{"sakusaku.exe","data.xp3","patch.xp3"})File.WriteAllText(Path.Combine(fixtureSrc,n),"fixture");
+  string keep=Path.Combine(fixtureDst,"keep.txt");File.WriteAllText(keep,"keep");
+  try{AutoVerifyCreateTestCopy(fixtureSrc,fixtureDst,delegate{},System.Threading.CancellationToken.None);return 195;}
+  catch(IOException ex){if(!ex.Message.Contains("副本标记"))throw;}
+  if(File.ReadAllText(keep)!="keep")return 196;
+  try{ArchiveExternal.ExtractGarbro(keep,fixtureDst,"",new[]{"bad\nname"},1000);return 197;}catch(IOException){}
+  try{ReadPatch(keep);return 198;}catch(ArgumentException){}catch(IOException){}
+  if(ArchiveExternal.Quote(@"C:\")!="\"C:\\\\\"")return 194;
   // Verify v1.9.11: auto-verify screen clf + CJK helpers (no game needed).
   if(!AutoVerifyContainsCjk("话题的后续……啊，对了"))return 91;
   if(AutoVerifyCountCjk("话题的后续……啊，对了")!=8)return 91;

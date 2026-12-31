@@ -70,7 +70,6 @@ public static class ArchiveExternal {
  public static readonly string[] Xp3Encryptions={"none","neko_vol0","neko_vol0_steam","neko_vol1","neko_vol1_steam"};
  static readonly HashSet<string> ArchiveExtSet=BuildExtSet(ArchivePatterns);
  static readonly HashSet<string> QuickExtSet=BuildExtSet(ArchivePatterns);
- const string DevToolsRoot=@"D:\学习\毕业设计\ai学习\tools";
  static List<GarSchemeEntry> cachedSchemes;
 
  static HashSet<string> BuildExtSet(string patterns){
@@ -115,8 +114,8 @@ public static class ArchiveExternal {
   return e;
  }
 
- static string Env(string name){try{return Environment.GetEnvironmentVariable(name);}catch{return null;}}
- static string BaseDir{get{return (AppDomain.CurrentDomain.BaseDirectory??"").TrimEnd('\\');}}
+ static string Env(string name){try{return Environment.GetEnvironmentVariable("VNTRANSLATE_ALLOW_EXTERNAL_TOOLS")!="1"?null:Environment.GetEnvironmentVariable(name);}catch{return null;}}
+ static string BaseDir{get{return (AppDomain.CurrentDomain.BaseDirectory??"");}}
  static string FirstFile(params string[] candidates){
   foreach(string p in candidates){
    try{if(!String.IsNullOrEmpty(p)&&File.Exists(p))return Path.GetFullPath(p);}catch{}
@@ -135,8 +134,7 @@ public static class ArchiveExternal {
    return FirstFile(
     Env("VNTRANSLATE_KRKRXP3"),
     Path.Combine(BaseDir,"runtime","krkrxp3","krkrxp3.exe"),
-    Path.Combine(BaseDir,"krkrxp3","krkrxp3.exe"),
-    Path.Combine(DevToolsRoot,"krkrxp3","krkrxp3.exe"));
+    Path.Combine(BaseDir,"krkrxp3","krkrxp3.exe"));
   }
  }
  public static bool KrkrXp3Available{get{return KrkrXp3Path!=null;}}
@@ -146,8 +144,7 @@ public static class ArchiveExternal {
    return FirstFile(
     Env("VNTRANSLATE_GARBRO_BRIDGE"),
     Path.Combine(BaseDir,"runtime","garbro-bridge","garbro_bridge.exe"),
-    Path.Combine(BaseDir,"garbro-bridge","garbro_bridge.exe"),
-    Path.Combine(DevToolsRoot,"garbro-bridge","garbro_bridge.exe"));
+    Path.Combine(BaseDir,"garbro-bridge","garbro_bridge.exe"));
   }
  }
  public static string GarbroDir{
@@ -156,7 +153,6 @@ public static class ArchiveExternal {
     Env("VNTRANSLATE_GARBRO_DIR"),Env("GARBRO_DIR"),
     Path.Combine(BaseDir,"runtime","GARbro"),
     Path.Combine(BaseDir,"GARbro"),
-    Path.Combine(DevToolsRoot,"GARbro")
    };
    foreach(string c in candidates){
     try{
@@ -168,7 +164,31 @@ public static class ArchiveExternal {
  }
  public static bool GarbroAvailable{get{return GarbroBridgePath!=null&&GarbroDir!=null;}}
 
- static string Quote(string s){return "\""+(s??"").Replace("\"","\\\"")+"\"";}
+ internal static string Quote(string s){
+  var b=new StringBuilder("\"");int n=0;
+  foreach(char c in s??""){
+   if(c=='\\'){n++;continue;}
+   if(c=='\0')throw new ArgumentException("参数包含 NUL");
+   b.Append('\\',c=='"'?2*n+1:n).Append(c);n=0;
+  }
+  return b.Append('\\',2*n).Append('"').ToString();
+ }
+ static byte[] ReadPreview(string path){
+  PatchWorkbench.RejectReparseChain(path);
+  using(var f=File.OpenRead(path)){
+   if(f.Length>128L*1024*1024)throw new IOException("预览文件超过 128 MB");
+   using(var reader=new BinaryReader(f))return reader.ReadBytes((int)f.Length);
+  }
+ }
+ internal static async Task<string> Drain(StreamReader reader){
+  var sb=new StringBuilder();var buf=new char[8192];int n;bool overflow=false;
+  while((n=await reader.ReadAsync(buf,0,buf.Length).ConfigureAwait(false))>0){
+   if(sb.Length+n>16777216)overflow=true;
+   else if(!overflow)sb.Append(buf,0,n);
+  }
+  if(overflow)throw new IOException("外部工具输出过大");
+  return sb.ToString();
+ }
 
  static int RunProcess(string exe,string args,string extraEnvName,string extraEnvValue,int timeoutMs,out string stdout,out string stderr){
   stdout="";stderr="";
@@ -182,8 +202,8 @@ public static class ArchiveExternal {
   if(!String.IsNullOrEmpty(extraEnvName))psi.EnvironmentVariables[extraEnvName]=extraEnvValue??"";
   using(var p=new Process{StartInfo=psi}){
    p.Start();
-   Task<string> outTask=p.StandardOutput.ReadToEndAsync();
-   Task<string> errTask=p.StandardError.ReadToEndAsync();
+   Task<string> outTask=Drain(p.StandardOutput);
+   Task<string> errTask=Drain(p.StandardError);
    if(!p.WaitForExit(timeoutMs)){
     try{p.Kill();}catch{}
     try{p.WaitForExit(3000);}catch{}
@@ -258,6 +278,13 @@ public static class ArchiveExternal {
  public static GarExtractResult ExtractGarbro(string archivePath,string outDir,string scheme,IList<string> entryPaths,int timeoutMs){
   var res=new GarExtractResult();
   if(String.IsNullOrEmpty(archivePath)||!File.Exists(archivePath))throw new IOException("找不到归档："+archivePath);
+  if(entryPaths==null||entryPaths.Count==0||entryPaths.Count>200000)throw new IOException("请指定有效的解包条目");
+  outDir=Path.GetFullPath(outDir);
+  PatchWorkbench.RejectReparseChain(outDir);
+  foreach(string entry in entryPaths){
+   var parts=ArchiveWorkshopCore.SafeMemberParts(entry);
+   PatchWorkbench.RejectReparseChain(Path.Combine(outDir,Path.Combine(parts)));
+  }
   if(!Directory.Exists(outDir))Directory.CreateDirectory(outDir);
   string entriesFile=null;
   try{
@@ -279,7 +306,9 @@ public static class ArchiveExternal {
      string name=p.Length>2?DecodeB64(p[2]):"?";
      res.Errors.Add(name+": "+(p.Length>3?p[3]:""));
     }else if(p[0]=="RESULT"&&p.Length>=5){
-     res.OkCount=Int32.Parse(p[1]);res.FailedCount=Int32.Parse(p[2]);res.SkippedCount=Int32.Parse(p[3]);res.WrittenBytes=Int64.Parse(p[4]);
+     int ok,failed,skipped;long bytes;
+     if(!Int32.TryParse(p[1],out ok)||!Int32.TryParse(p[2],out failed)||!Int32.TryParse(p[3],out skipped)||!Int64.TryParse(p[4],out bytes)||ok<0||failed<0||skipped<0||bytes<0)throw new IOException("GARbro 结果格式错误");
+     res.OkCount=ok;res.FailedCount=failed;res.SkippedCount=skipped;res.WrittenBytes=bytes;
     }
    }
    if(code!=0&&res.Errors.Count==0)res.Errors.Add(FirstNonEmptyLine(se+so,"GARbro 返回码 "+code));
@@ -297,10 +326,10 @@ public static class ArchiveExternal {
    var r=ExtractGarbro(archivePath,temp,scheme??"",new List<string>{entryPath},300000);
    if(r.OkCount<1)throw new IOException("GARbro 读取条目失败："+(r.Errors.Count>0?String.Join("; ",r.Errors.Take(2).ToArray()):FirstNonEmptyLine(r.StandardError,"未产出文件")));
    string target=Path.Combine(temp,entryPath.Replace('/',Path.DirectorySeparatorChar));
-   if(File.Exists(target))return File.ReadAllBytes(target);
+   if(File.Exists(target))return ReadPreview(target);
    foreach(string f in Directory.GetFiles(temp,"*",SearchOption.AllDirectories)){
     string rel=f.Substring(temp.Length).TrimStart('\\').Replace('\\','/');
-    if(String.Equals(rel,entryPath,StringComparison.OrdinalIgnoreCase))return File.ReadAllBytes(f);
+    if(String.Equals(rel,entryPath,StringComparison.OrdinalIgnoreCase))return ReadPreview(f);
    }
    throw new IOException("GARbro 未产出条目："+entryPath);
   }finally{try{Directory.Delete(temp,true);}catch{}}
@@ -324,7 +353,10 @@ public static class ArchiveExternal {
    };
     p=new Process{StartInfo=psi};
    p.Start();
-   Task<string> errTask=p.StandardError.ReadToEndAsync();
+   using(var deadline=CancellationTokenSource.CreateLinkedTokenSource(ct))
+   using(deadline.Token.Register(delegate{try{p.Kill();}catch{}})){
+   deadline.CancelAfter(300000);
+   Task<string> errTask=Drain(p.StandardError);
    int total=candidateSchemes.Count;
    string line;
    while((line=p.StandardOutput.ReadLine())!=null){
@@ -346,11 +378,14 @@ public static class ArchiveExternal {
     }
    }
    p.WaitForExit();
+   if(ct.IsCancellationRequested)res.Cancelled=true;
+   else if(deadline.IsCancellationRequested)throw new TimeoutException("试探超时");
    if(res.Cancelled)res.Error="已取消自动试探";
    else if(res.Score<=0||String.IsNullOrEmpty(res.Scheme)){
     if(String.IsNullOrEmpty(res.Error))res.Error=FirstNonEmptyLine(errTask.Result,"自动试探未找到可用方案");
    }
    return res;
+   }
   }finally{
    if(p!=null){try{if(!p.HasExited)p.Kill();}catch{}p.Dispose();}
    try{File.Delete(candFile);}catch{}
@@ -387,8 +422,7 @@ public static class ArchiveExternal {
    return FirstFile(
     Env("VNTRANSLATE_GARBRO_CX_REPACK"),
     Path.Combine(BaseDir,"runtime","garbro-bridge","garbro_cx_repack.exe"),
-    Path.Combine(BaseDir,"garbro-bridge","garbro_cx_repack.exe"),
-    Path.Combine(DevToolsRoot,"garbro-bridge","garbro_cx_repack.exe"));
+    Path.Combine(BaseDir,"garbro-bridge","garbro_cx_repack.exe"));
   }
  }
  public static bool GarbroCxRepackAvailable{get{return GarbroCxRepackPath!=null&&GarbroDir!=null;}}

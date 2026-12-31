@@ -45,8 +45,7 @@ partial class App {
    if(last!=null){orig=last.OriginalRoot??"";test=last.TestRoot??"";patch=last.PatchPath??"";}
   }catch{}
   if(orig.Length==0&&Selected!=null&&File.Exists(Selected))orig=Path.GetDirectoryName(Selected);
-  if(test.Length==0&&Directory.Exists(@"G:\SakuSaku_Test_v199"))test=@"G:\SakuSaku_Test_v199";
-  if(test.Length==0&&orig.Length>0)test=Path.Combine(Path.GetDirectoryName(orig),"SakuSaku_Test_v1911");
+  if(test.Length==0&&orig.Length>0&&!String.IsNullOrEmpty(Path.GetDirectoryName(orig)))test=Path.Combine(Path.GetDirectoryName(orig),"SakuSaku_Test_v1911");
   if(patch.Length==0&&orig.Length>0){
    string p=Path.Combine(orig,"Saku Saku 中文翻译.vnpatch");
    if(File.Exists(p))patch=p;
@@ -71,24 +70,40 @@ partial class App {
   return new AutoVerifyLast{OriginalRoot=orig??"",TestRoot=test??"",PatchPath=patch??""};
  }
  static void AutoVerifySaveLast(string orig,string test,string patch){
-  try{File.WriteAllText(AutoVerifyLastPath(),AutoVerifyJson().Serialize(AutoVerifyCurrentSettings(orig,test,patch)),new UTF8Encoding(true));}catch{}
+  try{WriteWorkflowFile(AutoVerifyLastPath(),AutoVerifyJson().Serialize(AutoVerifyCurrentSettings(orig,test,patch)),new UTF8Encoding(true),false);}catch{}
  }
 
  static string AutoVerifyInputDir(string s){
   if(String.IsNullOrWhiteSpace(s))return "";
   s=s.Trim().Trim('"');
-  if(File.Exists(s)){try{s=Path.GetDirectoryName(s);}catch{}}
-  try{return Path.GetFullPath(s).TrimEnd('\\');}catch{return s.TrimEnd('\\');}
+  try{
+   if(!System.Text.RegularExpressions.Regex.IsMatch(s,@"^[A-Za-z]:[\\/]"))return "";
+   string full=Path.GetFullPath(s).TrimEnd('\\');
+   if(full.Length<=2||File.Exists(full))return "";
+   PatchWorkbench.RejectReparseChain(full);
+   return full;
+  }catch{return "";}
  }
 
  static string AutoVerifyFileSha256(string path){
   using(var sha=SHA256.Create())
-  using(var fs=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
+  using(var fs=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read)){
    byte[] h=sha.ComputeHash(fs);
    return BitConverter.ToString(h).Replace("-","");
   }
  }
 
+ static IEnumerable<FileInfo> CopyFiles(string root,CancellationToken token){
+  var pending=new Stack<DirectoryInfo>();pending.Push(new DirectoryInfo(root));
+  while(pending.Count>0){
+   foreach(var entry in pending.Pop().EnumerateFileSystemInfos()){
+    token.ThrowIfCancellationRequested();
+    if((entry.Attributes&FileAttributes.ReparsePoint)!=0)throw new IOException("副本不支持链接："+entry.FullName);
+    if(entry is DirectoryInfo)pending.Push((DirectoryInfo)entry);
+    else yield return (FileInfo)entry;
+   }
+  }
+ }
  static string AutoVerifyCreateTestCopy(string original,string test,Action<string> log,CancellationToken token){
   string orig=AutoVerifyInputDir(original),dst=AutoVerifyInputDir(test);
   if(orig.Length==0||!Directory.Exists(orig))throw new IOException("原版目录不存在："+original);
@@ -100,10 +115,16 @@ partial class App {
   foreach(string n in new[]{"sakusaku.exe","data.xp3","patch.xp3"})
    if(!File.Exists(Path.Combine(orig,n)))throw new IOException("原版目录缺少 "+n+"，请选择 Saku Saku 原版目录。");
 
-  AutoVerifyStopGames(dst,log,token);
+  string owner=Path.Combine(dst,".vntranslate-copy");
+  if(Directory.Exists(dst)&&Directory.EnumerateFileSystemEntries(dst).Any()){
+   PatchWorkbench.RejectReparseChain(owner);
+   if(!File.Exists(owner)||new FileInfo(owner).Length>4096||File.ReadAllText(owner)!=orig+"|"+dst)
+    throw new IOException("目录非空且没有匹配的副本标记，请选择新目录。");
+   AutoVerifyStopGames(dst,log,token);
+  }
 
   long need=0;long count=0;
-  foreach(var fi in new DirectoryInfo(orig).EnumerateFiles("*",SearchOption.AllDirectories)){need+=fi.Length;count++;}
+  foreach(var fi in CopyFiles(orig,token)){need+=fi.Length;count++;}
   try{
    string rootPath=Path.GetPathRoot(dst);
    if(!String.IsNullOrEmpty(rootPath)){
@@ -114,20 +135,18 @@ partial class App {
   }catch(IOException){throw;}
   catch{}
 
-  if(Directory.Exists(dst)){
-   if((File.GetAttributes(dst)&FileAttributes.ReparsePoint)!=0)throw new IOException("测试副本目录是链接/联接，拒绝删除。");
-   log("删除旧测试副本："+dst);
-   Directory.Delete(dst,true);
-  }
+  string finalDir=dst;
+  dst=finalDir+".new-"+Guid.NewGuid().ToString("N");
   Directory.CreateDirectory(dst);
+  log("暂存副本："+dst);
   log("开始 robocopy 复制原版 → 测试副本（"+count+" 个文件，约 "+Math.Round(need/1024.0/1024.0/1024.0,2)+" GB），请稍候…");
-  string args="\""+orig+"\" \""+dst+"\" /E /COPY:DAT /DCOPY:DAT /R:2 /W:1 /NFL /NDL /NJH /NJS /NP";
+  string args=ArchiveExternal.Quote(orig)+" "+ArchiveExternal.Quote(dst)+" /E /XJ /COPY:DAT /DCOPY:DAT /R:2 /W:1 /NFL /NDL /NJH /NJS /NP";
   var so=new StringBuilder();var se=new StringBuilder();
-  var psi=new ProcessStartInfo("robocopy.exe",args){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
+  var psi=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"robocopy.exe"),args){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
   using(var proc=Process.Start(psi)){
    if(proc==null)throw new IOException("无法启动 robocopy。");
-   proc.OutputDataReceived+=delegate(object s,DataReceivedEventArgs e){if(e.Data!=null)so.AppendLine(e.Data);};
-   proc.ErrorDataReceived+=delegate(object s,DataReceivedEventArgs e){if(e.Data!=null)se.AppendLine(e.Data);};
+   proc.OutputDataReceived+=delegate(object s,DataReceivedEventArgs e){if(e.Data!=null&&so.Length<65536)so.AppendLine(e.Data);};
+   proc.ErrorDataReceived+=delegate(object s,DataReceivedEventArgs e){if(e.Data!=null&&se.Length<65536)se.AppendLine(e.Data);};
    proc.BeginOutputReadLine();proc.BeginErrorReadLine();
    while(!proc.WaitForExit(300)){
     if(token.IsCancellationRequested){try{proc.Kill();}catch{}throw new OperationCanceledException(token);}
@@ -142,7 +161,7 @@ partial class App {
   foreach(string n in new[]{"sakusaku.exe","data.xp3","patch.xp3"})
    if(!File.Exists(Path.Combine(dst,n)))throw new IOException("复制完成后缺少 "+n+"。");
   long got=0;long gotCount=0;
-  foreach(var fi in new DirectoryInfo(dst).EnumerateFiles("*",SearchOption.AllDirectories)){got+=fi.Length;gotCount++;}
+  foreach(var fi in CopyFiles(dst,token)){got+=fi.Length;gotCount++;}
   log("复制完成："+gotCount+" 个文件，"+Math.Round(got/1024.0/1024.0/1024.0,2)+" GB。");
   if(gotCount!=count||got!=need)throw new IOException("副本文件数/大小与原版不一致（原版 "+count+" / "+need+"，副本 "+gotCount+" / "+got+"）。");
 
@@ -151,6 +170,20 @@ partial class App {
    token.ThrowIfCancellationRequested();
    hashes[n]=AutoVerifyFileSha256(Path.Combine(dst,n));
   }
+  token.ThrowIfCancellationRequested();
+  using(var writer=new StreamWriter(new FileStream(Path.Combine(dst,".vntranslate-copy"),FileMode.CreateNew)))writer.Write(orig+"|"+finalDir);
+  PatchWorkbench.RejectReparseChain(finalDir);
+  string previous=finalDir+".old-"+Guid.NewGuid().ToString("N");
+  bool existed=Directory.Exists(finalDir);
+  if(existed){
+   PatchWorkbench.RejectReparseChain(owner);
+   if(Directory.EnumerateFileSystemEntries(finalDir).Any()&&(!File.Exists(owner)||new FileInfo(owner).Length>4096||File.ReadAllText(owner)!=orig+"|"+finalDir))throw new IOException("目标目录已变化");
+   Directory.Move(finalDir,previous);
+  }
+  try{Directory.Move(dst,finalDir);}
+  catch{if(existed)Directory.Move(previous,finalDir);throw;}
+  if(existed)log("已保留旧副本："+previous);
+  dst=finalDir;
   var manifest=new Dictionary<string,object>();
   manifest["createdAt"]=DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
   manifest["originalRoot"]=orig;manifest["testRoot"]=dst;
@@ -284,10 +317,10 @@ partial class App {
    }
   }catch(Exception ex){return "日志读取失败："+ex.Message;}
  }
- static void AutoVerifyStopGames(string root,Action<string> log,CancellationToken token){
+ static void AutoVerifyStopGames(string root,Action<string> log,CancellationToken token,string exeName="sakusaku.exe"){
   if(String.IsNullOrWhiteSpace(root))return;
   string pre=Path.GetFullPath(root).TrimEnd('\\')+"\\";
-  foreach(var p in Process.GetProcessesByName("sakusaku")){
+  foreach(var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exeName))){
    try{
     if(p.HasExited)continue;
     string exe="";try{exe=p.MainModule.FileName??"";}catch{}
@@ -296,7 +329,7 @@ partial class App {
     try{p.CloseMainWindow();}catch{}
     if(!p.WaitForExit(2000)){try{p.Kill();}catch{}}
     try{p.WaitForExit(3000);}catch{}
-   }catch{}
+   }catch{}finally{p.Dispose();}
   }
  }
  static void AutoVerifyStopGame(Process game,IntPtr hwnd,Action<string> log){
@@ -319,7 +352,7 @@ partial class App {
    sb.AppendLine("- 中文字符："+r.CjkCount+" / "+(r.CjkRatio*100).ToString("0.0")+"%");
    sb.AppendLine();sb.AppendLine("## OCR 文本");sb.AppendLine();sb.AppendLine(r.OcrText);
    sb.AppendLine();sb.AppendLine("## 新增日志末尾");sb.AppendLine();sb.AppendLine(r.LogTail);
-   if(!String.IsNullOrEmpty(r.Screenshot))sb.AppendLine();sb.AppendLine("![最终画面]("+Path.GetFileName(r.Screenshot)+")");
+   if(!String.IsNullOrEmpty(r.Screenshot)){sb.AppendLine();sb.AppendLine("![最终画面]("+Path.GetFileName(r.Screenshot)+")");}
    File.WriteAllText(Path.Combine(r.ReportDir,"report.md"),sb.ToString(),new UTF8Encoding(true));
   }catch{}
  }
@@ -334,17 +367,21 @@ partial class App {
    test=AutoVerifyInputDir(opts.TestRoot);report.TestRoot=test;report.OriginalRoot=AutoVerifyInputDir(opts.OriginalRoot);report.PatchPath=String.IsNullOrWhiteSpace(opts.PatchPath)?"":Path.GetFullPath(opts.PatchPath.Trim().Trim('"'));
    if(test.Length==0||!Directory.Exists(test))throw new IOException("测试副本目录不存在："+opts.TestRoot);
    string exeName=String.IsNullOrWhiteSpace(opts.ExeName)?"sakusaku.exe":opts.ExeName;
+   if(Path.GetFileName(exeName)!=exeName||!exeName.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))throw new IOException("无效的程序名");
+   string original=report.OriginalRoot;
+   if(original.Length==0||(test+"\\").StartsWith(original+"\\",StringComparison.OrdinalIgnoreCase)||(original+"\\").StartsWith(test+"\\",StringComparison.OrdinalIgnoreCase))throw new IOException("请选择互相独立的原版与测试目录");
+   PatchWorkbench.RejectReparseChain(Path.Combine(test,exeName));
    if(!File.Exists(Path.Combine(test,exeName)))throw new IOException("测试副本缺少 "+exeName+"："+test);
    if(!opts.VerifyOnly){
     if(report.PatchPath.Length==0||!File.Exists(report.PatchPath))throw new IOException("补丁文件不存在："+opts.PatchPath);
    }
    log("开始自动验收；测试目录："+test);
-   AutoVerifyStopGames(test,log,token);
+   AutoVerifyStopGames(test,log,token,exeName);
    logPath=Path.Combine(test,@"savedata\krkr.console.log");report.LogPath=logPath;
    if(File.Exists(logPath)){try{preLen=new FileInfo(logPath).Length;}catch{}}
 
    if(!opts.VerifyOnly){
-    var items=AutoVerifyJson().Deserialize<List<PatchFile>>(File.ReadAllText(report.PatchPath));
+    var items=ReadPatch(report.PatchPath);
     if(items==null||items.Count==0)throw new IOException("补丁为空或格式无效。");
     if(!IsSakuCxPatch(items))throw new IOException("该 .vnpatch 不是 172 个 data\\scenario\\*.txt 的 Saku 文本补丁，不能做 Cx patch2 验收。");
     log("补丁包含 "+items.Count+" 个 Saku 场景文件。");
@@ -401,9 +438,8 @@ partial class App {
      string sp=Path.Combine(reportDir,"dialogue.png");shot.Save(sp,ImageFormat.Png);report.Screenshot=sp;
      using(var crop=AutoVerifyCropDialogue(shot)){
       try{
-       string t=RapidOcr.Read(crop,"en");
+       int conf;string t=RapidOcr.ReadWithConfidence(crop,"en",out conf);
        if(t!=null&&t.Trim().Length>0)text=t.Trim();
-       int conf=RapidOcr.Confidence;
        if(conf>report.OcrConfidence)report.OcrConfidence=conf;
        cjk=AutoVerifyCountCjk(text);non=AutoVerifyNonSpace(text);ratio=non>0?(double)cjk/non:0;
        log("OCR("+i+")："+(text.Length>160?text.Substring(0,160)+"…":text)+"  [汉字 "+cjk+"/"+non+"]");
@@ -508,7 +544,7 @@ partial class App {
    DockPanel.SetDock(status,Dock.Top);root.Children.Add(status);
 
    logBox=new TextBox{IsReadOnly=true,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=B(12,21,34),Foreground=B(220,235,250),FontFamily=new FontFamily("Consolas, Microsoft YaHei UI"),FontSize=12,BorderBrush=B(42,65,88)};
-   logBox.Text="等待操作。提示：先确认「原版目录」是未修改的 Saku Saku，测试副本可以是新目录；若测试副本已存在，会被删除后重建。\r\n";
+   logBox.Text="等待操作。提示：先确认「原版目录」是未修改的 Saku Saku，测试副本可以是新目录；若测试副本已存在，仅重建有标记的副本，旧目录另存。\r\n";
    root.Children.Add(logBox);
    Content=root;
 
@@ -540,7 +576,7 @@ partial class App {
    Grid.SetRow(l,row);Grid.SetColumn(l,0);g.Children.Add(l);
    tb.Margin=new Thickness(0,3,8,3);Grid.SetRow(tb,row);Grid.SetColumn(tb,1);g.Children.Add(tb);
    var b=new Button{Content=btnText,Background=B(50,72,96),Foreground=Brushes.White,BorderThickness=new Thickness(0),Height=27,Margin=new Thickness(0,3,0,3)};
-   b.Click+=delegate{try{onClick();}catch(Exception ex){MessageBox.Show(g.ToString());}};
+   b.Click+=delegate{try{onClick();}catch(Exception ex){MessageBox.Show(ex.Message);}};
    Grid.SetRow(b,row);Grid.SetColumn(b,2);g.Children.Add(b);
   }
   void Log(string s){
@@ -565,8 +601,8 @@ partial class App {
    if(orig.Length==0||!Directory.Exists(orig)){MessageBox.Show(this,"原版目录不存在，请选择 Saku Saku 原版目录。","创建测试副本");return;}
    if(test.Length==0){MessageBox.Show(this,"请填写测试副本目录。","创建测试副本");return;}
    if(String.Equals(orig,test,StringComparison.OrdinalIgnoreCase)){MessageBox.Show(this,"测试副本目录不能与原版目录相同。","创建测试副本");return;}
-   if(Directory.Exists(test)&&Directory.EnumerateFileSystemEntries(test).Any()){
-    if(MessageBox.Show(this,"测试副本已存在：\n"+test+"\n\n重建会删除并重新复制整个目录（约 9–10 GB，数分钟），包括其中所有存档。继续？","重建测试副本",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+   if(Directory.Exists(test)){
+    if(MessageBox.Show(this,"测试副本已存在：\n"+test+"\n\n重建会另存旧副本和存档，需额外约 10 GB。继续？","重建测试副本",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
    }
    Remember();cts=new CancellationTokenSource();SetBusy(true);SetStatus("正在创建测试副本（robocopy 复制中，约几分钟）…");
    try{string m=await Task.Run(delegate{return AutoVerifyCreateTestCopy(orig,test,Log,cts.Token);});Log(m);SetStatus("测试副本已就绪："+test);}

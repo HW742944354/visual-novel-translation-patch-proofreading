@@ -34,12 +34,19 @@ partial class App {
   }
  }
  static XElement XmlPart(ZipArchiveEntry entry){
+  if(entry==null)throw new IOException("工作表缺少必要的 XML 文件。");
   using(var s=entry.Open())
   using(var xml=XmlReader.Create(s,new XmlReaderSettings{DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=64000000}))
    return XElement.Load(xml,LoadOptions.PreserveWhitespace);
  }
  static int MergeBook(string fileName){
-  var index=current.Rows.ToDictionary(x=>x.Location);
+  PatchWorkbench.RejectReparseChain(fileName);
+  var seen=new HashSet<string>();
+  var index=new Dictionary<string,Segment>();
+  foreach(var row in current.Rows){
+   if(row==null||String.IsNullOrEmpty(row.Location)||index.ContainsKey(row.Location))throw new IOException("工程位置缺失或重复。");
+   index.Add(row.Location,row);
+  }
   var updates=new Dictionary<Segment,string>();
   using(var z=new ZipArchive(File.OpenRead(fileName),ZipArchiveMode.Read)){
    var strings=z.GetEntry("xl/sharedStrings.xml");
@@ -50,15 +57,24 @@ partial class App {
     var a=new string[5];
     foreach(var cell in row.Elements(sheetNs+"c")){
      string addr=(string)cell.Attribute("r");
+    if(String.IsNullOrEmpty(addr)||addr.Length<2)throw new IOException("单元格地址无效。");
      int i=addr[0]-'A';
      if(i<0||i>4||!Char.IsDigit(addr[1]))continue;
      if(cell.Element(sheetNs+"f")!=null)throw new IOException("不接受公式单元格。");
      var type=(string)cell.Attribute("t");
      string v=(string)cell.Element(sheetNs+"v");
-     a[i]=type=="s"?pool[int.Parse(v)]:type=="inlineStr"?cell.Element(sheetNs+"is").Value:v;
+    int pos;
+    if(type=="s"){
+     if(!Int32.TryParse(v,out pos)||pos<0||pos>=pool.Length)throw new IOException("共享字符串索引无效："+addr);
+     a[i]=pool[pos];
+    }else if(type=="inlineStr"){
+     var inline=cell.Element(sheetNs+"is");if(inline==null)throw new IOException("缺少文本："+addr);
+     a[i]=inline.Value;
+    }else a[i]=v;
     }
     if(n++==0){if(a[0]!="Location"||a[2]!="Text"||a[3]!="Target")throw new IOException("校对表头不匹配。");continue;}
     if(String.IsNullOrEmpty(a[0]))continue;
+   if(!seen.Add(a[0]))throw new IOException("表格位置重复："+a[0]);
     Segment r;
     if(!index.TryGetValue(a[0],out r)||a[2]!=r.Text)throw new IOException("原文或位置不符。");
     if(!r.Locked&&!String.IsNullOrEmpty(a[3])&&r.Target!=a[3])updates.Add(r,a[3]);

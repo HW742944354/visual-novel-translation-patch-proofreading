@@ -3,7 +3,14 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.9.12`（当前 · 读档确认框乱码修复 + Saku 全流程自动任务）
+## `v2.0.0`（正式里程碑 · 独立审查整改 + 全流程自动任务集成验证）
+
+- **版本依据**：2027-01-01 用户 m14213 在复审后明确同意“完成后进入 v2.0.0 大版本”。本版基于 v1.9.12，把 Antigravity / Codex 两份独立只读审查共 35 项意见去重整合为 27 个处理后（涉及 29 个仓库文件）并完成整改；Critical/High 全部落实防御性修改与回归测试，未声称所有延后项已关闭。
+- **主要整改（Codex 执行）**：测试副本递归清理增加盘符根目录/重解析点拒绝与 `.vntranslate-copy` 归属标记，先暂存再切换；GARbro 覆盖解包统一路径、输出目录与重解析点校验；统一 Windows 参数转义；移除 DevToolsRoot 硬编码（随包 runtime 优先，外部工具环境变量需 `VNTRANSLATE_ALLOW_EXTERNAL_TOOLS=1`）；Setup 解压暂存、条目/大小限制与失败回滚；Saku Cx 覆盖包增加 `.vn-state` / `.vn-created` SHA256 校验并拒绝恢复二次修改；Live CTS 归属修正、XP3 子进程并发读输出/超时/取消、工作流续跑重新预检；Workbook/SQLite/PE/RapidOcr/Batch/OnlineMt 等加固。
+- **验证（2027-01-01）**：`scripts/build.ps1` PASS；`TestLauncher` PASS；`C:\Windows\TEMP\vn200_iso` 的 8 套回归全部 exit 0。完整 Saku 自动任务报告 `C:\Users\郝温\AppData\Local\VNTranslate\workflow\reports\20270101-060853`（`Result=通过`）→ auto `...\auto-verify\reports\20270101-060857`：49,721 行全部译文 → 5,076,949 B `.vnpatch` → Cx `patch2.xp3` 174 条目 → 实机 OCR「话题的后续啊，对了]」（8/11 汉字，72.7%）→ `Installed/Restored/GameClosed=True`；确认框/最终对话截图均正常。
+- **发布（2027-01-01 06:13，`scripts/package.ps1` PASS）**：`dist\VNTranslate.exe` 718,336 B / 06:13:24 / `4BFE46B440470D96BDB5254419CF37588284C8595870EE1E5D3DAC503ED4EF52`；`dist\VNTranslate-Setup.exe` 29,163,520 B / 06:13:27 / `B681DE589D9F9BBF3F56BE7C7E395F3253BF6FBBB31D0E5F56D604517A8866C0`；`dist\VNTranslate-Portable.zip` 28,728,097 B / 06:13:37 / `3487D17DACD8623B610E95E02BB4B451706203D1D92D8985F7112CCFDF862068`；`dist/SHA256SUMS.txt` 已同步。版本字符串同步为 `2.0.0`。
+
+## `v1.9.12`（已完成 · 读档确认框乱码修复 + Saku 全流程自动任务；其后经独立审查整改进入 v2.0.0）
 
 - **读档确认框乱码根因**：翻译后的 `Scenario_*.txt` 换行位置变化，会让 KAG 在 Load 存档时弹出第二个确认（`シナリオのラベル位置変更が検出されました。…そのまま再開しますか？`）。`custom.tjs` 重写的 `getMessageMap` 只做 `yesnoMap` 精确匹配，未保留 `MyYesNoDialog.tjs` 的 `yesnoMatch` 部分匹配，于是把原始日文长句当作 `dialog` 图层名传给 `UILoader`；`dialog.func` 又没有 `AskLabelChanged` / `AskStartFail` 两个 part，过滤器不生效，`dialog@*%layer.png` 的所有文字层被叠出来，形成乱码。
 - **修复**：`src/Patch.cs` 新增 `WriteSakuCxDialogCompat`：在 v1.9.10 的 Cx `patch2.xp3` 基础上，从原版 `data.xp3` 读 `main/dialog.func` 并在包根写入合并后的 `dialog.func`（原有 part + `part,AskLabelChanged,ask,` + `part,AskStartFail,ask,`）；把原 `dialog.csv` 改为无 BOM UTF-8 置于包根（`patch2.xp3` 现 174 条目 = 172 场景 + `dialog.func` + `dialog.csv`），并把 `custom.tjs` 的 `getMessageMap` 改为先 `yesnoMap` 再 `yesnoMatch`、最后返回原键。可见文字由 `CustomYesNoDialog` 的 `replace` 映射（`AskLabelChanged` →「剧本标签位置发生变化。是否仍要继续读取？」；`AskStartFail` →「剧本标签不匹配。是否从该场景开头重新开始？」）。小型无 `patch.xp3`/`data.xp3` 的合成 fixture 会跳过该附加层。

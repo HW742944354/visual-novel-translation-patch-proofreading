@@ -257,14 +257,15 @@ public static class PatchWorkbench {
   try{
    using(var s=typeof(App).Assembly.GetManifestResourceStream("xp3.py"))
    using(var f=new FileStream(script,FileMode.CreateNew))s.CopyTo(f);
-   var psi=new ProcessStartInfo("py.exe","-3.12 -I \""+script+"\" "+args){
+   var psi=new ProcessStartInfo("py.exe","-3.12 -I "+ArchiveExternal.Quote(script)+" "+args){
     UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true,RedirectStandardOutput=true
    };
    using(var proc=Process.Start(psi)){
-    string err=proc.StandardError.ReadToEnd();
-    proc.WaitForExit();
+    var output=ArchiveExternal.Drain(proc.StandardOutput);var errors=ArchiveExternal.Drain(proc.StandardError);
+    if(!proc.WaitForExit(1800000)){proc.Kill();throw new TimeoutException("XP3 处理超时");}
+    string err=errors.GetAwaiter().GetResult();
     if(proc.ExitCode!=0)throw new IOException("XP3 处理失败："+(err.Trim().Split('\n').LastOrDefault()??("exit "+proc.ExitCode)));
-    return proc.StandardOutput.ReadToEnd();
+    return output.GetAwaiter().GetResult();
    }
   }finally{if(File.Exists(script))File.Delete(script);}
  }
@@ -384,11 +385,11 @@ public static class PatchWorkbench {
   try{
    CopyDirectoryClean(workDir,stageDir);
    App.InstallPatchForWorkbench(stageDir,items);
-   RunXp3("pack \""+stageDir+"\" \""+tempXp3+"\""+(flat?" --flat":"")+(saveTimestamps?" --save-timestamps":"")+(includePathTerminators?" --include-path-terminators":""));
+   RunXp3("pack "+ArchiveExternal.Quote(stageDir)+" "+ArchiveExternal.Quote(tempXp3)+""+(flat?" --flat":"")+(saveTimestamps?" --save-timestamps":"")+(includePathTerminators?" --include-path-terminators":""));
    string legacyArg=null;
    if(items.Any(x=>x.Encoding=="cp932"))legacyArg="cp932";
    else if(items.Any(x=>x.Encoding=="gbk"))legacyArg="gbk";
-   RunXp3("extract \""+tempXp3+"\" \""+verifyDir+"\""+(legacyArg!=null?" --legacy "+legacyArg:""));
+   RunXp3("extract "+ArchiveExternal.Quote(tempXp3)+" "+ArchiveExternal.Quote(verifyDir)+""+(legacyArg!=null?" --legacy "+legacyArg:""));
    int verified=0;
    foreach(var pf in items){
     string expectedPath=App.SafePathForWorkbench(stageDir,pf.Name);
@@ -458,7 +459,7 @@ public static class PatchWorkbench {
   try{
    for(int i=0;i<xp3Paths.Length;i++){
     string sub=Path.Combine(tempRoot,"arc-"+i);
-    string args="extract \""+xp3Paths[i]+"\" \""+sub+"\""+(!String.IsNullOrEmpty(legacy)?" --legacy "+legacy:"");
+    string args="extract "+ArchiveExternal.Quote(xp3Paths[i])+" "+ArchiveExternal.Quote(sub)+""+(!String.IsNullOrEmpty(legacy)?" --legacy "+legacy:"");
     RunXp3(args);
     MergeExtractedDir(sub,workDir,mergedEnc,collisions);
     archiveCount++;

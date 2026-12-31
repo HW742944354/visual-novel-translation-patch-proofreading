@@ -34,14 +34,10 @@ static class OnlineMt {
   get{return File.Exists(Path.Combine(root,@"online_runtime\Scripts\python.exe"));}
  }
  public static string Extract(string name){
-  Directory.CreateDirectory(root);
-  string path=Path.Combine(root,name);
-  using(var s=typeof(OnlineMt).Assembly.GetManifestResourceStream(name))
-  using(var f=File.Create(path))s.CopyTo(f);
-  return path;
+  return Path.Combine(root,Offline.PublishWorker(name));
  }
  public static void Install(){
-  Process.Start(new ProcessStartInfo("powershell.exe","-NoProfile -ExecutionPolicy Bypass -NoExit -File \""+Extract("install-online-mt.ps1")+"\""){WorkingDirectory=root});
+  Process.Start(new ProcessStartInfo("powershell.exe","-NoProfile -ExecutionPolicy RemoteSigned -NoExit -File \""+Extract("install-online-mt.ps1")+"\""){WorkingDirectory=root});
  }
  static void KillTree(int pid){
   if(pid<=0)return;
@@ -160,8 +156,8 @@ static class OnlineMt {
    if(curWorker==null||curWorker.HasExited){
     Stop(true);
     var exe=Path.Combine(root,@"online_runtime\Scripts\python.exe");
-    Extract("online_mt_worker.py");
-    var started=Process.Start(new ProcessStartInfo(exe,"-I -X utf8 -u online_mt_worker.py"){WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=new UTF8Encoding(false)});
+    string script=Offline.PublishWorker("online_mt_worker.py");
+    var started=Process.Start(new ProcessStartInfo(exe,"-I -X utf8 -u "+script){WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=new UTF8Encoding(false)});
     if(started==null)throw new IOException("无法启动 Python 在线翻译进程。");
     bool abort=false;
     lock(stateLock){

@@ -34,9 +34,11 @@ static class Memory {
  }
  public static string Access(string path,Profile p,string input,string output){
   IntPtr db;
+  Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
   int result=sqlite3_open16(path,out db);
   try{
    Check(result);
+   Run(db,"PRAGMA busy_timeout=5000");
    Run(db,"CREATE TABLE IF NOT EXISTS translations(endpoint TEXT,model TEXT,prompt TEXT,source TEXT,target TEXT,PRIMARY KEY(endpoint,model,prompt,source))");
    if(output==null)return Run(db,"SELECT target FROM translations WHERE endpoint=? AND model=? AND prompt=? AND source=?",p.Url,p.MemoryScope+(p.CacheKeyPrefix??"")+(p.Protocol==0||p.Protocol==10?"":p.Protocol+"|")+p.Model,p.Prompt,input);
    return Run(db,"INSERT OR REPLACE INTO translations VALUES(?,?,?,?,?)",p.Url,p.MemoryScope+(p.CacheKeyPrefix??"")+(p.Protocol==0||p.Protocol==10?"":p.Protocol+"|")+p.Model,p.Prompt,input,output);
@@ -44,9 +46,11 @@ static class Memory {
  }
  public static string AccessRaw(string path,string endpoint,string model,string prompt,string input,string output){
   IntPtr db;
+  Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
   int result=sqlite3_open16(path,out db);
   try{
    Check(result);
+   Run(db,"PRAGMA busy_timeout=5000");
    Run(db,"CREATE TABLE IF NOT EXISTS translations(endpoint TEXT,model TEXT,prompt TEXT,source TEXT,target TEXT,PRIMARY KEY(endpoint,model,prompt,source))");
    if(output==null)return Run(db,"SELECT target FROM translations WHERE endpoint=? AND model=? AND prompt=? AND source=?",endpoint,model,prompt,input);
    return Run(db,"INSERT OR REPLACE INTO translations VALUES(?,?,?,?,?)",endpoint,model,prompt,input,output);
@@ -141,7 +145,7 @@ partial class App {
     if(p.RequestLimit>0&&requests>=p.RequestLimit)throw new IOException("已达到本次运行请求上限，可在翻译设置中调整。");
     if(IsOfflineMode)throw new OperationCanceledException("已切换至离线模式，已拦截旧在线请求。");
     linked.Token.ThrowIfCancellationRequested();
-    requests++;UpdateUsage();
+    Interlocked.Increment(ref requests);UpdateUsage();
     using(var response=await client.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,linked.Token)){
      int code=(int)response.StatusCode;
      if((code==429||code>=500)&&!String.IsNullOrEmpty(config.BackupModel)&&config.BackupModel!=config.Model){
@@ -166,9 +170,9 @@ partial class App {
        string payload=line.Substring(5).Trim();
        if(payload=="[DONE]")break;
        if(payload.Length==0)continue;
-       try{
         var d=json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(payload);
         if(d==null)continue;
+        if(d.ContainsKey("error")&&d["error"]!=null)throw new IOException("服务返回流式错误，已停止接收。");
         object uObj;
         if(d.TryGetValue("usage",out uObj)&&uObj is System.Collections.Generic.Dictionary<string,object>){
          var ud=(System.Collections.Generic.Dictionary<string,object>)uObj;
@@ -192,9 +196,9 @@ partial class App {
         object txtObj;
         if(dl.TryGetValue("content",out txtObj)&&txtObj!=null){
          string piece=txtObj.ToString();
+         if(piece.Length>1048576-sb.Length)throw new IOException("流式响应过长");
          if(piece.Length>0){sb.Append(piece);if(onDelta!=null)onDelta(sb.ToString());}
         }
-       }catch(Exception){}
       }
      }
      string result=sb.ToString().Trim();
@@ -216,7 +220,7 @@ partial class App {
   if(IsOnlineMtProtocol(config.Protocol)){
    string sample=test?SampleForLang(config.SourceLang,config.TargetLang):input;
    if(p.RequestLimit>0&&requests>=p.RequestLimit)throw new IOException("已达到本次运行请求上限，可在翻译设置中调整。");
-   requests++;UpdateUsage();
+   Interlocked.Increment(ref requests);UpdateUsage();
    return await OnlineMt.Translate(config,sample,config.SourceLang,config.TargetLang,config.OnlineMtSub,config.RequestTimeoutSec<=0?60:config.RequestTimeoutSec,ct);
   }
   EnsureTls();
@@ -254,7 +258,7 @@ partial class App {
     if(p.RequestLimit>0&&requests>=p.RequestLimit)throw new IOException("已达到本次运行请求上限，可在翻译设置中调整。");
     if(IsOfflineMode)throw new OperationCanceledException("已切换至离线模式，已拦截旧在线请求。");
     linked.Token.ThrowIfCancellationRequested();
-    requests++;UpdateUsage();
+    Interlocked.Increment(ref requests);UpdateUsage();
     using(var response=await client.SendAsync(req,linked.Token)){
      int code=(int)response.StatusCode;
      if(!test&&(code==429||code>=500)&&!String.IsNullOrEmpty(config.BackupModel)&&config.BackupModel!=config.Model){

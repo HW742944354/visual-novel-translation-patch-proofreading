@@ -136,31 +136,28 @@ static class Offline {
   };
  }
  // Parallel chapter builds must never truncate another process's running worker.
- static string PublishWorker(){
+ internal static string PublishWorker(string resource="mt_worker.py"){
   Directory.CreateDirectory(root);
   var assembly=typeof(Offline).Assembly;
-  var name="mt_worker_"+assembly.ManifestModule.ModuleVersionId.ToString("N")+".py";
+  var name=Path.GetFileNameWithoutExtension(resource)+"_"+assembly.ManifestModule.ModuleVersionId.ToString("N")+Path.GetExtension(resource);
   var path=Path.Combine(root,name);
+  PatchWorkbench.RejectReparseChain(path);
   var tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
   byte[] bytes;
-  using(var s=assembly.GetManifestResourceStream("mt_worker.py"))
+  using(var s=assembly.GetManifestResourceStream(resource))
   using(var data=new MemoryStream()){s.CopyTo(data);bytes=data.ToArray();}
   try{
    if(!File.Exists(path)){
     File.WriteAllBytes(tmp,bytes);
     try{File.Move(tmp,path);}catch(IOException){if(!File.Exists(path))throw;}
    }
-   if(!System.Linq.Enumerable.SequenceEqual(bytes,File.ReadAllBytes(path)))
+   if(new FileInfo(path).Length!=bytes.Length||!System.Linq.Enumerable.SequenceEqual(bytes,File.ReadAllBytes(path)))
     throw new IOException("离线工作脚本校验失败。");
    return name;
   }finally{if(File.Exists(tmp))File.Delete(tmp);}
  }
  static string Extract(string name){
-  Directory.CreateDirectory(root);
-  string path=Path.Combine(root,name);
-  using(var s=typeof(Offline).Assembly.GetManifestResourceStream(name))
-  using(var f=File.Create(path))s.CopyTo(f);
-  return path;
+  return Path.Combine(root,PublishWorker(name));
  }
  static string FriendlyError(string code){
   if(String.IsNullOrEmpty(code))return "离线翻译失败，请检查语言包。";
@@ -183,7 +180,7 @@ static class Offline {
   Install(japanese?"-Japanese":"");
  }
  public static void Install(string flags){
-  Process.Start(new ProcessStartInfo("powershell.exe","-NoProfile -ExecutionPolicy Bypass -NoExit -File \""+Extract("install-mt.ps1")+"\""+(String.IsNullOrEmpty(flags)?"":" "+flags)){WorkingDirectory=root});
+  Process.Start(new ProcessStartInfo("powershell.exe","-NoProfile -ExecutionPolicy RemoteSigned -NoExit -File \""+Extract("install-mt.ps1")+"\""+(String.IsNullOrEmpty(flags)?"":" "+flags)){WorkingDirectory=root});
  }
  public static Task<string> Run(int mode,string text,CancellationToken ct){
   if(mode!=3&&mode!=4)throw new ArgumentOutOfRangeException("mode","不支持的离线翻译模式。");

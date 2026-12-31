@@ -26,7 +26,7 @@ partial class App {
   public string Id="",Title="",Status="pending",StartedAt="",FinishedAt="",Detail="";
  }
  public class WorkflowReport {
-  public string Version="1.9.12",StartedAt="",FinishedAt="",Result="",Reason="";
+  public string Version="2.0.0",StartedAt="",FinishedAt="",Result="",Reason="";
   public string RunDir="",PatchSha256="",Screenshot="",AutoVerifyReportPath="";
   public string OriginalRoot="",TestRoot="",ProjectPath="",PatchPath="";
   public int RowsTotal,RowsTranslated,RowsEmpty,RowsLocked,PatchFiles;
@@ -66,7 +66,7 @@ partial class App {
   try{string p=WorkflowProfilePath();if(!File.Exists(p))return null;return Json().Deserialize<WorkflowGameProfile>(File.ReadAllText(p,new UTF8Encoding(false,true)));}catch{return null;}
  }
  static void WorkflowSaveProfile(WorkflowGameProfile p){
-  try{string path=WorkflowProfilePath();Directory.CreateDirectory(Path.GetDirectoryName(path));File.WriteAllText(path,Json().Serialize(p),new UTF8Encoding(true));}catch{}
+  try{string path=WorkflowProfilePath();Directory.CreateDirectory(Path.GetDirectoryName(path));WriteWorkflowFile(path,Json().Serialize(p),new UTF8Encoding(true),false);}catch{}
  }
  static WorkflowReport WorkflowLoadState(){
   try{string p=WorkflowStatePath();if(!File.Exists(p))return null;return Json().Deserialize<WorkflowReport>(File.ReadAllText(p,new UTF8Encoding(false,true)));}catch{return null;}
@@ -79,16 +79,14 @@ partial class App {
    if(last!=null){p.OriginalRoot=last.OriginalRoot??"";p.TestRoot=last.TestRoot??"";p.PatchPath=last.PatchPath??"";}
   }catch{}
   if(p.OriginalRoot.Length==0&&Selected!=null&&File.Exists(Selected))p.OriginalRoot=Path.GetDirectoryName(Selected);
-  if(p.OriginalRoot.Length==0&&Directory.Exists(@"F:\SteamLibrary\steamapps\common\Saku Saku"))p.OriginalRoot=@"F:\SteamLibrary\steamapps\common\Saku Saku";
-  if(p.TestRoot.Length==0&&Directory.Exists(@"G:\SakuSaku_Test_v199"))p.TestRoot=@"G:\SakuSaku_Test_v199";
-  if(p.TestRoot.Length==0&&p.OriginalRoot.Length>0)p.TestRoot=Path.Combine(Path.GetDirectoryName(p.OriginalRoot),"SakuSaku_Test_v1912");
+  if(p.TestRoot.Length==0&&p.OriginalRoot.Length>0&&!String.IsNullOrEmpty(Path.GetDirectoryName(p.OriginalRoot)))p.TestRoot=Path.Combine(Path.GetDirectoryName(p.OriginalRoot),"SakuSaku_Test_v1912");
   if(p.ProjectPath.Length==0&&p.OriginalRoot.Length>0){
    try{
     string[] files=Directory.GetFiles(p.OriginalRoot,"*.vnproj");
     if(files.Length>0)p.ProjectPath=files.OrderByDescending(delegate(string f){return File.GetLastWriteTimeUtc(f);}).First();
    }catch{}
   }
-  if(p.PatchPath.Length==0&&p.OriginalRoot.Length>0)p.PatchPath=Path.Combine(p.OriginalRoot,"Saku Saku 中文翻译.vnpatch");
+  if(p.PatchPath.Length==0&&p.OriginalRoot.Length>0)p.PatchPath=Path.Combine(WorkflowBaseDir(),"Saku Saku 中文翻译.vnpatch");
   return p;
  }
 
@@ -159,7 +157,16 @@ partial class App {
   string j=Json().Serialize(r);
   File.WriteAllText(Path.Combine(r.RunDir,"report.json"),j,new UTF8Encoding(true));
   File.WriteAllText(Path.Combine(r.RunDir,"report.md"),WorkflowMarkdown(r),new UTF8Encoding(true));
-  File.WriteAllText(WorkflowStatePath(),j,new UTF8Encoding(true));
+  WriteWorkflowFile(WorkflowStatePath(),j,new UTF8Encoding(true),false);
+ }
+ static void WriteWorkflowFile(string path,string content,Encoding encoding,bool backup){
+  PatchWorkbench.RejectReparseChain(path);
+  string id=Guid.NewGuid().ToString("N"),tmp=path+".tmp-"+id;
+  try{
+   File.WriteAllText(tmp,content,encoding);
+   if(File.Exists(path))File.Replace(tmp,path,backup?path+".bak-"+id:null);
+   else File.Move(tmp,path);
+  }finally{if(File.Exists(tmp))File.Delete(tmp);}
  }
 
  static string WorkflowSafeFile(string s){
@@ -172,7 +179,7 @@ partial class App {
   bool resumed=resume&&resumeFrom!=null;
   WorkflowReport rep=resumed?resumeFrom:new WorkflowReport();
   if(!resumed){rep.StartedAt=WorkflowNow();rep.Steps.Clear();rep.Log.Clear();}
-  rep.Resumed=resumed;rep.Version="1.9.12";rep.FinishedAt="";rep.Result="";rep.Reason="";
+  rep.Resumed=resumed;rep.Version="2.0.0";rep.FinishedAt="";rep.Result="";rep.Reason="";
   rep.Profile=profile;
   rep.RunDir=Path.Combine(WorkflowBaseDir(),"reports",DateTime.Now.ToString("yyyyMMdd-HHmmss"));
   Directory.CreateDirectory(rep.RunDir);
@@ -184,11 +191,9 @@ partial class App {
   string orig="",test="",proj="",patchPath="";
   try{
    token.ThrowIfCancellationRequested();
-   if(resumed)L("从上次中断处继续…");else L("开始 Saku 全流程自动任务（v1.9.12）。");
-   string[] required={"preflight","copy","build","verify"};
-   foreach(string id in required){WorkflowStepInfo s=WorkflowStep(rep,id,"");if(resumed&&s.Status=="done")L("断点续跑：跳过已完成步骤「"+s.Title+"」。");}
+   if(resumed)L("从上次中断处继续…");else L("开始 Saku 全流程自动任务（v2.0.0）。");
 
-   if(!(resumed&&WorkflowDone(rep,"preflight"))){
+   {
     sPre.Status="running";sPre.StartedAt=WorkflowNow();sPre.FinishedAt="";sPre.Detail="";
     orig=AutoVerifyInputDir(profile.OriginalRoot);test=AutoVerifyInputDir(profile.TestRoot);
     proj=WorkflowSafeFile(profile.ProjectPath);patchPath=WorkflowSafeFile(profile.PatchPath);
@@ -205,14 +210,14 @@ partial class App {
     if(patchPath.Length==0||!String.Equals(Path.GetExtension(patchPath),".vnpatch",StringComparison.OrdinalIgnoreCase))throw new IOException("请填写 .vnpatch 输出文件路径。");
     string patchDir=Path.GetDirectoryName(patchPath);
     if(String.IsNullOrEmpty(patchDir))throw new IOException(".vnpatch 输出路径没有目录。");
+    PatchWorkbench.RejectReparseChain(proj);PatchWorkbench.RejectReparseChain(patchPath);
+    if(patchPath.StartsWith(op,StringComparison.OrdinalIgnoreCase)||patchPath.StartsWith(dp,StringComparison.OrdinalIgnoreCase))throw new IOException("补丁输出必须位于原版和测试目录之外");
+    if(resumed&&(orig!=rep.OriginalRoot||test!=rep.TestRoot||proj!=rep.ProjectPath||patchPath!=rep.PatchPath))throw new IOException("路径已改变，请重新开始工作流");
+    if(resumed&&WorkflowDone(rep,"copy")&&!File.Exists(Path.Combine(test,exes[0])))throw new IOException("测试副本已变化，请重新开始工作流");
     Directory.CreateDirectory(patchDir);
     rep.OriginalRoot=orig;rep.TestRoot=test;rep.ProjectPath=proj;rep.PatchPath=patchPath;
     sPre.Status="done";sPre.FinishedAt=WorkflowNow();sPre.Detail="预检通过";
     L("预检通过：原版 "+orig+" → 测试副本 "+test);
-   }else{
-    orig=AutoVerifyInputDir(profile.OriginalRoot);test=AutoVerifyInputDir(profile.TestRoot);
-    proj=WorkflowSafeFile(profile.ProjectPath);patchPath=WorkflowSafeFile(profile.PatchPath);
-    rep.OriginalRoot=orig;rep.TestRoot=test;rep.ProjectPath=proj;rep.PatchPath=patchPath;
    }
 
    if(!(resumed&&WorkflowDone(rep,"copy"))){
@@ -247,19 +252,14 @@ partial class App {
     if(items==null||items.Count==0)throw new IOException("没有可生成的补丁条目（请检查工程译文与行是否为空）。");
     if(!IsSakuCxPatch(items))throw new IOException("生成的补丁不是 Saku Cx patch2 结构（需要 data\\scenario\\*.txt 场景文件）。");
     rep.PatchFiles=items.Count;
-    string tmp=patchPath+".tmp-"+Process.GetCurrentProcess().Id;
-    File.WriteAllText(tmp,Json().Serialize(items),new UTF8Encoding(false));
-    if(File.Exists(patchPath)){
-     string bak=patchPath+".bak-"+DateTime.Now.ToString("yyyyMMdd-HHmmss");
-     File.Copy(patchPath,bak,true);L("旧补丁已备份："+bak);
-    }
-    File.Copy(tmp,patchPath,true);try{File.Delete(tmp);}catch{}
+    WriteWorkflowFile(patchPath,Json().Serialize(items),new UTF8Encoding(false),true);
     rep.PatchSha256=AutoVerifyFileSha256(patchPath);
     L("已生成 .vnpatch："+patchPath+"（"+items.Count+" 个场景，"+(new FileInfo(patchPath)).Length+" 字节，SHA256="+rep.PatchSha256+"）");
     sBuild.Status="done";sBuild.FinishedAt=WorkflowNow();sBuild.Detail=rep.PatchFiles+" 个场景；"+rep.RowsTranslated+"/"+rep.RowsTotal+" 行有译文";
     token.ThrowIfCancellationRequested();
    }else{
     if(!File.Exists(patchPath))throw new IOException("断点续跑需要已生成的 .vnpatch，但文件不存在："+patchPath);
+    if(AutoVerifyFileSha256(patchPath)!=rep.PatchSha256)throw new IOException("补丁已变化，请重新构建");
     L("断点续跑：复用已生成补丁 "+patchPath+"。");
    }
 
@@ -312,7 +312,7 @@ partial class App {
    var root=new DockPanel{Margin=new Thickness(14)};
 
    var head=new StackPanel{Margin=new Thickness(0,0,0,8)};
-   head.Children.Add(new TextBlock{Text="Saku 全流程自动任务（v1.9.12）",FontSize=21,FontWeight=FontWeights.Bold,Foreground=B(190,170,255)});
+   head.Children.Add(new TextBlock{Text="Saku 全流程自动任务（v2.0.0）",FontSize=21,FontWeight=FontWeights.Bold,Foreground=B(190,170,255)});
    head.Children.Add(new TextBlock{Margin=new Thickness(0,4,0,0),TextWrapping=TextWrapping.Wrap,Foreground=B(145,170,195),Text="预检 → （可选）创建隔离测试副本 → 构建并校验 .vnpatch → 安装 Cx patch2 → 启动游戏自动读档 OCR 验收 → 自动还原/报告。原版目录只读；失败或取消可断点续跑。"});
    DockPanel.SetDock(head,Dock.Top);root.Children.Add(head);
 
@@ -332,7 +332,7 @@ partial class App {
    DockPanel.SetDock(grid,Dock.Top);root.Children.Add(grid);
 
    var optWrap=new WrapPanel{Margin=new Thickness(0,6,0,4)};
-   rebuildChk=new CheckBox{Content="重建测试副本（robocopy，约数分钟；会删除旧副本与存档）",IsChecked=prof.RebuildCopy,Foreground=B(220,235,250),Margin=new Thickness(0,0,16,0)};
+   rebuildChk=new CheckBox{Content="重建测试副本（robocopy，约数分钟；另存已标记的旧副本与存档）",IsChecked=prof.RebuildCopy,Foreground=B(220,235,250),Margin=new Thickness(0,0,16,0)};
    closeChk=new CheckBox{Content="结束后关闭游戏",IsChecked=true,Foreground=B(220,235,250),Margin=new Thickness(0,0,16,0)};
    restoreChk=new CheckBox{Content="验证后还原原版",IsChecked=true,Foreground=B(220,235,250)};
    optWrap.Children.Add(rebuildChk);optWrap.Children.Add(closeChk);optWrap.Children.Add(restoreChk);
@@ -369,7 +369,7 @@ partial class App {
    Grid.SetRow(l,row);Grid.SetColumn(l,0);g.Children.Add(l);
    tb.Margin=new Thickness(0,3,8,3);Grid.SetRow(tb,row);Grid.SetColumn(tb,1);g.Children.Add(tb);
    var b=new Button{Content=btnText,Background=B(50,72,96),Foreground=Brushes.White,BorderThickness=new Thickness(0),Height=27,Margin=new Thickness(0,3,0,3)};
-   b.Click+=delegate{try{onClick();}catch(Exception ex){MessageBox.Show(g.ToString());}};
+   b.Click+=delegate{try{onClick();}catch(Exception ex){MessageBox.Show(ex.Message);}};
    Grid.SetRow(b,row);Grid.SetColumn(b,2);g.Children.Add(b);
   }
   static string WorkflowPickFolder(string title,string initial){
@@ -421,8 +421,8 @@ partial class App {
    }
    string orig=AutoVerifyInputDir(prof.OriginalRoot),test=AutoVerifyInputDir(prof.TestRoot);
    if(!resume){
-    if(prof.RebuildCopy&&Directory.Exists(test)&&Directory.EnumerateFileSystemEntries(test).Any()){
-     if(MessageBox.Show(this,"测试副本已存在：\n"+test+"\n\n重建会删除并重新复制整个目录（约 9–10 GB，数分钟），包括其中所有存档。继续？","重建测试副本",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+    if(prof.RebuildCopy&&Directory.Exists(test)){
+     if(MessageBox.Show(this,"测试副本已存在：\n"+test+"\n\n重建会另存旧副本和存档，需额外约 10 GB。继续？","重建测试副本",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
     }
     if(File.Exists(prof.PatchPath)&&MessageBox.Show(this,"输出补丁已存在：\n"+prof.PatchPath+"\n\n继续会先备份旧补丁再覆盖它。继续？","覆盖 .vnpatch",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
     from=null;

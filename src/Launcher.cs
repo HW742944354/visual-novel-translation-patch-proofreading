@@ -74,8 +74,10 @@ partial class App {
   bool ended=false;
   foreach(var entry in new List<KeyValuePair<string,Session>>(running)){
    var session=entry.Value;
-   bool done=session.Game.HasExited;
-   var end=done?session.Game.ExitTime.ToUniversalTime():DateTime.UtcNow;
+   bool done=true;DateTime end=DateTime.UtcNow;
+   try{done=session.Game.HasExited;if(done)end=session.Game.ExitTime.ToUniversalTime();}
+   catch(InvalidOperationException){done=true;}
+   catch(System.ComponentModel.Win32Exception){done=true;}
    session.Record.Milliseconds=session.Previous+Math.Max(0L,(long)(end-session.Start).TotalMilliseconds);
    if(done){
     running.Remove(entry.Key);session.Game.Dispose();ended=true;

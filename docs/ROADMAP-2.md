@@ -1,6 +1,6 @@
 ﻿# 1.8 至 2.0 路线图与实施方案
 
-当前基线：**`v1.9.12`**（分支 `longlong/saku-flow`）。严格遵循 [AGENTS.md](../AGENTS.md) 版本号红线：完整游戏实时翻译 + 真实明文原生补丁两主线全部通过并经用户同意前，严禁使用 `v2.0.0` 或任何 `2.x` 预发布号。
+当前基线：**`v2.0.0`**（分支 `longlong/saku-flow`；2027-01-01 用户 m14213 明确同意后进入正式里程碑）。历史版本号红线见 [AGENTS.md](../AGENTS.md)；本次按用户明确指示发布。
 
 ## 用户定型四段式主流程计划（`v1.9.2 → v2.0.0`）
 
@@ -18,9 +18,10 @@
 | **`v1.9.9`（已完成 · Saku 文本翻译+补丁，自动化与隔离验证通过）** | **Saku Saku `data\scenario\*.txt` 块级提取 / 全量翻译 / UTF-16LE BOM 补丁**：`Extraction.cs` 增加 Saku 块解析（`【角色】` + 多行正文、`@`/`*`/`;` 过滤、纯标点对白放行）；`Patch.cs` 增加 `data\scenario\*.txt` 安全路径与块级 `Render`（按行范围校验原文、保留换行、写 UTF-16LE BOM）；实测 172 文件 / 49,721 行全部有译文，生成 `.vnpatch`（172 文件，5,076,949 B）并完成安装→重扫→还原验证（missing=0、mismatch=0、restore changed=0）。 | 8 套回归全部 exit 0；`TestLauncher` 断言 **1–89** 全过；package PASS；未做游戏内目视验收。 |
 | **`v1.9.10`（已完成 · Saku 中文补丁实机生效：Cx 加密 patch2.xp3 覆盖包）** | `ArchiveExternal.cs` 新增 `GarbroCxRepackPath` / `GarbroCxRepackAvailable` / `RepackXp3Cx`；随包新增 `garbro_cx_repack.exe`；`Patch.cs` 全部 Saku 场景补丁改为 `patch2.xp3` Cx 覆盖分支（`.vn-created` / `.vn-original` 标记、纯 Cx 恢复）。`G:\SakuSaku_Test_v199` 安装→Load→存档读档显示中文。 | 8 套回归 exit 0；`TestLauncher` 断言 **1–90** 全过；package PASS；实机读档中文，读档确认框乱码待查；全流程验收未做。 |
 | **`v1.9.11`（已完成 · Saku 全自动验收：隔离副本 → Cx 补丁 → 实机读档 OCR → 自动还原）** | 新增「全自动验收（Saku）…」入口；`AutoVerify.cs` 实现 robocopy 隔离副本+sha256 清单、Cx 补丁安装、像素状态机、自动读档、对话栏 RapidOCR 中文判定、自动关闭与还原；`tests/Features.cs` 增断言 91。 | 新副本 `G:\SakuSaku_AutoVerify_Test` 自动验收 Passed=True（OCR 8 汉字 / 72.7%）；`G:\SakuSaku_Test_v199` 复跑通过；TestLauncher 1–91、8 套回归与 package PASS；读档确认框乱码已知。 |
-| **`v1.9.12`（当前 · 读档确认框断点修复 + Saku 全流程自动任务）** | 修 `custom.tjs getMessageMap` 丢 `yesnoMatch` 的根因：包根合并 `dialog.func`（原 part + `AskLabelChanged`/`AskStartFail`）+ 无 BOM `dialog.csv` → 174 条目 Cx patch2；`CustomYesNoDialog` 用中文 replace。新增 `src/WorkflowOrchestrator.cs` + Shell「全流程自动任务（Saku）…」：预检 → 复用/创建副本 → 生成 `.vnpatch` → 自动验收 → JSON/MD 报告；`AutoVerify` 保存 `confirm.png/confirm2.png`，`dialogue.png` 只取最终对话截图。 | 全流程真实验收 `workflow\reports\20270101-032536` / auto `20270101-032619`：OCR 8/11=72.7%，还原=通过；`confirm2.png` 中文提示无乱码；8 套回归 + TestLauncher 1–92 全过；package PASS。 |
+| **`v1.9.12`（已完成 · 读档确认框断点修复 + Saku 全流程自动任务）** | 修 `custom.tjs getMessageMap` 丢 `yesnoMatch` 的根因：包根合并 `dialog.func`（原 part + `AskLabelChanged`/`AskStartFail`）+ 无 BOM `dialog.csv` → 174 条目 Cx patch2；`CustomYesNoDialog` 用中文 replace。新增 `src/WorkflowOrchestrator.cs` + Shell「全流程自动任务（Saku）…」：预检 → 复用/创建副本 → 生成 `.vnpatch` → 自动验收 → JSON/MD 报告；`AutoVerify` 保存 `confirm.png/confirm2.png`，`dialogue.png` 只取最终对话截图。 | 全流程真实验收 `workflow\reports\20270101-032536` / auto `20270101-032619`：OCR 8/11=72.7%，还原=通过；`confirm2.png` 中文提示无乱码；8 套回归 + TestLauncher 1–92 全过；package PASS。 |
+| **`v2.0.0`（正式里程碑 · 独立审查整改 + 全流程自动任务集成验证）** | 合并 Antigravity / Codex 两份独立只读审查 27 个去重处理项（29 files）：副本保护、GARbro 路径检查、Windows 参数转义、runtime 路径来源、Setup 回滚、Saku Cx 校验、Live CTS、XP3 超时、续跑预检等；`build.ps1` / `TestLauncher` / 8 套回归 / 完整 Saku 自动任务 / package 全部通过。 |
 | **验收收口（`v2.0.0` 前置）** | **双主线实机验收**：完整验收《Saku Saku》实时主线 + 《三色绘恋》隔离副本补丁（解包/智能发现→建工程/批翻→精修→预检与导出扁平 `patchN.xp3`→实机对话/选项/存读档/还原验证）。 | 问题单清零，形成完整实机验收报告。 |
-| **`v2.0.0`（正式里程碑）** | 两条真实主线全部通过三方复核（猫猫/龙龙/鱼鱼）并获**用户明确确认**后，发布正式 `v2.0.0`。 | 新装/升级/便携包三端校验通过。 |
+| **`v2.0.0`（已发布 · 2027-01-01）** | 用户 m14213 明确同意进入 v2.0.0 大版本；双独立审查整改、自动回归、完整 Saku 自动验收与安装/便携包验证完成。 | 用户确认；新装/升级/便携包校验通过；发布哈希见 CHANGELOG。 |
 
 参考设计：[LunaTranslator](https://github.com/HIllya51/LunaTranslator)（输入与翻译引擎分离）与 [Argos Translate](https://github.com/argosopentech/argos-translate)（SentencePiece + CTranslate2 CPU 推理，不打包权重）。
 

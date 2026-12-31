@@ -144,6 +144,7 @@ partial class App {
  static string BatchStatus(string label){
   return batchSkipped==0?label:label+"（跳过/失败 "+batchSkipped+" 条）";
  }
+ static System.Threading.CancellationTokenSource batchCancel;
  static async Task<int> RunOfflineBatch(string scopePrefix,HashSet<string> retryKeys){
   var terms=SpeakerTerms(p.GlobalTerms,current.Terms);
   int done=0,i=0;
@@ -169,7 +170,8 @@ partial class App {
     route=next;pending.Add(row);configs.Add(config);
    }
    if(pending.Count>0){
-    var items=await Offline.RunBatchRoute(route,pending.Select(x=>x.Text).ToArray(),System.Threading.CancellationToken.None);
+    var items=await Offline.RunBatchRoute(route,pending.Select(x=>x.Text).ToArray(),batchCancel==null?System.Threading.CancellationToken.None:batchCancel.Token);
+    if(stop)break;
     for(int j=0;j<items.Length;j++){
      if(items[j].Error!=null||String.IsNullOrWhiteSpace(items[j].Text)){
       batchFailed[pending[j].Location]=items[j].Error??"离线返回空译文";batchSkipped++;continue;
@@ -252,7 +254,7 @@ partial class App {
  static void StartBatchTranslate(){StartBatchTranslateEx(false);}
  static async void StartBatchTranslateEx(bool retryFailedOnly){
   if(IsListening||fetching){Say("请先停止实时监听，再启动批量翻译。");return;}
-  if(busy){stop=true;SetBatchButtonText("正在暂停","正在暂停");return;}
+  if(busy){stop=true;if(batchCancel!=null)batchCancel.Cancel();SetBatchButtonText("正在暂停","正在暂停");return;}
   Flush();
   if(!Ready())return;
   var ds=PatchWorkbench.CountDraftSummary(current,batchScopePrefix,batchFailed);
@@ -272,9 +274,12 @@ partial class App {
     :"["+scopeName+"] "+modeDesc+" "+estDesc+"，最多 "+(count*(String.IsNullOrEmpty(p.Protocol==10?p.DsBackupModel:p.BackupModel)?1:2))+" 次请求，发送原文、角色、前两句和匹配术语到 "+(p.Protocol==10?(p.DsUrl+"（"+p.DsModel):(p.Url+"（"+p.Model))+" · "+Lang.PairLabel(p.SourceLang,p.TargetLang)+"），可能计费。继续？";
   if(MessageBox.Show(promptMsg,"批量生成初稿",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
   busy=true;stop=false;SetBatchButtonText("暂停翻译","暂停初稿");SetBatchControlsEnabled(false);
+  batchCancel=new System.Threading.CancellationTokenSource();
   try{await RunBatchEx(Request,batchScopePrefix,useRetry);ProgressInfo(BatchStatus(stop?"已暂停":"完成"));}
+  catch(OperationCanceledException){ProgressInfo(BatchStatus(stop?"已暂停":"已取消"));}
   catch(Exception e){ProgressInfo(BatchStatus("中断："+e.Message));}
   finally{
+   batchCancel.Dispose();batchCancel=null;
    try{Checkpoint();}catch{}
    busy=false;SetBatchButtonText("批量续翻","批量翻译初稿");SetBatchControlsEnabled(true);
    RefreshBatchScopes();RefreshStagePanels();
