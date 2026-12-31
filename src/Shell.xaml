@@ -13,7 +13,7 @@
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#0C1522" Width="186" Padding="12,26"><DockPanel>
 <StackPanel DockPanel.Dock="Top" Margin="12,0,0,30"><TextBlock FontSize="22" FontWeight="Bold"><Run Foreground="#5CD6F3">VN</Run>Translate</TextBlock><TextBlock Foreground="#738CA8" Margin="0,6" FontSize="12">视觉小说翻译助手</TextBlock></StackPanel>
-    <TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.9.10</TextBlock>
+    <TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    1.9.11</TextBlock>
 <StackPanel>
 <Button Name="Library" Tag="游戏库" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE80F;</TextBlock><TextBlock FontSize="13">游戏库</TextBlock></StackPanel></Button>
 <Button Name="ExtractPage" Tag="内容解包与文本搜索" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="XP3（含加密）/ZIP 与 GARbro 通用归档浏览和解包、GARbro 方案库、智能发现明文脚本、BlueKiri 文本工具与只读跨文件搜索"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE8B7;</TextBlock><TextBlock FontSize="13">解包与搜索</TextBlock></StackPanel></Button>
@@ -292,6 +292,7 @@
 <WrapPanel VerticalAlignment="Center">
 <Button Name="RebuildPatch" Content="导出并回读校验 patchN.xp3" Background="#137F70" ToolTip="全量校验 → 临时目录安装 → 打包 XP3 → 回读解包逐文件 SHA256 对账 → 输出 patch.vnpatch + patchN.xp3 + 无原文 report.json"/>
 <Button Name="XpWrite" Content="手动导出工作副本 XP3" Background="#324860" ToolTip="直接将当前绑定工作副本打包成新 XP3（绝不覆盖原包）"/>
+<Button Name="OpenAutoVerify" Content="全自动验收（Saku）…" Background="#155D7D" ToolTip="创建原版隔离测试副本 → 自动安装 Cx patch2 → 启动并读档 → 截图 OCR 验中文 → 失败自动还原（原版目录只读）"/>
 </WrapPanel>
 </StackPanel></Border>
 <Border Background="#132030" CornerRadius="6" Padding="12,10" Margin="0,0,0,8"><StackPanel>

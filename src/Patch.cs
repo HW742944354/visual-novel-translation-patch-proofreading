@@ -306,5 +306,6 @@ partial class App {
   Btn("BuildPatch").Click+=delegate{PatchAction(0);};
   Btn("ApplyPatch").Click+=delegate{PatchAction(1);};
   Btn("Restore").Click+=delegate{PatchAction(2);};
+  SetupAutoVerify();
  }
 }

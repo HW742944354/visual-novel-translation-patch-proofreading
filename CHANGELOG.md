@@ -1,9 +1,17 @@
-﻿# 变更日志（CHANGELOG）与版本规范
+# 变更日志（CHANGELOG）与版本规范
 
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
-## `v1.9.10`（当前 · Saku 中文补丁实机生效：Cx 加密 patch2.xp3 覆盖包）
+## `v1.9.11`（当前 · Saku 全自动验收：独立副本隔离 → Cx 补丁 → 实机读档 OCR → 自动还原）
+
+- **入口**：`src/Shell.xaml`「重打包与还原验证」页新增「全自动验收（Saku）…」按钮，`src/Patch.cs` 的 `SetupPatch` 调 `SetupAutoVerify` 弹出 `AutoVerifyWindow`；`src/AutoVerify.cs` 新增 `AutoVerifyOptions` / `AutoVerifyReport` / `AutoVerifyLast`、`AutoVerifyWindow`，以及 `AutoVerifyCreateTestCopy` / `RunAutoVerify` / `AutoVerifyClassify` 等流程。
+- **全自动验收**：原版目录、测试副本、`.vnpatch` 三项路径 + 选项（验收结束自动关闭测试游戏、成功后自动还原原版；失败时始终尝试还原）。「创建/重建测试副本」从原版 robocopy 全量隔离并生成 sha256 清单 `%LOCALAPPDATA%\VNTranslate\auto-verify\manifests\`；「安装并全自动验收」走 `InstallSakuCxPatch` → 启动 Saku → 像素分类 `warning/load/dim/white` → 自动点击 WARNING、Load Game、存档 1、两次读档确认 YES → 裁剪对话栏 → `RapidOcr` 中文 OCR → 判定（CJK 计数/占比）→ 关游戏 → 自动还原。报告和 `dialogue.png` 落盘 `auto-verify\reports\<时间戳>\`；设置保存 `auto-verify\last.json`。
+- **实测（2027-01-01）**：从 `F:\SteamLibrary\steamapps\common\Saku Saku` 新建 `G:\SakuSaku_AutoVerify_Test`（8172 文件 / 9.04 GB，清单生成），跑完整自动验收 **Passed=True**，OCR `「话题的后续啊，对了]`（Cjk=8、ratio=0.727），Installed/Restored/GameClosed=True，报告 `20270101-021537`；`G:\SakuSaku_Test_v199` 同样通过（`20270101-020516`）。UI 用 UIAutomation 点按钮实测 `AutoVerifyWindow` 能打开；`AutoVerify.cs` 的 `AutoVerifyClassify`/`AutoVerifyCountCjk`/`AutoVerifyContainsCjk` 加入 `tests/Features.cs` 断言 **91**。
+- **已知**：读档二次确认框文字仍乱码（无补丁基线显示正常，装上 Cx patch2 后出现，原因未定位），自动流程能识别状态并点两次 YES 通过；测试副本仍会留 `patch2.xp3.disabled` 等恢复备份；全流程对白/选项/存读档验收未做。8 套回归与 `TestLauncher` 断言 1–91 全过（本轮）；`scripts/package.ps1` PASS。
+- **发布（2027-01-01 02:25；重打包后含最新 START.md）**：`dist\VNTranslate.exe` 674,816 B / 02:25:44 / `BF23AC79FD8FA060F17505BFF774FD7BAC78C93FC6B78F4618D444D93EB55836`；`dist\VNTranslate-Setup.exe` 29,117,952 B / 02:25:49 / `AE86B66479F1A2B47B944F48D5A0F9427447F3332152D3AA85C08247E37422F0`；`dist\VNTranslate-Portable.zip` 28,712,142 B / 02:25:56 / `E05EC1191A6AA60F503DCAE99264CC784CE072257A167B7BFD682D39AF1D5A01`。
+
+## `v1.9.10`（已完成 · Saku 中文补丁实机生效：Cx 加密 patch2.xp3 覆盖包）
 
 - **根因与方案**：v1.9.9 的 loose UTF-16LE BOM 场景文件在 `patch.xp3` / `patch2.xp3` 多层覆盖下无法正确读取。v1.9.10 改用该作原版覆盖层相同的方式：172 个 `data\scenario\*.txt` 平铺于 `patch2.xp3` 根目录，并使用 Cx scheme `Koi ga Saku Koro Sakura Doki` 加密。
 - **实现**：`src/ArchiveExternal.cs` 新增 `SakuCxScheme`、`GarbroCxRepackPath`、`GarbroCxRepackAvailable`、`RepackXp3Cx`；`dist\runtime\garbro-bridge\` 新增 `garbro_cx_repack.exe` 及源码。`src/Patch.cs` 新增 `IsSakuCxPatch`、`BuildSakuCxPatch`、`InstallSakuCxPatch`、`RestoreSakuCxPatch`：所有 `data\scenario\*.txt` 补丁走 Cx patch2 分支；无原 patch2 时创建并写 `patch2.xp3.vn-created`；有原 patch2 时备份为 `patch2.xp3.vn-original` 再替换；恢复时回滚或移除；其他补丁走原逻辑。

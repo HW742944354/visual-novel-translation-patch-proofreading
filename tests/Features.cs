@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Windows;
@@ -913,6 +913,20 @@ partial class App {
   if(!File.Exists(saku90marker)||File.Exists(saku90backup)||!File.Exists(saku90target))return 90;
   RestoreSakuCxPatch(saku89root);
   if(File.Exists(saku90target)||File.Exists(saku90marker))return 90;
+  // Verify v1.9.11: auto-verify screen clf + CJK helpers (no game needed).
+  if(!AutoVerifyContainsCjk("话题的后续……啊，对了"))return 91;
+  if(AutoVerifyCountCjk("话题的后续……啊，对了")!=8)return 91;
+  if(AutoVerifyContainsCjk("plain ascii only"))return 91;
+  using(var clsBmp=new System.Drawing.Bitmap(200,200)){
+   using(var cg1=System.Drawing.Graphics.FromImage(clsBmp))cg1.Clear(System.Drawing.Color.FromArgb(248,221,221));
+   if(AutoVerifyClassify(clsBmp)!="warning")return 91;
+   using(var cg2=System.Drawing.Graphics.FromImage(clsBmp))cg2.Clear(System.Drawing.Color.FromArgb(220,200,150));
+   if(AutoVerifyClassify(clsBmp)!="load")return 91;
+   using(var cg3=System.Drawing.Graphics.FromImage(clsBmp))cg3.Clear(System.Drawing.Color.FromArgb(160,160,170));
+   if(AutoVerifyClassify(clsBmp)!="dim")return 91;
+   using(var cg4=System.Drawing.Graphics.FromImage(clsBmp))cg4.Clear(System.Drawing.Color.FromArgb(245,245,245));
+   if(AutoVerifyClassify(clsBmp)!="white")return 91;
+  }
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

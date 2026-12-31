@@ -73,6 +73,13 @@ static class RapidOcr {
   KillLocked();
   if(!Installed)throw new IOException("未安装 RapidOCR 离线组件，请运行 scripts/install-rapidocr.ps1。");
   string script=EnsureWorkerScript();
+  // Windows 环境里可能同时存在大小写两份代理变量；ProcessStartInfo.EnvironmentVariables
+  // 内部用大小写不敏感的字典复制，会因此抛 ArgumentException。启动前清理重复项。
+  try{
+   foreach(string n in new[]{"http_proxy","https_proxy","no_proxy"}){
+    for(int ci=0;ci<4;ci++){Environment.SetEnvironmentVariable(n,null);Environment.SetEnvironmentVariable(n.ToUpperInvariant(),null);}
+   }
+  }catch{}
   var psi=new ProcessStartInfo{
    FileName=pythonExe,
    Arguments="-u \""+script+"\"",

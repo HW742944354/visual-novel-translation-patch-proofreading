@@ -1,7 +1,15 @@
-﻿> [!CAUTION]
+> [!CAUTION]
 > **重要原则纠偏与版本回调（2026-12-30 · 全体协作者必读）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v1.9.10 · longlong/saku-flow
+# 当前基线 v1.9.11 · longlong/saku-flow
+
+## 2027-01-01 02:25 鱼鱼完成 `v1.9.11` Saku 全自动验收（独立副本隔离 → Cx patch2 → 实机读档 OCR → 自动还原）
+
+- **实现**：新增 `src/AutoVerify.cs`（`AutoVerifyOptions/Report/Last`、`AutoVerifyWindow`，`AutoVerifyCreateTestCopy`、`RunAutoVerify`、`AutoVerifyClassify`、`AutoVerifyCountCjk`、`AutoVerifyContainsCjk` 等）：robocopy 隔离副本 + sha256 清单；`InstallSakuCxPatch` 安装；启动 Saku；按像素分类 WARNING/标题/Load 并点击“Load→存档1→确认 YES×2”；裁剪对话栏用 RapidOCR 验证中文；写 `report.json/md`、`dialogue.png`、`probe-*.png`；自动关游戏/自动还原。入口：`Shell.xaml` 的「全自动验收（Saku）…」按钮 + `Patch.cs` 的 `SetupAutoVerify`。
+- **实测**：`G:\SakuSaku_AutoVerify_Test`（新建：8172 文件 / 9.04 GB；清单 `copy-20270101-021523.json`）跑通 Passed=True，`OcrText=「话题的后续啊，对了]`、CjkCount=8、CjkRatio=0.727；`G:\SakuSaku_Test_v199` 重跑也 Passed=True。报告目录：`%LOCALAPPDATA%\VNTranslate\auto-verify\reports\20270101-021537`、`...\20270101-020516`；UI 通过 UIAutomation 验证可打开窗口（截图 `vn1911_ui_autoverify.png`）。
+- **测试/发布**：`tests/Features.cs` 新增断言 91（`AutoVerifyClassify` 的 warning/load/dim/white 与 CJK helpers）；`TestLauncher` exit 0；8 套回归此前本轮通过；`scripts/package.ps1` PASS；exe 674,816 B `BF23AC79…5836`；Setup 29,117,952 B `AE86B664…22F0`；Portable 28,712,142 B `E05EC119…5A01`（2027-01-01 02:25，重打包后含最新 START.md）。
+- **已知**：读档二次确认框文字乱码仍在（无补丁基线显示正常，装上 Cx patch2 后出现，原因未定位；自动流程靠两次 YES 通过）；`patch2.xp3.disabled`/`.bak` 备份保留；不做全流程对白/选项/存读档验收。后续计划见 `docs/ROADMAP-2.md` / 用户已批准的 P0→P1→P2。
+- **边界**：原版目录只读；测试副本不能是原版目录，必须由「创建/重建测试副本」生成或用户确认；全自动验收失败绝不会宣称通过，失败报告保留且自动尝试还原。
 
 ## 2026-12-31 16:55 鱼鱼完成 `v1.9.10` Saku 中文补丁实机生效（Cx 加密 patch2.xp3 覆盖包）
 
