@@ -883,7 +883,7 @@ public class ArchiveWorkshopWindow : Window {
   foreach(string encName in ArchiveExternal.Xp3Encryptions){
    encryptionBox.Items.Add(new ComboBoxItem{Content=ArchiveExternal.EncryptionLabel(encName),Tag=encName});
   }
-  encryptionBox.SelectedIndex=0;encryptionBox.Width=190;encryptionBox.Foreground=Brushes.Black;
+  encryptionBox.SelectedIndex=0;encryptionBox.Width=190;DevTheme.ApplyDarkCombo(encryptionBox);
   encryptionBox.SelectionChanged+=delegate{if(encryptionBox.SelectedItem!=null)curGarbroScheme="";};
   encRow.Children.Add(encryptionBox);
   encRow.Children.Add(new TextBlock{Text="原始明文包选 none；未知方案可用顶栏「GARbro 方案库」",Foreground=new SolidColorBrush(Color.FromRgb(145,173,204)),FontSize=12,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,0,0)});
@@ -1020,6 +1020,7 @@ public class ArchiveWorkshopWindow : Window {
   if(d.ShowDialog()==System.Windows.Forms.DialogResult.OK)LoadLocalDir(d.SelectedPath);
  }
 
+ internal void OpenArchiveExternal(string path){if(!String.IsNullOrEmpty(path)&&File.Exists(path)){string dir=System.IO.Path.GetDirectoryName(path);if(Directory.Exists(dir))LoadLocalDir(dir);OpenArchive(path);}}
  async void OpenArchive(string path){
   if(busy||closed)return;
   if(String.IsNullOrEmpty(path)||!File.Exists(path)){statusText.Text="文件不存在："+path;return;}
@@ -1370,7 +1371,7 @@ public class ArchiveWorkshopWindow : Window {
   var outBox=new TextBox{Text=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(defaultDir.TrimEnd('\\'))??defaultDir,System.IO.Path.GetFileName(defaultDir.TrimEnd('\\'))+"_repack.xp3"),Padding=new Thickness(6),Margin=new Thickness(0,4,0,10),Background=new SolidColorBrush(Color.FromRgb(25,42,64)),Foreground=Brushes.White,CaretBrush=Brushes.White};
   sp.Children.Add(outBox);
   sp.Children.Add(new TextBlock{Text="XP3 加密方式（none = 标准明文）",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255))});
-  var encSel=new ComboBox{Margin=new Thickness(0,4,0,10),Height=30,Foreground=Brushes.Black};
+  var encSel=new ComboBox{Margin=new Thickness(0,4,0,10),Height=30};DevTheme.ApplyDarkCombo(encSel);
   string mainEnc=CurrentEncryption();
   for(int i=0;i<ArchiveExternal.Xp3Encryptions.Length;i++){
    string encName=ArchiveExternal.Xp3Encryptions[i];

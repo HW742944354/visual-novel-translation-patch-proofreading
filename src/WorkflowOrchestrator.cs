@@ -26,7 +26,7 @@ partial class App {
   public string Id="",Title="",Status="pending",StartedAt="",FinishedAt="",Detail="";
  }
  public class WorkflowReport {
-  public string Version="2.0.0",StartedAt="",FinishedAt="",Result="",Reason="";
+  public string Version=SplashWindow.DisplayVersion.TrimStart('v'),StartedAt="",FinishedAt="",Result="",Reason="";
   public string RunDir="",PatchSha256="",Screenshot="",AutoVerifyReportPath="";
   public string OriginalRoot="",TestRoot="",ProjectPath="",PatchPath="";
   public int RowsTotal,RowsTranslated,RowsEmpty,RowsLocked,PatchFiles;
@@ -179,7 +179,7 @@ partial class App {
   bool resumed=resume&&resumeFrom!=null;
   WorkflowReport rep=resumed?resumeFrom:new WorkflowReport();
   if(!resumed){rep.StartedAt=WorkflowNow();rep.Steps.Clear();rep.Log.Clear();}
-  rep.Resumed=resumed;rep.Version="2.0.0";rep.FinishedAt="";rep.Result="";rep.Reason="";
+  rep.Resumed=resumed;rep.Version=SplashWindow.DisplayVersion.TrimStart('v');rep.FinishedAt="";rep.Result="";rep.Reason="";
   rep.Profile=profile;
   rep.RunDir=Path.Combine(WorkflowBaseDir(),"reports",DateTime.Now.ToString("yyyyMMdd-HHmmss"));
   Directory.CreateDirectory(rep.RunDir);
@@ -191,7 +191,7 @@ partial class App {
   string orig="",test="",proj="",patchPath="";
   try{
    token.ThrowIfCancellationRequested();
-   if(resumed)L("从上次中断处继续…");else L("开始 Saku 全流程自动任务（v2.0.0）。");
+   if(resumed)L("从上次中断处继续…");else L("开始 Saku 全流程自动任务（"+SplashWindow.DisplayVersion+"）。");
 
    {
     sPre.Status="running";sPre.StartedAt=WorkflowNow();sPre.FinishedAt="";sPre.Detail="";
@@ -313,7 +313,7 @@ partial class App {
    var root=new DockPanel{Margin=new Thickness(14)};
 
    var head=new StackPanel{Margin=new Thickness(0,0,0,8)};
-   head.Children.Add(new TextBlock{Text="Saku 全流程自动任务（v2.0.1）",FontSize=21,FontWeight=FontWeights.Bold,Foreground=B(190,170,255)});
+   head.Children.Add(new TextBlock{Text="Saku 全流程自动任务（"+SplashWindow.DisplayVersion+"）",FontSize=21,FontWeight=FontWeights.Bold,Foreground=B(190,170,255)});
    head.Children.Add(new TextBlock{Margin=new Thickness(0,4,0,0),TextWrapping=TextWrapping.Wrap,Foreground=B(145,170,195),Text="预检 → （可选）创建隔离测试副本 → 构建并校验 .vnpatch → 安装 Cx patch2 → 启动游戏自动读档 OCR 验收 → 自动还原/报告。原版目录只读；失败或取消可断点续跑。"});
    DockPanel.SetDock(head,Dock.Top);root.Children.Add(head);
 
@@ -334,8 +334,8 @@ partial class App {
 
    var optWrap=new WrapPanel{Margin=new Thickness(0,6,0,4)};
    rebuildChk=new CheckBox{Content="重建测试副本（robocopy，约数分钟；另存已标记的旧副本与存档）",IsChecked=prof.RebuildCopy,Foreground=B(220,235,250),Margin=new Thickness(0,0,16,0)};
-   closeChk=new CheckBox{Content="结束后关闭游戏",IsChecked=true,Foreground=B(220,235,250),Margin=new Thickness(0,0,16,0)};
-   restoreChk=new CheckBox{Content="验证后还原原版",IsChecked=true,Foreground=B(220,235,250)};
+   closeChk=new CheckBox{Content="结束后关闭游戏",IsChecked=prof.CloseGame,Foreground=B(220,235,250),Margin=new Thickness(0,0,16,0)};
+   restoreChk=new CheckBox{Content="验证后还原原版",IsChecked=prof.RestoreAfterSuccess,Foreground=B(220,235,250)};
    optWrap.Children.Add(rebuildChk);optWrap.Children.Add(closeChk);optWrap.Children.Add(restoreChk);
    DockPanel.SetDock(optWrap,Dock.Top);root.Children.Add(optWrap);
 

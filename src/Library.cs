@@ -84,6 +84,6 @@ partial class App {
    if(d.ShowDialog(w)==true){Stats(Selected).Cover=d.FileName;Save();LibraryList();}
   };
   Btn("LiveGo").Click+=delegate{Page(5);if(!IsListening&&!fetching)ResetSourceView(null,"尚未选择来源");};
-  Get<DockPanel>("Games").Drop+=(s,e)=>{var paths=e.Data.GetData(DataFormats.FileDrop) as string[];if(paths!=null)foreach(string path in paths)AddGame(path);};
+  Get<DockPanel>("Games").Drop+=(s,e)=>{var paths=e.Data.GetData(DataFormats.FileDrop) as string[];if(paths!=null&&paths.Length>0){e.Handled=true;if(!busy&&!IsListening&&!fetching)foreach(string path in paths)AddGame(path);}};
  }
 }

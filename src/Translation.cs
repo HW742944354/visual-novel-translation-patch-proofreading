@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
+using System.Windows;
 using System.Windows.Controls;
 
 static class Memory {
@@ -313,7 +314,18 @@ partial class App {
     if(nextProto==10&&nextModel=="")nextModel="deepseek-flash";
     if(nextProto==8&&url=="")url="http://127.0.0.1:5000";
     string entered=key.Password.Trim();
-    secret=entered.Length>0?Protect(entered,url):Get<CheckBox>("ClearKey").IsChecked==true?"":url==slotUrl?slotSecret:"";
+    bool clearChecked=Get<CheckBox>("ClearKey").IsChecked==true;
+    if(entered.Length>0)secret=Protect(entered,url);
+    else if(clearChecked)secret="";
+    else if(url==slotUrl)secret=slotSecret;
+    else if(!String.IsNullOrEmpty(slotSecret)){
+     var ka=MessageBox.Show(w,"服务地址已从：\n"+RedactForLog(slotUrl)+"\n变更为：\n"+RedactForLog(url)+"\n\n为防密钥发往错误主机，请选择如何处理当前通道已保存的密钥：\n- 点击「是」：将旧密钥迁移加密至新地址\n- 点击「否」：清除旧密钥\n- 点击「取消」：中止保存","服务地址变更 · 密钥确认",MessageBoxButton.YesNoCancel,MessageBoxImage.Warning);
+     if(ka==MessageBoxResult.Cancel)return false;
+     if(ka==MessageBoxResult.Yes){
+      string rawOld=Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(slotSecret),Encoding.UTF8.GetBytes(slotUrl??""),DataProtectionScope.CurrentUser));
+      secret=Protect(rawOld,url);
+     }else secret="";
+    }else secret="";
     WriteActiveSlot(p,nextProto,url,nextModel,nextBackup,secret);
    }
    bool slotChanged=writesSlot&&(url!=slotUrl||nextModel!=slotModel||nextBackup!=slotBackup||secret!=slotSecret);
@@ -348,9 +360,11 @@ partial class App {
     if(p.Protocol!=9&&oldProto==9)OnlineMt.ReleaseIdle();
    }
    RefreshEngineStatus();
-   LoadActiveSlotToUi(p.Protocol);
+   suppressDirtyEvents=true;
+   try{LoadActiveSlotToUi(p.Protocol);}finally{suppressDirtyEvents=false;}
+   ClearSettingsDirty();
    SyncQuickSelectors();
-   UpdateModelBadge();
+   UpdateModelBadge();UpdateContextBar();
    key.Clear();Get<CheckBox>("ClearKey").IsChecked=false;
    string keyHint=IsOfflineProtocol(p.Protocol)?"离线模式无需密钥":
     (p.Protocol==5||p.Protocol==6||(p.Protocol==9&&OnlineMt.SubEngineId(p.OnlineMtSub)!="libre"))?"免密钥直连引擎":
@@ -373,11 +387,12 @@ partial class App {
    var config=p.TranslationProfile(p.Prompt);
    if(manual){
     if(String.IsNullOrWhiteSpace(output.Text))throw new Exception("译文不能为空。");
-    Memory.Access(Database,config,input.Text,output.Text);Say("已保存校对结果，下次优先使用。");return;
+    if(lastTranslatedInput!=null&&input.Text!=lastTranslatedInput&&MessageBox.Show(w,"原文自上次翻译后已变动，仍将右侧译文写入当前原文对应的本地缓存吗？","确认缓存原文",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+    Memory.Access(Database,config,input.Text,output.Text);lastTranslatedInput=input.Text;var qdh=w.FindName("QuickDirtyHint") as TextBlock;if(qdh!=null)qdh.Visibility=Visibility.Collapsed;Say("已保存校对结果，下次优先使用。");return;
    }
    if(!test){
     string cached=Memory.Access(Database,config,input.Text,null);
-    if(cached!=null){output.Text=cached;Say("已读取本地译文，未发送请求。");return;}
+    if(cached!=null){output.Text=cached;lastTranslatedInput=input.Text;var qdh=w.FindName("QuickDirtyHint") as TextBlock;if(qdh!=null)qdh.Visibility=Visibility.Collapsed;Say("已读取本地译文，未发送请求。");return;}
    }
    panel.IsEnabled=false;
    if(pb!=null)pb.IsEnabled=false;
@@ -388,7 +403,7 @@ partial class App {
    string value=await Request(config,input.Text,test);
    sw.Stop();
    if(test){Say("连接成功（"+sw.ElapsedMilliseconds+" ms）· "+value);return;}
-   output.Text=value;Memory.Access(Database,config,input.Text,value);Say("翻译完成（"+sw.ElapsedMilliseconds+" ms），已存入 SQLite。");
+   output.Text=value;lastTranslatedInput=input.Text;var qdh2=w.FindName("QuickDirtyHint") as TextBlock;if(qdh2!=null)qdh2.Visibility=Visibility.Collapsed;Memory.Access(Database,config,input.Text,value);Say("翻译完成（"+sw.ElapsedMilliseconds+" ms），已存入 SQLite。");
   }catch(TaskCanceledException){Say("请求超时，请检查网络或调大超时秒数。");}
   catch(HttpRequestException e){Say("无法连接服务："+(e.InnerException!=null?e.InnerException.Message:e.Message));}
   catch(FormatException){Say("请求格式错误，请检查 API 密钥。");}

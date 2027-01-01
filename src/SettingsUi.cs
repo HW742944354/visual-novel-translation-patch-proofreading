@@ -4,6 +4,7 @@ using System.Windows.Controls;
 
 partial class App {
  static bool syncingSettings;
+ static int lastSelectedProtoId=10;
  static void ReadActiveSlot(Profile prof,int proto,out string url,out string model,out string backup,out string secret){
   if(proto==10){
    url=String.IsNullOrWhiteSpace(prof.DsUrl)?"https://api.deepseek.com":prof.DsUrl;
@@ -164,7 +165,7 @@ partial class App {
   if(subPanel!=null)subPanel.Visibility=mode==9?Visibility.Visible:Visibility.Collapsed;
   var streamChk=Get<CheckBox>("UseStream");
   if(streamChk!=null)streamChk.IsEnabled=(mode==0||mode==10);
-  if(loadSlot)LoadActiveSlotToUi(mode);
+  if(loadSlot){bool prevSup=suppressDirtyEvents;suppressDirtyEvents=true;try{LoadActiveSlotToUi(mode);}finally{suppressDirtyEvents=prevSup;}}
   RefreshEngineStatus();
  }
  static void SyncQuickSelectors(){
@@ -211,6 +212,7 @@ partial class App {
   }
   syncingSettings=true;
   SelectProtocolId(p.Protocol);
+  lastSelectedProtoId=SelectedProtocolId();
   Get<ComboBox>("SrcLang").SelectedIndex=p.SourceLang;
   Get<ComboBox>("DstLang").SelectedIndex=p.TargetLang;
   syncingSettings=false;
@@ -228,7 +230,15 @@ partial class App {
   Btn("MtJa").Click+=delegate{try{Offline.Install("-Japanese");}catch(Exception e){Say(e.Message);}};
   Btn("MtRev").Click+=delegate{try{Offline.Install("-Reverse");}catch(Exception e){Say(e.Message);}};
   Btn("InstallOnlineMt").Click+=delegate{try{OnlineMt.Install();}catch(Exception e){Say(e.Message);}};
-  Get<ComboBox>("Protocol").SelectionChanged+=delegate{if(!syncingSettings)UpdateSettingsVisibility(true);};
+  Get<ComboBox>("Protocol").SelectionChanged+=delegate{
+   if(syncingSettings)return;
+   if(Get<PasswordBox>("Key").Password.Length>0){
+    var ans=MessageBox.Show(w,"当前通道有尚未保存的新输入密钥，切换协议将清空输入框。\n\n仍要切换吗？","未保存密钥提示",MessageBoxButton.YesNo,MessageBoxImage.Warning);
+    if(ans!=MessageBoxResult.Yes){syncingSettings=true;SelectProtocolId(lastSelectedProtoId);syncingSettings=false;return;}
+   }
+   lastSelectedProtoId=SelectedProtocolId();
+   UpdateSettingsVisibility(true);
+  };
   Get<ComboBox>("OnlineMtSub").SelectionChanged+=delegate{if(!syncingSettings)UpdateSettingsVisibility(true);};
   Get<ComboBox>("SrcLang").SelectionChanged+=delegate{if(!syncingSettings)RefreshEngineStatus();};
   Get<ComboBox>("DstLang").SelectionChanged+=delegate{if(!syncingSettings)RefreshEngineStatus();};
@@ -250,8 +260,9 @@ partial class App {
   Btn("PromptLiterary").Click+=delegate{Box("Prompt").Text="译文雅致流畅、富有文学感染力，兼顾角色口吻与情绪，保留变量和控制符。";};
   Btn("PromptHonorific").Click+=delegate{Box("Prompt").Text="译为自然目标语言并适度保留日语敬语称谓（如前辈、小姐、桑），保留变量和控制符。";};
   Btn("PromptLiteral").Click+=delegate{Box("Prompt").Text="忠实直译，贴近原文语义与句式，便于校对对照，完整保留变量、标点与控制符。";};
-  syncingSettings=true;
+  syncingSettings=true;suppressDirtyEvents=true;
   SelectProtocolId(p.Protocol);
+  lastSelectedProtoId=SelectedProtocolId();
   Get<ComboBox>("SrcLang").SelectedIndex=Lang.ClampSrc(p.SourceLang);
   Get<ComboBox>("DstLang").SelectedIndex=Lang.ClampDst(p.TargetLang);
   Get<ComboBox>("OnlineMtSub").SelectedIndex=Math.Max(0,Math.Min(OnlineMt.SubEngines.Length-1,p.OnlineMtSub));
@@ -262,6 +273,7 @@ partial class App {
   Box("Prompt").Text=p.Prompt;
   syncingSettings=false;
   UpdateSettingsVisibility(true);
+  suppressDirtyEvents=false;ClearSettingsDirty();
   SyncQuickSelectors();
   foreach(string engName in new[]{"LiveEngineQuick","ProofEngineQuick"}){
    var engCb=Get<ComboBox>(engName);

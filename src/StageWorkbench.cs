@@ -255,17 +255,62 @@ partial class App {
   var g4p=w.FindName("GoPackFromProj") as Button;if(g4p!=null)g4p.Click+=delegate{Page(4);};
   var oaw=w.FindName("OpenArchiveWorkshop") as Button;if(oaw!=null)oaw.Click+=delegate{
    string init=!String.IsNullOrEmpty(xpFolder)&&Directory.Exists(xpFolder)?xpFolder:!String.IsNullOrEmpty(Selected)&&File.Exists(Selected)?Path.GetDirectoryName(Selected):"";
-   new ArchiveWorkshopWindow(w,init).Show();
+   OpenArchiveWorkshopSingleton(init);
   };
-  var obk=w.FindName("OpenBlueKiri") as Button;if(obk!=null)obk.Click+=delegate{new BlueKiriWindow(w).Show();};
-  var obkp=w.FindName("OpenBlueKiriProj") as Button;if(obkp!=null)obkp.Click+=delegate{new BlueKiriWindow(w).Show();};
+  var obk=w.FindName("OpenBlueKiri") as Button;if(obk!=null)obk.Click+=delegate{OpenBlueKiriSingleton();};
+  var obkp=w.FindName("OpenBlueKiriProj") as Button;if(obkp!=null)obkp.Click+=delegate{OpenBlueKiriSingleton();};
+  if(projectRowsGrid!=null){
+   projectRowsGrid.MouseDoubleClick+=delegate{
+    var seg=projectRowsGrid.SelectedItem as Segment;
+    if(seg==null||busy)return;
+    Page(3,false);
+    JumpProofToSegment(seg);
+   };
+  }
+  var prevBox=w.FindName("UnpackPreviewBox") as TextBox;
+  grid.SelectionChanged+=delegate{
+   if(prevBox==null||grid.Visibility!=Visibility.Visible)return;
+   var seg=grid.SelectedItem as Segment;
+   prevBox.Text=seg==null?"":(seg.Text??"");
+  };
   var wdb=w.FindName("WizDraftBtn") as Button;if(wdb!=null)wdb.Click+=delegate{RunDraftStepDialog(Selected);};
   var sb=w.FindName("UnpackSearchBtn") as Button;
+  var spick=w.FindName("UnpackPickDirBtn") as Button;
   var sc=w.FindName("UnpackSearchClear") as Button;
   var sbox=w.FindName("UnpackSearchBox") as TextBox;
   var sscope=w.FindName("UnpackSearchScope") as ComboBox;
   var shint=w.FindName("UnpackSearchHint") as TextBlock;
   var slist=w.FindName("UnpackSearchList") as ListBox;
+  Action pickSearchDir=()=>{
+   var fbd=new System.Windows.Forms.FolderBrowserDialog{Description="选择已解包/无保护的明文目录（仅只读搜索，自动记忆）",ShowNewFolderButton=false};
+   string init=!String.IsNullOrEmpty(lastUnpackSearchDir)&&Directory.Exists(lastUnpackSearchDir)?lastUnpackSearchDir:!String.IsNullOrEmpty(xpFolder)&&Directory.Exists(xpFolder)?xpFolder:!String.IsNullOrEmpty(Selected)&&File.Exists(Selected)?Path.GetDirectoryName(Selected):"";
+   if(!String.IsNullOrEmpty(init)&&Directory.Exists(init))fbd.SelectedPath=init;
+   if(fbd.ShowDialog()==System.Windows.Forms.DialogResult.OK&&!String.IsNullOrWhiteSpace(fbd.SelectedPath)){
+    unpackSearchSeq++;
+    lastUnpackSearchDir=fbd.SelectedPath;
+    if(slist!=null){slist.ItemsSource=null;if(slist.Visibility==Visibility.Visible&&prevBox!=null)prevBox.Clear();}
+    if(shint!=null)shint.Text="当前搜索目录："+lastUnpackSearchDir+"（已清空旧结果）";
+   }
+  };
+  if(spick!=null)spick.Click+=delegate{pickSearchDir();};
+  if(slist!=null){
+   slist.SelectionChanged+=delegate{
+    if(prevBox==null||slist.Visibility!=Visibility.Visible)return;
+    var hit=slist.SelectedItem as SearchHitItem;
+    prevBox.Text=hit==null?"":("[搜索命中 · "+hit.EncodingLabel+"] "+hit.Location+"\n"+hit.Snippet);
+   };
+   slist.MouseDoubleClick+=delegate{
+    var hit=slist.SelectedItem as SearchHitItem;
+    if(hit==null||String.IsNullOrEmpty(lastUnpackSearchDir))return;
+    int col=hit.Location.LastIndexOf(':');
+    string rel=col>0?hit.Location.Substring(0,col):hit.Location;
+    string full=Path.Combine(lastUnpackSearchDir,rel);
+    if(File.Exists(full))OpenPathInExplorer(full);
+   };
+  }
+  if(sbox!=null&&sb!=null){
+   sbox.KeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Enter&&sb.IsEnabled){e.Handled=true;sb.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}};
+  }
   if(sb!=null&&sbox!=null&&shint!=null&&slist!=null){
    sb.Click+=async delegate{
     string kw=sbox.Text??"";
@@ -277,21 +322,23 @@ partial class App {
      var matched=current.Rows.Where(r=>String.Join(" ",r.Location,r.Role,r.Text,r.Target).IndexOf(kw,StringComparison.OrdinalIgnoreCase)>=0).ToList();
      grid.ItemsSource=matched;
      slist.Visibility=Visibility.Collapsed;grid.Visibility=Visibility.Visible;
+     if(prevBox!=null){var seg=grid.SelectedItem as Segment;prevBox.Text=seg==null?"":(seg.Text??"");}
      shint.Text="在当前列表中命中 "+matched.Count+" / "+current.Rows.Count+" 条。";
      return;
     }
-    var fbd=new System.Windows.Forms.FolderBrowserDialog{Description="选择已解包/无保护的明文目录（仅只读搜索）",ShowNewFolderButton=false};
-    string init=!String.IsNullOrEmpty(xpFolder)&&Directory.Exists(xpFolder)?xpFolder:!String.IsNullOrEmpty(Selected)&&File.Exists(Selected)?Path.GetDirectoryName(Selected):"";
-    if(!String.IsNullOrEmpty(init)&&Directory.Exists(init))fbd.SelectedPath=init;
-    if(fbd.ShowDialog()!=System.Windows.Forms.DialogResult.OK||String.IsNullOrWhiteSpace(fbd.SelectedPath))return;
-    string dir=fbd.SelectedPath,legacy=SelectedLegacyEncoding();
+    if(String.IsNullOrEmpty(lastUnpackSearchDir)||!Directory.Exists(lastUnpackSearchDir)){
+     pickSearchDir();
+     if(String.IsNullOrEmpty(lastUnpackSearchDir)||!Directory.Exists(lastUnpackSearchDir))return;
+    }
+    string dir=lastUnpackSearchDir,legacy=SelectedLegacyEncoding();
     int mySeq=++unpackSearchSeq;
     sb.IsEnabled=false;shint.Text="正在只读搜索明文目录…";
     try{
      var rep=await Task.Run(()=>StageWorkbench.SearchUnpackedFolder(dir,kw,legacy,200));
      if(mySeq!=unpackSearchSeq)return;
      slist.ItemsSource=rep.Hits;slist.Visibility=Visibility.Visible;grid.Visibility=Visibility.Collapsed;
-     shint.Text=String.Format("已搜索 {0} 个文件，命中 {1} 条{2}（编码跳过 {3} / 读取异常 {4} / 目录跳过 {5}）。",rep.FilesSearched,rep.Hits.Count,rep.Truncated?"（超过 200 条已截断）":"",rep.EncodingSkipped,rep.ReadErrors,rep.DirSkipped);
+     if(rep.Hits.Count>0)slist.SelectedIndex=0;else if(prevBox!=null)prevBox.Text="";
+     shint.Text=String.Format("目录 {0}：已搜索 {1} 个文件，命中 {2} 条{3}（编码跳过 {4} / 异常 {5} / 跳过目录 {6}）· 双击结果定位文件。",Path.GetFileName(dir.TrimEnd('\\','/')),rep.FilesSearched,rep.Hits.Count,rep.Truncated?"（超过 200 条已截断）":"",rep.EncodingSkipped,rep.ReadErrors,rep.DirSkipped);
     }catch(Exception ex){if(mySeq==unpackSearchSeq)shint.Text="搜索失败："+ex.Message;}
     finally{sb.IsEnabled=true;}
    };
@@ -302,7 +349,8 @@ partial class App {
     sbox.Clear();slist.ItemsSource=null;slist.Visibility=Visibility.Collapsed;
     grid.Visibility=Visibility.Visible;
     grid.ItemsSource=current!=null?current.Rows:null;
-    shint.Text="已清空搜索。";
+    if(prevBox!=null){var seg=grid.SelectedItem as Segment;prevBox.Text=seg==null?"":(seg.Text??"");}
+    shint.Text=String.IsNullOrEmpty(lastUnpackSearchDir)?"已清空搜索。":("已清空搜索（已记忆目录："+lastUnpackSearchDir+"）。");
    };
   }
   var pc=w.FindName("PackPrecheck") as Button;

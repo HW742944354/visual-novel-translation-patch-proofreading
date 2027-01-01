@@ -87,7 +87,8 @@ partial class App {
   if(ended)LibraryList();if(running.Count==0)timer.Stop();
   if(ended||DateTime.UtcNow>=checkpoint){
    checkpoint=DateTime.UtcNow.AddSeconds(30);
-   var status=Get<TextBlock>("Status").Text;if(!Save())return;if(!Get<FrameworkElement>("Games").IsVisible)Say(status);else Say("已记录游玩时长 · 运行中 "+running.Count+" 款");
+   if(!Save())return;
+   if(Get<FrameworkElement>("Games").IsVisible&&lastStatusLevel!="Err"&&lastStatusLevel!="Warn")Say("已记录游玩时长 · 运行中 "+running.Count+" 款");
   }
  }
  static void SetupLauncher(){
@@ -104,7 +105,9 @@ partial class App {
   };
   Btn("Remove").Click+=delegate{
    if(Selected==null||running.ContainsKey(Selected))return;
-   p.Games.Remove(Selected);ListGames();Save();
+   string name=GameTitle(Stats(Selected));
+   if(MessageBox.Show(w,"确定将「"+name+"」移出游戏库吗？\n\n（不会删除游戏文件，且保留历史游玩时长记录。）","移出游戏",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+   p.Games.Remove(Selected);ListGames();Save();UpdateContextBar();ShowToast("已移出："+name,"Ok");
   };
  }
 }

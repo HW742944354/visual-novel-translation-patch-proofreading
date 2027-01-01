@@ -140,7 +140,7 @@ partial class App {
   int mySeq=++candGenSeq;
   Btn("CompareLine").IsEnabled=false;
   var gdc=w.FindName("GenDualCand") as Button;if(gdc!=null)gdc.IsEnabled=false;
-  var exp=w.FindName("DualCandExpander") as Expander;if(exp!=null)exp.IsExpanded=true;
+  var exp=w.FindName("DualCandExpander") as Expander;if(exp!=null){dualCandPrefExpanded=true;exp.IsExpanded=true;}
   var st=w.FindName("CandStatus") as TextBlock;if(st!=null)st.Text="正在生成双候选…";
   try{
    var cfg=Context(rowIdx);
@@ -217,7 +217,7 @@ partial class App {
    }
    loadedCandidatesProject=projectFile;
    loadedCandidatesProjRef=current;
-   var exp=w.FindName("DualCandExpander") as Expander;if(exp!=null)exp.IsExpanded=true;
+   var exp=w.FindName("DualCandExpander") as Expander;if(exp!=null){dualCandPrefExpanded=true;exp.IsExpanded=true;}
    RefreshDualCandidatePanel();
    Say("已加载 "+loadedCandidates.Count+" 条对齐双候选，切换行即可在下方并排对比与手动采纳。");
   }catch(Exception e){Say(e.Message);}

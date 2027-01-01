@@ -126,17 +126,19 @@ public static class PatchWorkbench {
   if(dirs.Count>1){
    int dn=0;
    foreach(var kv in dirs){
-    if(++dn>30)break;
+    if(++dn>500)break;
     scopes.Add(new BatchScope{Prefix=kv.Key,Total=kv.Value[0],Empty=kv.Value[1],Label="[目录] "+kv.Key+" ("+kv.Value[0]+" · 待译 "+kv.Value[1]+")"});
    }
+   if(dirs.Count>500)scopes.Add(new BatchScope{Prefix="__TRUNCATED__",Total=all.Total,Empty=all.Empty,Label="（目录超过 500，已省略 "+(dirs.Count-500)+" 项）"});
   }
   if(files.Count>1){
    int fn=0;
    foreach(var kv in files){
-    if(++fn>90)break;
+    if(++fn>2000)break;
     string shortName=kv.Key.Length>28?Path.GetFileName(kv.Key):kv.Key;
     scopes.Add(new BatchScope{Prefix=kv.Key,Total=kv.Value[0],Empty=kv.Value[1],Label=shortName+" ("+kv.Value[0]+" · 待译 "+kv.Value[1]+")"});
    }
+   if(files.Count>2000)scopes.Add(new BatchScope{Prefix="__TRUNCATED__",Total=all.Total,Empty=all.Empty,Label="（文件超过 2000，已省略 "+(files.Count-2000)+" 项）"});
   }
   return scopes;
  }

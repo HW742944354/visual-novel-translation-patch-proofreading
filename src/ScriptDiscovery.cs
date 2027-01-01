@@ -404,18 +404,23 @@ public static class ScriptDiscovery {
 }
 
 partial class App {
- static async void OpenSmartExtractDialog(){
+ static void OpenSmartExtractDialog(){OpenSmartExtractDialogWithDir(null);}
+ static async void OpenSmartExtractDialogWithDir(string preselectedDir){
   if(busy||IsListening||fetching||!Btn("Scan").IsEnabled){Say("请先停止实时监听或等待当前任务结束。");return;}
   Flush();
   if(!Checkpoint())return;
-  string initDir=!String.IsNullOrEmpty(Selected)&&File.Exists(Selected)?Path.GetDirectoryName(Selected):PatchWorkbench.DataRoot;
-  var fbd=new System.Windows.Forms.FolderBrowserDialog{
-   Description="选择已解包/无保护的明文游戏目录（仅只读分析脚本与要素，绝不破解受保护封包）",
-   ShowNewFolderButton=false
-  };
-  if(Directory.Exists(initDir))fbd.SelectedPath=initDir;
-  if(fbd.ShowDialog()!=System.Windows.Forms.DialogResult.OK||String.IsNullOrWhiteSpace(fbd.SelectedPath))return;
-  string rootDir=fbd.SelectedPath;
+  string rootDir=preselectedDir;
+  if(String.IsNullOrWhiteSpace(rootDir)||!Directory.Exists(rootDir)){
+   string initDir=!String.IsNullOrEmpty(lastUnpackSearchDir)&&Directory.Exists(lastUnpackSearchDir)?lastUnpackSearchDir:!String.IsNullOrEmpty(Selected)&&File.Exists(Selected)?Path.GetDirectoryName(Selected):PatchWorkbench.DataRoot;
+   var fbd=new System.Windows.Forms.FolderBrowserDialog{
+    Description="选择已解包/无保护的明文游戏目录（仅只读分析脚本与要素，绝不破解受保护封包）",
+    ShowNewFolderButton=false
+   };
+   if(Directory.Exists(initDir))fbd.SelectedPath=initDir;
+   if(fbd.ShowDialog()!=System.Windows.Forms.DialogResult.OK||String.IsNullOrWhiteSpace(fbd.SelectedPath))return;
+   rootDir=fbd.SelectedPath;
+  }
+  lastUnpackSearchDir=rootDir;
   string legacy=SelectedLegacyEncoding();
   busy=true;
   Btn("OpenProject").IsEnabled=Btn("Scan").IsEnabled=Btn("Import").IsEnabled=Btn("SmartScan").IsEnabled=false;
@@ -461,8 +466,12 @@ partial class App {
   var bRec=new Button{Content="全选推荐",Padding=new Thickness(10,4,10,4),Margin=new Thickness(0,2,6,2),Background=new SolidColorBrush(Color.FromRgb(19,127,112))};
   var bAll=new Button{Content="全选可读",Padding=new Thickness(10,4,10,4),Margin=new Thickness(0,2,6,2),Background=new SolidColorBrush(Color.FromRgb(50,72,96))};
   var bNone=new Button{Content="全不选",Padding=new Thickness(10,4,10,4),Margin=new Thickness(0,2,6,2),Background=new SolidColorBrush(Color.FromRgb(50,72,96))};
+  var extFilter=new ComboBox{Width=100,Margin=new Thickness(4,2,6,2),SelectedIndex=0,ToolTip="按扩展名快速筛选"};
+  foreach(string exName in new[]{"全部后缀",".ks",".rpy",".json",".txt",".csv"})extFilter.Items.Add(new ComboBoxItem{Content=exName});
+  DevTheme.ApplyDarkCombo(extFilter);
   var encNote=new TextBlock{Text="旧编码回退："+(legacy??"自动严格"),VerticalAlignment=VerticalAlignment.Center,Foreground=new SolidColorBrush(Color.FromRgb(161,188,214)),Margin=new Thickness(8,0,0,0)};
-  bar.Children.Add(filterBox);bar.Children.Add(onlyRec);bar.Children.Add(bRec);bar.Children.Add(bAll);bar.Children.Add(bNone);bar.Children.Add(encNote);
+  bar.Children.Add(filterBox);bar.Children.Add(onlyRec);bar.Children.Add(extFilter);bar.Children.Add(bRec);bar.Children.Add(bAll);bar.Children.Add(bNone);bar.Children.Add(encNote);
+  DevTheme.AttachEscClose(dlg);
   DockPanel.SetDock(bar,Dock.Top);root.Children.Add(bar);
 
   var footer=new DockPanel{Margin=new Thickness(0,8,0,0)};
@@ -503,12 +512,16 @@ partial class App {
   Action applyFilter=()=>{
    string q=filterBox.Text??"";
    bool rec=onlyRec.IsChecked==true;
+   var ei=extFilter.SelectedItem as ComboBoxItem;
+   string extWant=(ei!=null&&extFilter.SelectedIndex>0)?(ei.Content as string??""):"";
    var view=report.Scripts.Where(s=>(!rec||s.Recommended)&&
+    (extWant.Length==0||String.Equals(s.Ext,extWant,StringComparison.OrdinalIgnoreCase))&&
     (q.Length==0||s.RelativePath.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0||s.TopSpeakers.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0||s.StatusTag.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0)).ToList();
    dg.ItemsSource=view;
    if(view.Count>0)dg.SelectedIndex=0;
    refreshSummary();
   };
+  extFilter.SelectionChanged+=delegate{applyFilter();};
   dg.SelectionChanged+=delegate{
    var sel=dg.SelectedItem as DiscoveredScript;
    if(sel==null){previewBox.Text="";return;}
@@ -553,8 +566,10 @@ partial class App {
    current=model;grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=true;
    var summaryLabel=Get<TextBlock>("Summary");
    if(summaryLabel!=null)summaryLabel.Text=Path.GetFileName(rootDir.TrimEnd('\\','/'))+" · "+model.Engine+" · 勾选 "+chosen.Count+" 文件 / "+model.Rows.Count+" 条"+(model.Errors.Count>0?" · "+model.Errors.Count+" 项异常":"");
+   MarkProjectDirty();
    UpdateWorkflowBanner();
-   if(Ready())Page(2);
+   Page(2,false);
+   ShowToast("已导入 "+chosen.Count+" 个文件（"+model.Rows.Count+" 条），按 Ctrl+S 保存工程","Ok");
   }catch(Exception ex){Say("导入失败："+ex.Message);}
   finally{
    busy=false;

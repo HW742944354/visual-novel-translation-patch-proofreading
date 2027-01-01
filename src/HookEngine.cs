@@ -313,7 +313,7 @@ partial class App {
   if(!HookEngine.Running){
    try{HookEngine.Attach(boundGame);}catch(Exception e){LiveStatus(e.Message);return;}
   }
-  var gridView=new DataGrid{AutoGenerateColumns=false,IsReadOnly=true,SelectionMode=DataGridSelectionMode.Single,Height=340,Background=System.Windows.Media.Brushes.SlateGray};
+  var gridView=new DataGrid{AutoGenerateColumns=false,IsReadOnly=true,SelectionMode=DataGridSelectionMode.Single,Height=340};DevTheme.ApplyDarkDataGrid(gridView);
   gridView.Columns.Add(new DataGridTextColumn{Header="线程名",Binding=new System.Windows.Data.Binding("Name"),Width=130});
   gridView.Columns.Add(new DataGridTextColumn{Header="HookCode",Binding=new System.Windows.Data.Binding("HookCode"),Width=140});
   gridView.Columns.Add(new DataGridTextColumn{Header="次数",Binding=new System.Windows.Data.Binding("Count"),Width=55});

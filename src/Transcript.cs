@@ -170,14 +170,14 @@ partial class App {
   try{
    string path=JournalFile(boundGame);
    if(current!=null&&String.Equals(projectFile,path,StringComparison.OrdinalIgnoreCase)){
-    var updated=EditText("本游戏术语 · 每行填写 原文=译名",current.Terms);
+    var updated=EditTermsDialog("本游戏术语 · 每行填写 原文=译名",current.Terms);
     if(updated!=null){current.Terms=updated;Checkpoint();LiveStatus("已保存本游戏术语（立即生效）。");}
     return;
    }
    Extraction model=session!=null&&sessionKey==boundGame?session:
     (File.Exists(path)?Json().Deserialize<Extraction>(File.ReadAllText(path)):new Extraction{Engine="窗口对白 · "+Path.GetFileNameWithoutExtension(boundGame)});
    if(model==null||model.Rows==null)throw new IOException("记录格式无效。");
-   var next=EditText("本游戏术语 · 每行填写 原文=译名",model.Terms);
+   var next=EditTermsDialog("本游戏术语 · 每行填写 原文=译名",model.Terms);
    if(next==null)return;
    model.Terms=next;
    if(session!=null&&sessionKey==boundGame){session.Terms=next;sessionDirty=false;}

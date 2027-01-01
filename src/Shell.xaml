@@ -5,15 +5,21 @@
 <Style TargetType="TextBox"><Setter Property="Padding" Value="10"/><Setter Property="Background" Value="#192A40"/><Setter Property="Foreground" Value="#EEF5FF"/><Setter Property="CaretBrush" Value="White"/><Setter Property="BorderBrush" Value="#354B64"/><Setter Property="Margin" Value="0,7,0,15"/></Style>
 <Style TargetType="CheckBox"><Setter Property="Foreground" Value="#DCEBFA"/></Style>
 <Style TargetType="ListBox"><Setter Property="Background" Value="#142133"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderThickness" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/></Style>
-<Style TargetType="DataGrid"><Setter Property="Foreground" Value="#EBF4FF"/><Setter Property="RowBackground" Value="#18293E"/><Setter Property="AlternatingRowBackground" Value="#20334A"/><Setter Property="VerticalGridLinesBrush" Value="#31465E"/><Setter Property="ColumnHeaderHeight" Value="38"/></Style>
-<Style TargetType="DataGridColumnHeader"><Setter Property="Foreground" Value="#9FC5EC"/><Setter Property="Background" Value="#233B56"/><Setter Property="Padding" Value="7"/></Style>
+<Style TargetType="DataGrid"><Setter Property="Foreground" Value="#EBF4FF"/><Setter Property="RowBackground" Value="#18293E"/><Setter Property="AlternatingRowBackground" Value="#20334A"/><Setter Property="VerticalGridLinesBrush" Value="#31465E"/><Setter Property="HorizontalGridLinesBrush" Value="#31465E"/><Setter Property="BorderBrush" Value="#2C435D"/><Setter Property="ColumnHeaderHeight" Value="34"/></Style>
+<Style TargetType="DataGridCell"><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="6,2"/><Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#1C4E7A"/><Setter Property="Foreground" Value="#FFFFFF"/></Trigger></Style.Triggers></Style>
+<Style TargetType="DataGridColumnHeader"><Setter Property="Foreground" Value="#9FC5EC"/><Setter Property="Background" Value="#233B56"/><Setter Property="Padding" Value="7,5"/></Style>
+<Style TargetType="ToolTip"><Setter Property="Background" Value="#0C1522"/><Setter Property="Foreground" Value="#E8F0FB"/><Setter Property="BorderBrush" Value="#354B64"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="8,5"/></Style>
+<Style TargetType="ContextMenu"><Setter Property="Background" Value="#142133"/><Setter Property="Foreground" Value="#E8F0FB"/><Setter Property="BorderBrush" Value="#354B64"/><Setter Property="BorderThickness" Value="1"/></Style>
+<Style TargetType="MenuItem"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#E8F0FB"/><Setter Property="Padding" Value="10,6"/><Style.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter Property="Background" Value="#244162"/></Trigger></Style.Triggers></Style>
+<Style TargetType="ComboBoxItem"><Setter Property="Background" Value="#142133"/><Setter Property="Foreground" Value="#EBF4FF"/><Setter Property="Padding" Value="8,5"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem"><Border Name="Bd" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Bd" Property="Background" Value="#244162"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="Bd" Property="Background" Value="#194E7A"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+<Style TargetType="ComboBox"><Setter Property="Background" Value="#192A40"/><Setter Property="Foreground" Value="#EEF5FF"/><Setter Property="BorderBrush" Value="#354B64"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="8,4"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox"><Grid><ToggleButton Name="ToggleButton" Focusable="False" ClickMode="Press" IsChecked="{Binding Path=IsDropDownOpen,Mode=TwoWay,RelativeSource={RelativeSource TemplatedParent}}"><ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Name="Tbd" CornerRadius="4" Background="#192A40" BorderBrush="#354B64" BorderThickness="1"><TextBlock Text="▾" Foreground="#9EDBFF" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,7,0"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tbd" Property="BorderBrush" Value="#51BFE7"/></Trigger></ControlTemplate.Triggers></ControlTemplate></ToggleButton.Template></ToggleButton><ContentPresenter IsHitTestVisible="False" Margin="8,3,24,3" VerticalAlignment="Center" HorizontalAlignment="Left" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"/><Popup Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade"><Border Background="#142133" BorderBrush="#354B64" BorderThickness="1" CornerRadius="4" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="340"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer></Border></Popup></Grid><ControlTemplate.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
 <ItemsPanelTemplate x:Key="Tiles"><WrapPanel/></ItemsPanelTemplate>
 <ItemsPanelTemplate x:Key="Rows"><VirtualizingStackPanel/></ItemsPanelTemplate>
 </Window.Resources>
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#0C1522" Width="210" Padding="12,26"><DockPanel>
 <StackPanel DockPanel.Dock="Top" Margin="6,0,0,28"><StackPanel Orientation="Horizontal" VerticalAlignment="Center"><Image Name="BrandIcon" Width="28" Height="28" Margin="0,0,8,0" RenderOptions.BitmapScalingMode="HighQuality"/><TextBlock FontSize="20" FontWeight="Bold" VerticalAlignment="Center"><Run Foreground="#5CD6F3">VN</Run>Translate</TextBlock></StackPanel><TextBlock Foreground="#738CA8" Margin="2,7,0,0" FontSize="12">视觉小说翻译助手</TextBlock></StackPanel>
- <TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    2.0.1</TextBlock>
+ <TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    2.0.2</TextBlock>
 <StackPanel>
 <Button Name="Library" Tag="游戏库" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE80F;</TextBlock><TextBlock FontSize="13">游戏库</TextBlock></StackPanel></Button>
 <Button Name="ExtractPage" Tag="内容解包与文本搜索" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="XP3（含加密）/ZIP 与 GARbro 通用归档浏览和解包、GARbro 方案库、智能发现明文脚本、BlueKiri 文本工具与只读跨文件搜索"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE8B7;</TextBlock><TextBlock FontSize="13">解包与搜索</TextBlock></StackPanel></Button>
@@ -23,9 +29,22 @@
 <Button Name="LivePage" Tag="实时翻译" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="保持原有实时翻译（OCR / HOOK）功能不变"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE7F4;</TextBlock><TextBlock FontSize="13">实时翻译</TextBlock></StackPanel></Button>
 <Button Name="Settings" Tag="翻译设置" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE713;</TextBlock><TextBlock FontSize="13">翻译设置</TextBlock></StackPanel></Button>
 </StackPanel></DockPanel></Border>
-<DockPanel Margin="26,20,26,16">
-<DockPanel DockPanel.Dock="Top" Margin="0,0,0,15"><TextBlock Name="ModelLabel" DockPanel.Dock="Right" FontSize="13" Foreground="#91BFDB" VerticalAlignment="Center"/><TextBlock Name="Heading" FontSize="24" FontWeight="Bold"/></DockPanel>
-<TextBlock Name="Status" MaxHeight="56" DockPanel.Dock="Bottom" Foreground="#9BB3CE" Margin="0,12,0,0" TextWrapping="Wrap"/>
+<DockPanel Margin="26,16,26,12">
+<StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+<DockPanel><TextBlock Name="ModelLabel" DockPanel.Dock="Right" FontSize="13" Foreground="#91BFDB" VerticalAlignment="Center"/><TextBlock Name="Heading" FontSize="24" FontWeight="Bold"/></DockPanel>
+<Border Name="ContextBar" Background="#0F1926" BorderBrush="#263B52" BorderThickness="1" CornerRadius="5" Padding="10,4" Margin="0,7,0,0"><DockPanel><Button Name="OpenProjectDirBtn" DockPanel.Dock="Right" Content="打开目录" Padding="8,2" Margin="8,0,0,0" Background="#273B52" FontSize="11.5" ToolTip="在资源管理器中定位当前工程/副本/游戏"/><TextBlock Name="ContextBarText" Foreground="#9FC5EC" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="未加载翻译工程 · Ctrl+O 打开 · Ctrl+S 保存 · Ctrl+1~7 切页"/></DockPanel></Border>
+</StackPanel>
+<StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+<Border Name="LogDrawerPanel" Visibility="Collapsed" Background="#0C1522" BorderBrush="#2C435D" BorderThickness="1" CornerRadius="5" Padding="8" Margin="0,0,0,6">
+<DockPanel>
+<DockPanel DockPanel.Dock="Top" Margin="0,0,0,5"><StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button Name="ClearLogDrawerBtn" Content="清空" Padding="8,2" Margin="0,0,6,0" Background="#273B52" FontSize="11.5"/><Button Name="ExportLogDrawerBtn" Content="导出日志" Padding="8,2" Margin="0" Background="#273B52" FontSize="11.5"/></StackPanel><TextBlock Foreground="#9EDBFF" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Text="会话消息历史（最多 300 条 · 可选中复制）"/></DockPanel>
+<TextBox Name="LogDrawerBox" IsReadOnly="True" Height="132" Margin="0" Padding="8" Background="#0A121D" Foreground="#DCEBFA" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+</DockPanel></Border>
+<DockPanel>
+<StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0"><Button Name="CopyStatusBtn" Content="复制" Padding="8,3" Margin="0,0,4,0" Background="#273B52" FontSize="11.5" ToolTip="复制最新一条状态消息"/><Button Name="ToggleLogDrawerBtn" Content="消息 (0)" Padding="8,3" Margin="0" Background="#273B52" FontSize="11.5" ToolTip="展开/折叠会话消息历史控制台（防止报错被后续状态冲掉）"/></StackPanel>
+<Border Name="StatusDot" DockPanel.Dock="Left" Width="8" Height="8" CornerRadius="4" Background="#87D4F5" VerticalAlignment="Center" Margin="0,0,8,0"/>
+<TextBlock Name="Status" MaxHeight="44" Foreground="#9BB3CE" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+</DockPanel></StackPanel>
 <Grid>
 <DockPanel Name="Games" AllowDrop="True">
 <Border DockPanel.Dock="Top" Height="248" ClipToBounds="True">
@@ -97,9 +116,10 @@
 <Border Background="#132030" CornerRadius="6" Padding="10,6" Margin="0,0,0,6"><StackPanel>
 <WrapPanel VerticalAlignment="Center">
 <TextBlock VerticalAlignment="Center" Foreground="#9EDBFF" FontWeight="Bold" Margin="0,0,8,0" Text="文本搜索"/>
-<TextBox Name="UnpackSearchBox" Width="260" Margin="0,2,6,2" Padding="8,5" ToolTip="输入台词片段、角色名或标签关键字（只读搜索，不改任何文件）"/>
+<TextBox Name="UnpackSearchBox" Width="240" Margin="0,2,6,2" Padding="8,5" ToolTip="输入台词片段、角色名或标签关键字，按 Enter 搜索（只读搜索，不改任何文件）"/>
 <ComboBox Name="UnpackSearchScope" Width="136" Margin="0,2,6,2" SelectedIndex="0"><ComboBoxItem>当前列表</ComboBoxItem><ComboBoxItem>指定明文目录</ComboBoxItem></ComboBox>
 <Button Name="UnpackSearchBtn" Content="搜索文本" Padding="12,5" Margin="0,2,6,2" Background="#246CB4"/>
+<Button Name="UnpackPickDirBtn" Content="更换目录" Padding="10,5" Margin="0,2,6,2" Background="#273B52" ToolTip="选择或更换「指定明文目录」搜索根目录（搜索后自动记忆）"/>
 <Button Name="UnpackSearchClear" Content="清空" Padding="10,5" Margin="0,2,8,2" Background="#324860"/>
 <Button Name="Use" Content="送至单句翻译" Padding="12,5" Margin="0,2,6,2" Background="#273B52" ToolTip="将选中行原文填入「工程与翻译」的单句即时翻译框"/>
 <Button Name="GoProjectBtn" Content="前往 工程与翻译 →" Padding="12,5" Margin="0,2,0,2" Background="#137F70"/>
@@ -108,7 +128,7 @@
 </StackPanel></Border>
 <TextBlock Name="Summary" Text="尚未加载资源" TextWrapping="Wrap" Foreground="#87D4F5" Margin="0,0,0,6"/>
 </StackPanel>
-<TextBox DockPanel.Dock="Bottom" IsReadOnly="True" Height="64" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Text="{Binding SelectedItem.Text, ElementName=Segments, Mode=OneWay}"/>
+<TextBox Name="UnpackPreviewBox" DockPanel.Dock="Bottom" IsReadOnly="True" Height="64" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0" ToolTip="预览当前选中提取行或搜索命中行（双击搜索结果可在资源管理器定位文件）"/>
 <Grid>
 <DataGrid Name="Segments" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#344B64" RowHeight="34" ColumnHeaderHeight="34" Background="#142133" BorderThickness="0">
 <DataGrid.Columns>
@@ -159,11 +179,16 @@
 </WrapPanel>
 <WrapPanel VerticalAlignment="Center" Margin="0,2,0,0">
 <Button Name="ProofBatch" Content="批量翻译初稿" Padding="14,6" Margin="0,2,6,2" Background="#137F70" ToolTip="对所选范围内的未锁定空行生成初版译文（支持暂停、断点续跑并实时刷新表格）"/>
+<Button Name="ProofSample5" Content="试翻前 5 条" Padding="10,6" Margin="0,2,6,2" Background="#246CB4" ToolTip="先翻译当前范围内前 5 条待译空行，便于全量前核验译风、Prompt 与术语"/>
 <Button Name="ProofRetryFailed" Content="重试失败" Padding="10,6" Margin="0,2,6,2" Background="#8A5A19" ToolTip="仅重试本轮失败/控制符异常的空行，无失败记录时补译空行"/>
 <Button Name="ProofFailedList" Content="查看失败" Padding="10,6" Margin="0,2,6,2" Background="#324860" ToolTip="跳转到「人工校对工作台」并筛出失败行"/>
 <Button Name="WizDraftBtn" Content="初稿来源向导" Padding="10,6" Margin="0,2,10,2" Background="#273B52" ToolTip="选择批量初稿、导入 .vnpatch 回填或从实时记录精确填充空行"/>
 <TextBlock Name="ProofBatchStatus" VerticalAlignment="Center" Foreground="#87D4F5" FontSize="12" Text="待译空行：—"/>
 </WrapPanel>
+<StackPanel Name="BatchProgressPanel" Visibility="Collapsed" Margin="0,4,0,0">
+<ProgressBar Name="BatchProgressBar" Height="8" Minimum="0" Maximum="100" Value="0" Background="#0C1522" Foreground="#1FD1B5" BorderThickness="0"/>
+<TextBlock Name="BatchMetricsText" Foreground="#9FC5EC" FontSize="11.5" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+</StackPanel>
 </StackPanel></Border>
 <Expander Name="QuickTranslateExpander" Header="单句即时翻译（直接输入/粘贴文本，或从解包/校对页送入 · 保存后写入本地缓存）" IsExpanded="True" Margin="0,0,0,6" Padding="4">
 <StackPanel Name="Translator">
@@ -180,6 +205,7 @@
 <WrapPanel>
 <Button Name="Go" Content="翻译" Padding="14,5" Margin="0,2,6,2" Background="#137F70" ToolTip="使用当前引擎翻译左侧原文（命中本地缓存时不发请求）"/>
 <Button Name="Manual" Content="保存校对结果" Padding="12,5" Margin="0,2,6,2" Background="#576B89" ToolTip="将右侧译文写入 SQLite 本地缓存，后续优先复用"/>
+<TextBlock Name="QuickDirtyHint" Visibility="Collapsed" VerticalAlignment="Center" Foreground="#FFD066" FontSize="12" Margin="2,0,8,0" Text="原文已变动（右侧译文已保留），点「翻译」更新"/>
 <TextBlock Name="QuickTranslateHint" VerticalAlignment="Center" Foreground="#8CA9C7" FontSize="12" Text="未加载工程时可直接使用；加载工程后自动折叠以留出更大预览空间"/>
 </WrapPanel>
 </StackPanel>
@@ -208,9 +234,9 @@
 </WrapPanel>
 <TextBlock Name="WizHintPr" Foreground="#87D4F5" FontSize="12" Margin="2,4,0,0" TextWrapping="Wrap" Text="筛选精修并锁定满意译文，结束后点「重打包验证」。"/>
 </StackPanel></Border>
-<WrapPanel DockPanel.Dock="Top">
-<TextBox Name="Query" Width="170" ToolTip="按关键字搜索原文、译文、位置（文件名）或角色名"/>
-<ComboBox Name="ProofFilter" Width="136" Margin="4,4,4,8" VerticalAlignment="Center" SelectedIndex="0" ToolTip="按校对状态或补丁缺陷筛选（导出时始终校验完整工程）">
+<WrapPanel DockPanel.Dock="Top" VerticalAlignment="Center" Margin="0,0,0,6">
+<TextBox Name="Query" Width="155" Padding="7,4" Margin="0,2,6,2" ToolTip="按关键字搜索原文、译文、位置（文件名）或角色名"/>
+<ComboBox Name="ProofFilter" Width="130" Margin="0,2,6,2" VerticalAlignment="Center" SelectedIndex="0" ToolTip="按校对状态或补丁缺陷筛选（导出时始终校验完整工程）">
 <ComboBoxItem>全部</ComboBoxItem>
 <ComboBoxItem>未锁定</ComboBoxItem>
 <ComboBoxItem>已锁定</ComboBoxItem>
@@ -222,18 +248,32 @@
 <ComboBoxItem>控制符/质量异常</ComboBoxItem>
 <ComboBoxItem>有修改历史</ComboBoxItem>
 </ComboBox>
-<CheckBox Name="OnlyOpen" VerticalAlignment="Center" Margin="6" Content="未锁定" ToolTip="勾选后仅显示未锁定行"/>
-<Button Name="ResetList" Content="全部" ToolTip="清空搜索和筛选条件"/><Button Name="Replace" Content="替换译文" ToolTip="把搜索框关键字批量替换到全部未锁定译文中"/>
-<Button Name="Exchange" Content="导入校对" ToolTip="从外部 CSV/Excel 校对表合并更新未锁定译文"/>
-<Button Name="CompareLine" Content="双候选对照" ToolTip="生成当前行的离线与在线候选并填入下方并排对比面板（不自动覆盖或锁定）"/>
-<Button Name="Share" Content="导出校对" ToolTip="导出当前工程为 Excel (.xlsx) 或 CSV 方便外部审校"/>
-<Button Name="ExportLockedMap" Content="导出锁定条目" ToolTip="导出锁定译文为纯映射 JSON；只创建新文件，绝不覆盖"/>
-<Button Name="LoadAlignedCandidates" Content="加载双候选" ToolTip="从当前工程旁的 .candidates.json 校验并载入全部双候选到下方并排对比面板；不联网、不自动锁定"/>
-<TextBlock Name="ProofCount" VerticalAlignment="Center" Foreground="#87D4F5" FontSize="12" Margin="6,0,0,0"/>
+<CheckBox Name="OnlyOpen" VerticalAlignment="Center" Margin="2,0,6,0" FontSize="12.5" Content="未锁" ToolTip="勾选后仅显示未锁定行"/>
+<Button Name="ResetList" Content="全部" Padding="9,5" Margin="0,2,4,2" FontSize="12.5" ToolTip="清空搜索和筛选条件"/><Button Name="Replace" Content="查找替换…" Padding="9,5" Margin="0,2,4,2" FontSize="12.5" ToolTip="独立查找与替换对话框：可选仅当前筛选结果或全工程未锁定行，预览命中数并支持一键撤销"/><Button Name="UndoReplaceBatch" Content="撤销替换" Padding="9,5" Margin="0,2,4,2" FontSize="12.5" IsEnabled="False" Background="#324860" ToolTip="一键撤销最近一轮批量替换（Ctrl+Shift+Z）"/><Button Name="BatchLockSel" Content="批量锁" Padding="8,5" Margin="0,2,4,2" FontSize="12.5" Background="#273B52" ToolTip="锁定表格中选中的全部非空行"/><Button Name="BatchUnlockSel" Content="批量解锁" Padding="8,5" Margin="0,2,4,2" FontSize="12.5" Background="#273B52" ToolTip="解锁表格中选中的全部行"/>
+<Button Name="Exchange" Content="导入" Padding="8,5" Margin="0,2,4,2" FontSize="12.5" ToolTip="从外部 CSV/Excel 校对表合并更新未锁定译文"/>
+<Button Name="CompareLine" Content="双候选" Padding="8,5" Margin="0,2,4,2" FontSize="12.5" ToolTip="生成当前行的离线与在线候选并填入下方并排对比面板（不自动覆盖或锁定）"/>
+<Button Name="Share" Content="导出" Padding="8,5" Margin="0,2,4,2" FontSize="12.5" ToolTip="导出当前工程为 Excel (.xlsx) 或 CSV 方便外部审校"/>
+<Button Name="ExportLockedMap" Content="导出锁定" Padding="8,5" Margin="0,2,4,2" FontSize="12.5" ToolTip="导出锁定译文为纯映射 JSON；只创建新文件，绝不覆盖"/>
+<Button Name="LoadAlignedCandidates" Content="加载候选" Padding="8,5" Margin="0,2,4,2" FontSize="12.5" ToolTip="从当前工程旁的 .candidates.json 校验并载入全部双候选到下方并排对比面板；不联网、不自动锁定"/>
+<TextBlock Name="ProofCount" VerticalAlignment="Center" Foreground="#87D4F5" FontSize="12" Margin="4,0,0,0"/>
 </WrapPanel>
-<StackPanel DockPanel.Dock="Bottom">
-<TextBox Name="ProofSource" IsReadOnly="True" Height="52" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" ToolTip="当前选中行原文（只读）"/>
-<Expander Name="DualCandExpander" Header="双候选并排对比（手动采纳 · 不自动覆盖或锁定）" IsExpanded="False" Margin="0,0,0,4" Padding="2">
+<Grid><Grid.RowDefinitions><RowDefinition Height="*" MinHeight="120"/><RowDefinition Height="6"/><RowDefinition Name="ProofEditorRow" Height="250" MinHeight="215"/></Grid.RowDefinitions>
+<DataGrid Name="ProofGrid" Grid.Row="0" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Extended" HeadersVisibility="Column" RowHeight="30" Background="#142133" BorderThickness="1">
+<DataGrid.Columns>
+<DataGridCheckBoxColumn Header="锁定" Binding="{Binding Locked}" Width="50" MinWidth="46"/>
+<DataGridTextColumn Header="位置" Binding="{Binding Location}" Width="1.2*" MinWidth="150"/>
+<DataGridTextColumn Header="角色" Binding="{Binding Role}" Width="84" MinWidth="70"/>
+<DataGridTextColumn Header="原文" Binding="{Binding Text}" Width="2*" MinWidth="180"/>
+<DataGridTextColumn Header="译文" Binding="{Binding Target}" Width="2*" MinWidth="180"/>
+</DataGrid.Columns></DataGrid>
+<GridSplitter Grid.Row="1" Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="#22364E" Cursor="SizeNS" ToolTip="拖动调整表格与编辑区高度"/>
+<StackPanel Grid.Row="2" Margin="0,4,0,0">
+<Grid Margin="0,0,0,3"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="8"/><ColumnDefinition/></Grid.ColumnDefinitions>
+<Button Name="ProofPrevLine" Grid.Column="0" HorizontalContentAlignment="Left" Padding="8,2" Margin="0" Background="#0F1926" Foreground="#8FA7C4" FontSize="11.5" ToolTip="点击跳转到上一句原文"/>
+<Button Name="ProofNextLine" Grid.Column="2" HorizontalContentAlignment="Left" Padding="8,2" Margin="0" Background="#0F1926" Foreground="#8FA7C4" FontSize="11.5" ToolTip="点击跳转到下一句原文"/>
+</Grid>
+<TextBox Name="ProofSource" IsReadOnly="True" Height="50" Margin="0,2,0,4" Padding="8,5" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" ToolTip="当前选中行原文（只读）"/>
+<Expander Name="DualCandExpander" Header="双候选并排对比（手动采纳 · Alt+1 采纳离线 / Alt+2 采纳在线）" IsExpanded="False" Margin="0,0,0,3" Padding="2">
 <StackPanel>
 <WrapPanel Margin="0,0,0,4" VerticalAlignment="Center">
 <Button Name="GenDualCand" Content="生成当前行双候选" Padding="10,4" Margin="0,2,8,2" Background="#246CB4" ToolTip="用离线 Argos 与当前在线引擎分别为选中行生成候选（不自动覆盖或锁定）"/>
@@ -242,26 +282,19 @@
 <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
 <DockPanel Grid.Column="0">
 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,2"><Button Name="AdoptOffline" DockPanel.Dock="Right" Content="采纳离线" Padding="8,2" Margin="4,0,0,0" Background="#137F70" IsEnabled="False"/><TextBlock VerticalAlignment="Center" Foreground="#9EDBFF" FontSize="12" Text="离线候选 (Argos)"/></DockPanel>
-<TextBox Name="CandOfflineText" IsReadOnly="True" Height="48" Margin="0,0,0,2" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+<TextBox Name="CandOfflineText" IsReadOnly="True" Height="46" Margin="0,0,0,2" Padding="6" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
 </DockPanel>
 <DockPanel Grid.Column="2">
 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,2"><Button Name="AdoptOnline" DockPanel.Dock="Right" Content="采纳在线" Padding="8,2" Margin="4,0,0,0" Background="#8A5A19" IsEnabled="False"/><TextBlock VerticalAlignment="Center" Foreground="#FFD59A" FontSize="12" Text="在线 / 已有候选"/></DockPanel>
-<TextBox Name="CandOnlineText" IsReadOnly="True" Height="48" Margin="0,0,0,2" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+<TextBox Name="CandOnlineText" IsReadOnly="True" Height="46" Margin="0,0,0,2" Padding="6" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
 </DockPanel>
 </Grid>
 </StackPanel>
 </Expander>
-<TextBox Name="ProofText" Height="74" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" ToolTip="编辑当前行译文，切换行或点「保存并下一条」自动保存"/>
-<WrapPanel><Button Name="ProofNext" Content="保存并下一条" ToolTip="保存修改并跳到下一行"/><Button Name="ProofLock" Content="锁定" ToolTip="锁定已确认译文，避免后续批量操作误改"/><Button Name="Undo" Content="撤销记录" ToolTip="回退当前未锁定行的上一次修改"/><Button Name="Check" Content="质量检查" ToolTip="筛选空译文、控制符不符、数字变化、疑似重复等异常行"/><Button Name="AuditSpeakers" Content="姓名核对" ToolTip="检查并按术语统一【角色名】标签"/><Button Name="AuditFonts" Content="字体预检" ToolTip="检查本机常用字体对工程字符是否缺字（不改游戏字体）"/><Button Name="SendFocusToQuick" Content="送至单句翻译" Background="#273B52" ToolTip="将当前行原文和译文填入「工程与翻译」的单句即时翻译框"/><Button Name="GoPackBtn" Content="前往 重打包验证 →" Background="#8A5A19"/></WrapPanel>
-</StackPanel>
-<DataGrid Name="ProofGrid" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single" HeadersVisibility="Column" RowHeight="32" Background="#142133">
-<DataGrid.Columns>
-<DataGridCheckBoxColumn Header="锁定" Binding="{Binding Locked}"/>
-<DataGridTextColumn Header="位置" Binding="{Binding Location}" Width="*"/>
-<DataGridTextColumn Header="角色" Binding="{Binding Role}" Width="80"/>
-<DataGridTextColumn Header="原文" Binding="{Binding Text}" Width="2*"/>
-<DataGridTextColumn Header="译文" Binding="{Binding Target}" Width="2*"/>
-</DataGrid.Columns></DataGrid>
+<DockPanel Margin="0,0,0,2"><TextBlock Name="ProofSaveState" DockPanel.Dock="Right" FontSize="11.5" Foreground="#82E6BE" VerticalAlignment="Center" Margin="8,0,0,0" Text=""/><TextBlock Name="ProofLintBar" FontSize="11.5" Foreground="#8CA9C7" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="未选中行"/></DockPanel>
+<TextBox Name="ProofText" Height="70" Margin="0,0,0,4" Padding="8,5" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" ToolTip="编辑当前行译文（Ctrl+Enter 保存并下一条 · Ctrl+L 锁定/解锁 · Alt+↑/↓ 切行）"/>
+<WrapPanel VerticalAlignment="Center"><Button Name="ProofNext" Content="保存并下一条" ToolTip="保存修改并跳到下一行（Ctrl+Enter）"/><Button Name="ProofLock" Content="锁定" ToolTip="锁定已确认译文，避免后续批量操作误改（Ctrl+L）"/><Button Name="Undo" Content="撤销记录" ToolTip="回退当前未锁定行的上一次修改"/><Button Name="Check" Content="质量检查" ToolTip="切换至筛选「控制符/质量异常」并更新计数"/><Button Name="AuditSpeakers" Content="姓名核对" ToolTip="检查并按术语统一【角色名】标签"/><Button Name="AuditFonts" Content="字体预检" ToolTip="检查本机常用字体对工程字符是否缺字（不改游戏字体）"/><Button Name="SendFocusToQuick" Content="送至单句翻译" Background="#273B52" ToolTip="将当前行原文和译文填入「工程与翻译」的单句即时翻译框"/><Button Name="GoPackBtn" Content="前往 重打包验证 →" Background="#8A5A19"/></WrapPanel>
+</StackPanel></Grid>
 </DockPanel>
 <DockPanel Name="PackPanel">
 <StackPanel DockPanel.Dock="Top">
@@ -374,7 +407,7 @@
 </StackPanel></Border>
 <Expander Name="EnginePkgExpander" Header="可选组件管理 · 离线语言包与 Python 在线翻译扩展"><StackPanel Margin="12,6,0,8">
 <TextBlock Name="ArgosStatus" Foreground="#DCEBFA" FontSize="12" Margin="0,0,0,6" TextWrapping="Wrap"/>
-<WrapPanel Margin="0,0,0,8"><Button Name="MtEn" Content="安装英中包"/><Button Name="MtJa" Content="安装日中包（含英中）"/><Button Name="MtRev" Content="安装中英/中日反向包" Background="#137F70"/></WrapPanel>
+<WrapPanel Margin="0,0,0,8"><Button Name="MtEn" Content="安装英中包"/><Button Name="MtJa" Content="安装日中包（含英中）"/><Button Name="MtRev" Content="安装中英/中日反向包" Background="#137F70"/><Button Name="RefreshEngineBtn" Content="刷新组件状态" Background="#273B52" ToolTip="外部安装脚本完成后点击刷新 Argos / Python 扩展检测结果"/></WrapPanel>
 <DockPanel Margin="0,4,0,4"><Button Name="InstallOnlineMt" DockPanel.Dock="Right" Content="安装在线翻译扩展" Background="#8A5A19"/><TextBlock Name="OnlineMtStatus" VerticalAlignment="Center" Foreground="#DCEBFA" FontSize="12" TextWrapping="Wrap"/></DockPanel>
 <StackPanel Name="OnlineMtSubPanel" Orientation="Horizontal" Margin="0,4,0,0" Visibility="Collapsed"><TextBlock VerticalAlignment="Center" Foreground="#9EDBFF" Margin="0,0,8,0" Text="Python 扩展子引擎"/><ComboBox Name="OnlineMtSub" Width="280"><ComboBoxItem>Google（易触发 429 限流）</ComboBoxItem><ComboBoxItem>MyMemory（稳定免密钥 · 推荐）</ComboBoxItem><ComboBoxItem>PONS（网页已改版 · 暂不可用）</ComboBoxItem><ComboBoxItem>Linguee（仅单词 / 短语词典）</ComboBoxItem><ComboBoxItem>LibreTranslate（需自建地址或 Key）</ComboBoxItem></ComboBox></StackPanel>
 </StackPanel></Expander>
@@ -395,5 +428,8 @@
 <TextBlock Text="每次启动的请求上限（0 为不限）"/><TextBox Name="Limit" Width="120" HorizontalAlignment="Left"/>
 </StackPanel></Expander>
 <TextBlock Name="Usage" Margin="0,6,0,6"/><TextBlock Text="测试会保存设置。在线引擎/API 发送短语测试，离线模式只调用本机 Argos 语言包。" Foreground="#B5C9E1" TextWrapping="Wrap"/>
-<StackPanel Orientation="Horizontal" Margin="0,4,0,0"><Button Name="Save" Content="保存设置"/><Button Name="Test" Content="保存并测试连接"/><Button Name="Adapters" Content="适配规则目录"/><Button Name="Glossary" Content="全局术语"/></StackPanel>
-</StackPanel></ScrollViewer></Grid></DockPanel></DockPanel></Window>
+<StackPanel Orientation="Horizontal" Margin="0,4,0,0" VerticalAlignment="Center"><Button Name="Save" Content="保存设置"/><Button Name="Test" Content="保存并测试连接"/><Button Name="Adapters" Content="适配规则目录"/><Button Name="Glossary" Content="全局术语"/><TextBlock Name="SettingsDirtyBadge" Visibility="Collapsed" Foreground="#FFD066" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0" Text="有未保存改动（Ctrl+S 保存）"/></StackPanel>
+</StackPanel></ScrollViewer>
+<Border Name="ToastHost" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,12,0" Padding="14,8" CornerRadius="6" Background="#E80C1522" BorderBrush="#52E0B4" BorderThickness="1.2" Panel.ZIndex="40"><TextBlock Name="ToastText" Foreground="#EEF5FF" FontSize="12.5" TextWrapping="Wrap" MaxWidth="360"/></Border>
+<Border Name="GlobalDropOverlay" Visibility="Collapsed" IsHitTestVisible="False" Background="#CC0C1522" BorderBrush="#5CD6F3" BorderThickness="2" CornerRadius="10" Margin="4" Panel.ZIndex="50"><StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"><TextBlock Text="松开以智能打开" FontSize="24" FontWeight="Bold" Foreground="#5CD6F3" HorizontalAlignment="Center"/><TextBlock Text=".exe 游戏 · .vnproj 工程 · .xp3 / .zip 归档 · .ks / .rpy / .txt 文本 · 文件夹智能发现" FontSize="13" Foreground="#DCEBFA" Margin="0,8,0,0" HorizontalAlignment="Center"/></StackPanel></Border>
+</Grid></DockPanel></DockPanel></Window>

@@ -41,6 +41,7 @@ public class GarSchemeDialog : Window {
   Foreground=new SolidColorBrush(Color.FromRgb(232,240,251));
   FontFamily=new FontFamily("Microsoft YaHei UI");FontSize=13;
   Closing+=delegate{closed=true;if(probeCts!=null){try{probeCts.Cancel();}catch{}}};
+  DevTheme.AttachEscClose(this);
 
   var root=new DockPanel{Margin=new Thickness(14)};
   var intro=new TextBlock{
@@ -56,7 +57,7 @@ public class GarSchemeDialog : Window {
   searchBox.Foreground=Brushes.White;searchBox.CaretBrush=Brushes.White;searchBox.BorderBrush=new SolidColorBrush(Color.FromRgb(53,75,100));
   filterRow.Children.Add(searchBox);
   filterRow.Children.Add(new TextBlock{Text="类型",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,6,0)});
-  filterBox.Width=240;filterBox.Background=new SolidColorBrush(Color.FromRgb(25,42,64));filterBox.Foreground=Brushes.White;
+  filterBox.Width=240;DevTheme.ApplyDarkCombo(filterBox);
   filterRow.Children.Add(filterBox);
   countText.VerticalAlignment=VerticalAlignment.Center;countText.Margin=new Thickness(12,0,0,0);
   countText.Foreground=new SolidColorBrush(Color.FromRgb(135,212,245));countText.FontSize=12;

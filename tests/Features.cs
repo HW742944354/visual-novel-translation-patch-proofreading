@@ -270,7 +270,7 @@ partial class App {
    Btn("SwapLang").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
    if(Get<System.Windows.Controls.ComboBox>("SrcLang").SelectedIndex!=1||Get<System.Windows.Controls.ComboBox>("DstLang").SelectedIndex!=0)return 73;
    if(Get<System.Windows.Controls.ComboBox>("Protocol").Items.Count!=10||Get<System.Windows.Controls.ComboBox>("FastEngine").Items.Count!=3)return 73;
-  }finally{p.Protocol=savedP8;p.SourceLang=savedS8;p.TargetLang=savedD8;SyncQuickSelectors();SetDirection(savedS8,savedD8);}
+  }finally{p.Protocol=savedP8;p.SourceLang=savedS8;p.TargetLang=savedD8;SyncQuickSelectors();SetDirection(savedS8,savedD8);ClearSettingsDirty();}
   // Verify v1.8.1 DeepSeek (Protocol=10) separation from OpenAI (Protocol=0) & DeepL/Libre secret isolation
   if(!IsLlmProtocol(10)||IsOfflineProtocol(10)||IsOnlineMtProtocol(10))return 74;
   var sep=new Profile{
@@ -967,7 +967,8 @@ partial class App {
   if(ic93==null||ic93.PixelWidth!=256||ic93.PixelHeight!=256||w.Icon==null)return 93;
   var bi93=w.FindName("BrandIcon") as System.Windows.Controls.Image;
   if(bi93==null||bi93.Source==null)return 93;
-  if(SplashWindow.DisplayVersion!="v2.0.1")return 93;
+  string ver93=(string)typeof(SplashWindow).GetField("DisplayVersion").GetValue(null);
+  if(ver93!="v2.0.2")return 93;
   var assocIc93=System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);
   if(assocIc93==null)return 93;
   assocIc93.Dispose();
@@ -990,6 +991,99 @@ partial class App {
    }
   }
   splash93.Close();
+  // Verify v2.1.0: developer UX shell, dark ComboBox/ToolTip/ContextMenu styles, non-destructive QuickTranslate,
+  // scoped batch replace + undo, live row lint, glossary validator, 150-file scope list, WorkflowWindow checkbox binding,
+  // LogBus history, and unsaved in-memory Review persistence.
+  if(w.TryFindResource(typeof(System.Windows.Controls.ComboBox))==null||w.TryFindResource(typeof(System.Windows.Controls.ToolTip))==null||w.TryFindResource(typeof(System.Windows.Controls.ContextMenu))==null)return 9401;
+  if(Get<System.Windows.Controls.ComboBox>("ProofFilter").Items.Count!=10)return 9402;
+  foreach(string uxName in new[]{"ContextBar","OpenProjectDirBtn","LogDrawerPanel","LogDrawerBox","CopyStatusBtn","ToggleLogDrawerBtn","ToastHost","GlobalDropOverlay","BatchProgressPanel","BatchProgressBar","BatchMetricsText","ProofSample5","UndoReplaceBatch","BatchLockSel","BatchUnlockSel","ProofPrevLine","ProofNextLine","ProofLintBar","ProofSaveState","UnpackPickDirBtn","UnpackPreviewBox","SettingsDirtyBadge","RefreshEngineBtn","QuickDirtyHint"}){
+   if(w.FindName(uxName)==null)return 9403;
+  }
+  // Input change keeps Output intact and shows dirty hint
+  lastTranslatedInput="hello";
+  Box("Input").Text="hello";Box("Output").Text="你好";
+  Box("Input").Text="hello ";
+  if(Box("Output").Text!="你好"||Get<System.Windows.Controls.TextBlock>("QuickDirtyHint").Visibility!=Visibility.Visible)return 9404;
+  Box("Input").Clear();Box("Output").Clear();lastTranslatedInput=null;
+  // Scoped batch replace + undo skips locked rows
+  var svCur94=current;string svPf94=projectFile;bool svPd94=projectDirty;
+  try{
+   var uxProj=new Extraction{Engine="ux-test"};
+   uxProj.FileEncodings["data\\scenario\\a.ks"]="cp932";
+   var r94a=new Segment{Location="data\\scenario\\a.ks:1.0",Role="Hero",Text="[r]Hello",Target="[r]你好旧词",Locked=false};
+   var r94b=new Segment{Location="data\\scenario\\a.ks:2.0",Role="Hero",Text="World",Target="旧词世界",Locked=true};
+   var r94c=new Segment{Location="data\\scenario\\a.ks:3.0",Role="Hero",Text="End",Target="旧词结束",Locked=false};
+   uxProj.Rows.Add(r94a);uxProj.Rows.Add(r94b);uxProj.Rows.Add(r94c);
+   batchReplaceUndo.Clear();
+   int rep94=ApplyBatchReplace(new[]{r94a,r94b},"旧词","新词",true);
+   if(rep94!=1||r94a.Target!="[r]你好新词"||r94b.Target!="旧词世界"||r94c.Target!="旧词结束")return 9405;
+   UndoLastBatchReplace();
+   if(r94a.Target!="[r]你好旧词"||r94b.Target!="旧词世界"||batchReplaceUndo.Count!=0)return 9406;
+   // Live row lint checks
+   current=uxProj;projectFile=null;
+   string lv94;
+   ComputeRowLint(r94a,"",out lv94);if(lv94!="Warn")return 9407;
+   ComputeRowLint(r94a,"你好",out lv94);if(lv94!="Err")return 9408;
+   ComputeRowLint(r94a,"[r]好[cmd]",out lv94);if(lv94!="Err")return 9409;
+   ComputeRowLint(r94a,"[r]这是测试",out lv94);if(lv94!="Err")return 9410;
+   ComputeRowLint(r94c,"終わり",out lv94);if(lv94!="Ok")return 9411;
+   // In-memory Review entry without SaveFileDialog + preserves ItemsSource across page switch
+   if(proof!=null)proof.ItemsSource=null;
+   Page(3,false);
+   if(proof==null||proof.Items.Count!=3)return 9412;
+   var srcRef94=proof.ItemsSource;
+   Page(0,false);
+   if(!Object.ReferenceEquals(proof.ItemsSource,srcRef94))return 9413;
+   Page(3,false);
+   if(!Object.ReferenceEquals(proof.ItemsSource,srcRef94))return 9414;
+   // Optional ProofPanel visual preview capture
+   if(Environment.GetEnvironmentVariable("VN_PREVIEW_PROOF")=="yes"){
+    var prOut=Environment.GetEnvironmentVariable("VN_PREVIEW_PROOF_PATH");
+    if(!String.IsNullOrEmpty(prOut)){
+     w.UpdateLayout();
+     var prRoot94=(FrameworkElement)w.Content;
+     prRoot94.Measure(new Size(1190,790));prRoot94.Arrange(new Rect(0,0,1190,790));prRoot94.UpdateLayout();
+     var prRtb=new System.Windows.Media.Imaging.RenderTargetBitmap(1190,790,96,96,System.Windows.Media.PixelFormats.Pbgra32);
+     prRtb.Render(prRoot94);
+     var prEnc=new System.Windows.Media.Imaging.PngBitmapEncoder();prEnc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(prRtb));
+     using(var prFs=File.Create(prOut))prEnc.Save(prFs);
+    }
+   }
+  }finally{current=svCur94;projectFile=svPf94;projectDirty=svPd94;batchReplaceUndo.Clear();if(proof!=null)proof.ItemsSource=null;Page(0,false);}
+  // Glossary line validator
+  int gv94,gb94,gd94;
+  ValidateTermsLines("Hero=主角\n#comment\nbadline\nHero=英雄\nYuma=悠马",out gv94,out gb94,out gd94);
+  if(gv94!=3||gb94!=1||gd94!=1)return 9415;
+  // 150-file scope list must NOT truncate at 90
+  var many94=new Extraction{Engine="many-files"};
+  for(int fi94=0;fi94<150;fi94++)many94.Rows.Add(new Segment{Location=String.Format("scenario\\s{0:D3}.ks:1.0",fi94),Text="hi",Target=""});
+  var scopes94=PatchWorkbench.CollectScopes(many94,null);
+  if(!scopes94.Exists(sc=>sc.Prefix=="scenario\\s149.ks"))return 9416;
+  // WorkflowReport version synced to SplashWindow.DisplayVersion & WorkflowWindow reads saved checkboxes
+  var wr94=new WorkflowReport();
+  if(wr94.Version!="2.0.2")return 9417;
+  // Verify B5 dark ComboBox XAML template instantiates cleanly + M16 log redaction
+  var testCb94=new System.Windows.Controls.ComboBox();testCb94.Items.Add("a");
+  DevTheme.ApplyDarkCombo(testCb94);
+  if(testCb94.Style==null||!testCb94.ApplyTemplate())return 9418;
+  if(RedactForLog("https://example.com/api?api_key=SECRET123").Contains("SECRET123"))return 9419;
+  if(RedactForLog("error Bearer mytoken123456").Contains("mytoken123456"))return 9420;
+  // Verify M14 truncated marker never matches Prefix=""
+  var over94=new Extraction{Engine="over"};
+  for(int oi94=0;oi94<2010;oi94++)over94.Rows.Add(new Segment{Location=String.Format("sc\\f{0:D4}.ks:1.0",oi94),Text="x",Target=""});
+  var overScopes94=PatchWorkbench.CollectScopes(over94,null);
+  if(!overScopes94.Exists(sc=>sc.Prefix=="__TRUNCATED__"))return 9421;
+  var wp94=new WorkflowGameProfile{CloseGame=false,RestoreAfterSuccess=false};
+  var ww94=new WorkflowWindow(w,wp94,null);
+  var closeF94=typeof(WorkflowWindow).GetField("closeChk",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+  var restF94=typeof(WorkflowWindow).GetField("restoreChk",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+  if(((System.Windows.Controls.CheckBox)closeF94.GetValue(ww94)).IsChecked==true||((System.Windows.Controls.CheckBox)restF94.GetValue(ww94)).IsChecked==true){ww94.Close();return 9422;}
+  ww94.Close();
+  // LogBus preserves error level & history count
+  PushLog("模拟严重错误：测试保留","Err");
+  if(lastStatusLevel!="Err"||logHistory.Count<1||logHistory[logHistory.Count-1].Level!="Err")return 9423;
+  if(!Get<System.Windows.Controls.Button>("ToggleLogDrawerBtn").Content.ToString().Contains(logHistory.Count.ToString()))return 9424;
+  PushLog("状态测试恢复","Ok");
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

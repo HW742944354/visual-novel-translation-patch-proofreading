@@ -84,7 +84,7 @@ partial class App {
  static T Get<T>(string name) where T:class {return (T)w.FindName(name);}
  static TextBox Box(string n){return Get<TextBox>(n);}
  static Button Btn(string n){return Get<Button>(n);}
- static void Say(string s){Get<TextBlock>("Status").Text=s;}
+ static void Say(string s){PushLog(s);}
  static ListBox titles;
  static bool Save(){
   try{
@@ -130,8 +130,16 @@ partial class App {
  static string[] nav={"Library","ExtractPage","ProjectPage","Review","PackPage","LivePage","Settings"};
  static string[] panels={"Games","ExtractionPanel","ProjectPanel","ProofPanel","PackPanel","LiveScroll","ConfigScroll"};
  static void Page(int n,bool promptSave=true){
-  if(n==3&&promptSave&&current!=null&&current.Rows.Count>0&&projectFile==null&&!Ready())return;
-  if(focus!=null){Flush();if(!Checkpoint())return;focus=null;proof.ItemsSource=null;grid.Items.Refresh();}
+  if(currentPage==6&&n!=6&&promptSave&&settingsDirty&&!ConfirmDiscardSettings())return;
+  if(focus!=null){
+   Flush();
+   if(projectFile!=null&&!Checkpoint())return;
+   if(currentPage==3&&proof!=null){savedProofSource=proof.ItemsSource;savedProofIndex=proof.SelectedIndex;savedProofOwner=current;}
+   focus=null;
+  }else if(currentPage==3&&n!=3&&proof!=null&&proof.ItemsSource!=null){
+   savedProofSource=proof.ItemsSource;savedProofIndex=proof.SelectedIndex;savedProofOwner=current;
+  }
+  currentPage=n;
   for(int i=0;i<nav.Length;i++){
    Get<FrameworkElement>(panels[i]).Visibility=i==n?Visibility.Visible:Visibility.Collapsed;
    Btn(nav[i]).Background=new System.Windows.Media.SolidColorBrush(i==n?System.Windows.Media.Color.FromRgb(31,78,119):System.Windows.Media.Color.FromRgb(12,21,34));
@@ -146,19 +154,35 @@ partial class App {
   }
   if(n==3){
    bool hasRows=current!=null&&current.Rows.Count>0;
-   bool canProof=hasRows&&projectFile!=null;
-   if(canProof)FilterProof();
-   else{
+   if(hasRows){
+    var dce=w.FindName("DualCandExpander") as Expander;if(dce!=null)dce.IsExpanded=dualCandPrefExpanded;
+    bool sameOwner=Object.ReferenceEquals(savedProofOwner,current);
+    if(!sameOwner){savedProofSource=null;savedProofIndex=-1;}
+    if(proof!=null&&proof.ItemsSource==null&&savedProofSource!=null){
+     proof.ItemsSource=savedProofSource;
+     if(savedProofIndex>=0&&savedProofIndex<proof.Items.Count)proof.SelectedIndex=savedProofIndex;
+     else if(proof.Items.Count>0)proof.SelectedIndex=0;
+     if(proof.SelectedItem!=null)proof.ScrollIntoView(proof.SelectedItem);
+     ShowProof();
+    }else if(proof!=null&&proof.ItemsSource==null||!sameOwner)FilterProof();
+    else if(proof!=null){
+     proof.Items.Refresh();
+     if(savedProofIndex>=0&&savedProofIndex<proof.Items.Count)proof.SelectedIndex=savedProofIndex;
+     else if(proof.SelectedIndex<0&&proof.Items.Count>0)proof.SelectedIndex=0;
+     ShowProof();
+    }
+   }else{
     if(proof!=null)proof.ItemsSource=null;
+    savedProofSource=null;savedProofIndex=-1;savedProofOwner=null;
     focus=null;ShowProof();
     var cnt=Get<TextBlock>("ProofCount");
-    if(cnt!=null)cnt.Text=hasRows?"工程尚未保存（先到「工程与翻译」保存）":"未加载工程";
+    if(cnt!=null)cnt.Text="未加载工程";
    }
    UpdateWorkflowBanner();
   }
   if(n==1||n==4){RefreshStagePanels();UpdateWorkflowBanner();}
-  if(n==6)RefreshEngineStatus();
-  Get<TextBlock>("Heading").Text=Btn(nav[n]).Tag.ToString();UpdateModelBadge();
+  if(n==6){RefreshEngineStatus();UpdateSettingsDirtyUi();}
+  Get<TextBlock>("Heading").Text=Btn(nav[n]).Tag.ToString();UpdateModelBadge();UpdateContextBar();
   string trHint=IsOfflineProtocol(p.Protocol)?("离线翻译 · Argos（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"）"):
    IsOnlineMtProtocol(p.Protocol)?("在线翻译引擎 · "+ProtocolShortLabel(p.Protocol)):
    p.Protocol==10?("缓存未命中时将发送至 DeepSeek · "+p.DsUrl+" · "+p.DsModel):
@@ -168,7 +192,7 @@ partial class App {
    "双击启动游戏。移出列表会保留历史时长，不删除游戏文件。",
    "本地归档浏览与解包：支持 XP3（含加密）/ZIP 等、GARbro 方案库与明文脚本搜索。",
    "统一管理工程、术语、范围自动批量翻译与单句即时翻译。"+trHint,
-   "切换行或关闭窗口时自动保存译文；支持 10 项筛选与双候选对比。",
+   (current!=null&&current.Rows.Count>0&&projectFile==null?"当前为未保存内存工程（Ctrl+S 保存到磁盘）；":"")+"支持 Ctrl+Enter 下一条 · Ctrl+L 锁定 · Alt+↑/↓ 切行 · Alt+1/2 采纳候选。",
    "建议先运行「全量预检（只读）」，再执行扁平 XP3 回读校验导出或明文还原验证。",
    "仅在开始监听后读取所选来源。",
    String.IsNullOrEmpty(curSec)?"当前通道尚未保存密钥":"当前通道已保存密钥"
@@ -201,14 +225,13 @@ partial class App {
   var brandIcon=w.FindName("BrandIcon") as Image;if(brandIcon!=null)brandIcon.Source=AppIconImage;
   titles=Get<ListBox>("Titles");
   foreach(int j in new[]{0,2,3,4,6}){int idx=j;Btn(nav[idx]).Click+=delegate{Page(idx);};}
-  SetupLive();SetupOverlay();SetupPatch();SetupWorkflowOrchestrator();SetupProof();SetupExtraction();SetupRenpy();SetupLibrary();SetupLauncher();SetupSettingsUi();SetupWorkflowWizard();SetupStageWorkbench();
+  SetupLive();SetupOverlay();SetupPatch();SetupWorkflowOrchestrator();SetupProof();SetupExtraction();SetupRenpy();SetupLibrary();SetupLauncher();SetupSettingsUi();SetupWorkflowWizard();SetupStageWorkbench();SetupDevUx();
   Btn("Save").Click+=delegate{Configure();};
   Get<PasswordBox>("Key").PasswordChanged+=delegate{if(Get<PasswordBox>("Key").Password.Length>0)Get<CheckBox>("ClearKey").IsChecked=false;};
   Btn("Test").Click+=async delegate{await Translate(true,false);};
   Btn("Go").Click+=async delegate{await Translate(false,false);};
   Btn("Manual").Click+=async delegate{await Translate(false,true);};
-  Box("Input").TextChanged+=delegate{Box("Output").Clear();};
-  w.Closing+=(s,e)=>{Flush();if(busy){stop=true;if(batchCancel!=null)batchCancel.Cancel();Say("等待当前请求结束后再退出。");e.Cancel=true;return;}if(!Checkpoint()){e.Cancel=true;return;}
+  w.Closing+=(s,e)=>{Flush();if(busy){stop=true;if(batchCancel!=null)batchCancel.Cancel();Say("等待当前请求结束后再退出。");e.Cancel=true;return;}if(!ConfirmUnsavedProject()){e.Cancel=true;return;}if(settingsDirty&&!ConfirmDiscardSettings()){e.Cancel=true;return;}
    if(running.Count>0)Tick();
    if(running.Count>0){
     if(MessageBox.Show("退出助手将停止计时，游戏继续运行。仍要退出吗？","VNTranslate",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){e.Cancel=true;return;}
