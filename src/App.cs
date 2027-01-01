@@ -181,6 +181,7 @@ partial class App {
    UpdateWorkflowBanner();
   }
   if(n==1||n==4){RefreshStagePanels();UpdateWorkflowBanner();}
+  if(n==5){UpdateLiveQuickWarn();UpdateLiveEditPauseBadge();}
   if(n==6){RefreshEngineStatus();UpdateSettingsDirtyUi();}
   Get<TextBlock>("Heading").Text=Btn(nav[n]).Tag.ToString();UpdateModelBadge();UpdateContextBar();
   string trHint=IsOfflineProtocol(p.Protocol)?("离线翻译 · Argos（"+Lang.PairLabel(p.SourceLang,p.TargetLang)+"）"):

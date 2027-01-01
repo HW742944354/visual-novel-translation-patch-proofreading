@@ -221,6 +221,7 @@ partial class App {
   else{
    if(!IsOfflineProtocol(p.Protocol)&&IsOfflineProtocol(oldProto))Offline.ReleaseIdle();
    if(p.Protocol!=9&&oldProto==9)OnlineMt.ReleaseIdle();
+   UpdateLiveQuickWarn();
   }
   UpdateModelBadge();
   Say("已快速切换："+ProtocolShortLabel(p.Protocol));

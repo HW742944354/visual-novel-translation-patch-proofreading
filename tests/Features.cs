@@ -968,7 +968,7 @@ partial class App {
   var bi93=w.FindName("BrandIcon") as System.Windows.Controls.Image;
   if(bi93==null||bi93.Source==null)return 93;
   string ver93=(string)typeof(SplashWindow).GetField("DisplayVersion").GetValue(null);
-  if(ver93!="v2.0.3")return 93;
+  if(ver93!="v2.0.4")return 93;
   var assocIc93=System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);
   if(assocIc93==null)return 93;
   assocIc93.Dispose();
@@ -1061,7 +1061,7 @@ partial class App {
   if(!scopes94.Exists(sc=>sc.Prefix=="scenario\\s149.ks"))return 9416;
   // WorkflowReport version synced to SplashWindow.DisplayVersion & WorkflowWindow reads saved checkboxes
   var wr94=new WorkflowReport();
-  if(wr94.Version!="2.0.3")return 9417;
+  if(wr94.Version!="2.0.4")return 9417;
   // Verify B5 dark ComboBox XAML template instantiates cleanly + M16 log redaction
   var testCb94=new System.Windows.Controls.ComboBox();testCb94.Items.Add("a");
   DevTheme.ApplyDarkCombo(testCb94);
@@ -1110,6 +1110,37 @@ partial class App {
   if(!badVer95)return 9508;
   bool badUrl95=false;try{ApplySanitizedConfigDict(new Profile(),new System.Collections.Generic.Dictionary<string,object>{{"version",1},{"url","http://evil.example.com/v1"}});}catch{badUrl95=true;}
   if(!badUrl95)return 9509;
+  // Verify v2.0.4 Module F: UI-only live status badges (missing-key warning, click-through badge, edit-pause badge)
+  foreach(string fName in new[]{"LiveQuickWarn","ClickThroughBadge","LiveEditPauseBadge"}){
+   if(w.FindName(fName)==null)return 9601;
+  }
+  int svProto96=p.Protocol;string svDsSec96=p.DsSecret;bool svCt96=p.OverlayClickThrough;
+  try{
+   p.Protocol=10;p.DsSecret="";UpdateLiveQuickWarn();
+   if(Get<System.Windows.Controls.TextBlock>("LiveQuickWarn").Visibility!=Visibility.Visible||!Get<System.Windows.Controls.TextBlock>("LiveQuickWarn").Text.Contains("DeepSeek"))return 9602;
+   p.DsSecret="DUMMY_DPAPI_MARKER";UpdateLiveQuickWarn();
+   if(Get<System.Windows.Controls.TextBlock>("LiveQuickWarn").Visibility!=Visibility.Collapsed)return 9603;
+   p.OverlayClickThrough=true;ApplyOverlayStyle();
+   if(((FrameworkElement)w.FindName("ClickThroughBadge")).Visibility!=Visibility.Visible)return 9604;
+   p.OverlayClickThrough=false;ApplyOverlayStyle();
+   if(((FrameworkElement)w.FindName("ClickThroughBadge")).Visibility!=Visibility.Collapsed)return 9605;
+   // Spoofed localhost host must NOT be treated as loopback; real loopback HTTP requires no key
+   string svUrl96=p.Url,svMod96=p.Model,svSec96=p.Secret,svDl96=p.DeepLSecret;
+   try{
+    p.Protocol=0;p.Url="http://localhost.example.com/v1";p.Model="m";p.Secret="";UpdateLiveQuickWarn();
+    if(Get<System.Windows.Controls.TextBlock>("LiveQuickWarn").Visibility!=Visibility.Visible)return 9606;
+    p.Url="http://127.0.0.1:11434/v1";p.Model="m";p.Secret="";UpdateLiveQuickWarn();
+    if(Get<System.Windows.Controls.TextBlock>("LiveQuickWarn").Visibility!=Visibility.Collapsed)return 9607;
+    p.Protocol=7;p.DeepLSecret="";UpdateLiveQuickWarn();
+    if(Get<System.Windows.Controls.TextBlock>("LiveQuickWarn").Visibility!=Visibility.Visible)return 9608;
+    p.Protocol=5;UpdateLiveQuickWarn();
+    if(Get<System.Windows.Controls.TextBlock>("LiveQuickWarn").Visibility!=Visibility.Collapsed)return 9609;
+    // HOOK mode suppresses OCR-only edit pause badge even if called directly
+    string svSp96=streamPath;streamPath="HOOK";UpdateLiveEditPauseBadge();
+    if(((FrameworkElement)w.FindName("LiveEditPauseBadge")).Visibility!=Visibility.Collapsed){streamPath=svSp96;return 9610;}
+    streamPath=svSp96;
+   }finally{p.Url=svUrl96;p.Model=svMod96;p.Secret=svSec96;p.DeepLSecret=svDl96;}
+  }finally{p.Protocol=svProto96;p.DsSecret=svDsSec96;p.OverlayClickThrough=svCt96;ApplyOverlayStyle();UpdateLiveQuickWarn();}
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

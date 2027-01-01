@@ -196,8 +196,44 @@ partial class App {
   paused=!paused;lastSig=null;lastOcrSig=null;stableTicks=0;movingTicks=0;candidate=null;candidateConf=0;
   if(paused){CancelLiveRequest();CancelSpeakerRequest();}
   Btn("PauseWatch").Content=paused?"继续监听":"暂停监听";
+  UpdateLiveEditPauseBadge();
   LiveStatus(paused?"已暂停监听（不抓图、不请求模型）":"继续监听 · 等待对白…");
   UpdateModelBadge();
+ }
+ static void UpdateLiveQuickWarn(){
+  if(w==null)return;
+  var lbl=w.FindName("LiveQuickWarn") as TextBlock;
+  if(lbl==null)return;
+  string msg="";
+  bool isErr=false;
+  if(IsOfflineProtocol(p.Protocol)){
+   string r=Offline.CheckRouteReady(p.SourceLang,p.TargetLang);
+   if(!String.IsNullOrEmpty(r)){msg="⚠ "+r;isErr=true;}
+  }else if(p.Protocol==9&&!OnlineMt.PyInstalled){
+   msg="⚠ Python 在线扩展未安装（请到「翻译设置」安装）";isErr=true;
+  }else if(p.Protocol==7&&String.IsNullOrWhiteSpace(p.DeepLSecret)){
+   msg="⚠ DeepL 尚未保存 Auth Key";
+  }else if(p.Protocol==10&&String.IsNullOrWhiteSpace(p.DsSecret)){
+   msg="⚠ DeepSeek 独立通道尚未保存 API Key";
+  }else if(p.Protocol==1||p.Protocol==2){
+   if(String.IsNullOrWhiteSpace(p.Secret)){msg="⚠ 当前在线 API 尚未保存密钥";}
+  }else if(p.Protocol==0){
+   string u=(p.Url??"").Trim();
+   Uri parsed;
+   bool local=Uri.TryCreate(u,UriKind.Absolute,out parsed)&&parsed.IsLoopback;
+   if(String.IsNullOrWhiteSpace(u)||String.IsNullOrWhiteSpace(p.Model)){msg="⚠ 尚未配置服务地址或模型名称";}
+   else if(!local&&String.IsNullOrWhiteSpace(p.Secret)){msg="⚠ 当前云端服务尚未保存密钥";}
+  }
+  lbl.Text=msg;
+  lbl.Foreground=isErr?DevTheme.Rgb(255,130,130):DevTheme.Rgb(255,208,102);
+  lbl.Visibility=msg.Length>0?Visibility.Visible:Visibility.Collapsed;
+ }
+ static void UpdateLiveEditPauseBadge(){
+  if(w==null)return;
+  var badge=w.FindName("LiveEditPauseBadge") as TextBlock;
+  if(badge==null)return;
+  bool focused=Box("LiveTarget").IsKeyboardFocused||Box("LiveSource").IsKeyboardFocused;
+  badge.Visibility=(IsListening&&!IsHookMode&&!paused&&focused)?Visibility.Visible:Visibility.Collapsed;
  }
  static void HotSwitchLiveProfile(){
   CancelLiveRequest();CancelSpeakerRequest();
@@ -205,6 +241,7 @@ partial class App {
   if(!IsOfflineProtocol(p.Protocol))Offline.ReleaseIdle();
   if(p.Protocol!=9)OnlineMt.ReleaseIdle();
   SyncQuickSelectors();
+  UpdateLiveQuickWarn();
   if(!IsListening){
    liveProfile=null;
    return;
@@ -239,6 +276,7 @@ partial class App {
   watcher.Stop();epoch++;last="";recentLines.Clear();ResetSpeaker();
   Btn("Watch").Content="开始监听";
   Btn("PauseWatch").IsEnabled=false;Btn("PauseWatch").Content="暂停监听";
+  UpdateLiveEditPauseBadge();
   UpdateModelBadge();
   LiveStatus("已停止");
  }
@@ -432,6 +470,7 @@ partial class App {
   if(IsHookMode)hookListening=true;else watcher.Start();
   Btn("Watch").Content="停止监听";
   Btn("PauseWatch").IsEnabled=true;Btn("PauseWatch").Content="暂停监听";
+  UpdateLiveEditPauseBadge();
   UpdateModelBadge();
   LiveStatus(IsHookMode?"HOOK 监听中 · 等待正文线程…":"等待对白…");if(overlay==null&&streamPath!="OCR")Floating();
  }
@@ -471,6 +510,11 @@ partial class App {
   Get<CheckBox>("Dual").Click+=delegate{Display();};
   Get<CheckBox>("SkipLiveConfirm").IsChecked=p.SkipLiveConfirm;
   Get<CheckBox>("SkipLiveConfirm").Click+=delegate{p.SkipLiveConfirm=Get<CheckBox>("SkipLiveConfirm").IsChecked==true;Save();};
+  Box("LiveSource").GotKeyboardFocus+=delegate{UpdateLiveEditPauseBadge();};
+  Box("LiveSource").LostKeyboardFocus+=delegate{UpdateLiveEditPauseBadge();};
+  Box("LiveTarget").GotKeyboardFocus+=delegate{UpdateLiveEditPauseBadge();};
+  Box("LiveTarget").LostKeyboardFocus+=delegate{UpdateLiveEditPauseBadge();};
+  UpdateLiveQuickWarn();
   Btn("Correct").Click+=delegate{
    if(fetching){LiveStatus("请等待当前请求结束后再保存纠错。");return;}
    if(liveProfile==null||(IsBound&&session==null)){LiveStatus("请先开始监听或翻译一句，再保存纠错。");return;}

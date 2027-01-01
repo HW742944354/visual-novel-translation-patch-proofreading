@@ -140,6 +140,8 @@ partial class App {
   if(Get<TextBlock>("FontValue")!=null)Get<TextBlock>("FontValue").Text=((int)Math.Round(p.OverlayFontSize)).ToString();
   if(Get<Slider>("OverlayAlpha")!=null&&Math.Abs(Get<Slider>("OverlayAlpha").Value-p.OverlayOpacity)>0.005)Get<Slider>("OverlayAlpha").Value=p.OverlayOpacity;
   if(Get<CheckBox>("ClickThrough")!=null)Get<CheckBox>("ClickThrough").IsChecked=p.OverlayClickThrough;
+  var ctBadge=w!=null?w.FindName("ClickThroughBadge") as FrameworkElement:null;
+  if(ctBadge!=null)ctBadge.Visibility=p.OverlayClickThrough?Visibility.Visible:Visibility.Collapsed;
   if(Get<CheckBox>("AutoFont")!=null)Get<CheckBox>("AutoFont").IsChecked=p.OverlayAutoFont;
   byte alpha=(byte)Math.Max(0,Math.Min(255,(int)Math.Round(p.OverlayOpacity*255)));
   var tv=p.OverlayClickThrough?Visibility.Collapsed:Visibility.Visible;
@@ -189,6 +191,7 @@ partial class App {
   p.OverlayClickThrough=!p.OverlayClickThrough;
   ApplyOverlayStyle();Save();
   LiveStatus(p.OverlayClickThrough?"字幕已开启鼠标穿透（Alt+L 恢复拖动与缩放）":"字幕已关闭鼠标穿透（可拖动、边缘缩放或双击切双语）");
+  if(p.OverlayClickThrough)ShowToast("字幕已开启鼠标穿透 · 按 Alt+L 恢复拖动与缩放","Warn");
  }
  static void ToggleDual(){
   var dual=Get<CheckBox>("Dual");
