@@ -1,21 +1,39 @@
-﻿# 视觉小说翻译,补丁及校对整合软件开发
+# VNTranslate · 视觉小说翻译、补丁与校对工作台
 
-VNTranslate 2.0.0（正式里程碑 · 2027-01-01 用户确认后发布；经 Antigravity / Codex 两份独立只读审查并完成 27 项整改；8 套回归与安装/便携包验证通过；Saku 全流程自动任务实测通过（测试副本 → 生成补丁 → 实机读档 OCR → 自动还原）；读档确认框乱码已修复）· Windows 10/11 x64，.NET Framework 4.8.1，Windows SQLite、**四模块补丁工作流（内容解包与文本搜索 / 工程制作与自动翻译 / 人工校对工作台 / 重打包与还原验证，内置归档浏览器（XP3 加密 / GARbro 通用归档与方案库）与 BlueKiri 文本工具）** + **独立实时翻译（OCR / Textractor HOOK）** + **翻译设置** + **游戏库**。
+**当前版本：`v2.0.0` 正式里程碑（2027-01-01）** · Windows 10/11 x64 · .NET Framework 4.8.1 · Windows SQLite
+
+VNTranslate 是一套面向视觉小说汉化的 Windows 桌面工作台：从文本提取、工程制作、批量翻译、人工校对，到补丁生成、安装 / 还原确认，再到实机自动验收，放在同一条工作流内；内置归档浏览器（XP3 加密 / GARbro 通用归档与方案库）、BlueKiri 文本工具、游戏库，以及 OCR / Textractor HOOK 实时翻译与 9 类翻译引擎通道。
 
 ## 从这里开始
 
 [三方分工与实机验收](docs/ACCEPTANCE.md) · [实机抽查](docs/SURVEY.md) · [快速上手](docs/START.md) · [阶段能力和限制](docs/ROADMAP-2.md) · [第三方组件与许可](docs/THIRD_PARTY_NOTICES.md)
 
-已合入可选本机离线翻译、脚本回填、双候选校对、字幕补丁与任务折叠界面等阶段代码，（2026-12-30 曾统一留在 `v1.9.x` 逐项复核；2027-01-01 已按用户明确同意进入 `v2.0.0` 正式里程碑。）**请安装至 `%LOCALAPPDATA%\Programs\VNTranslate` 或解压便携包至普通目录运行，勿直接在带低完整性沙盒标签的仓库 `dist\` 目录双击启动。** 在线服务和离线模型分别配置。《Saku Saku》除实时字幕外，v1.9.9 起还支持由 `data\scenario\*.txt` 明文剧本提取、全量翻译并生成 `.vnpatch`；v1.9.10 起安装时自动生成 Cx 加密 `patch2.xp3` 覆盖包，已在独立副本读档实机显示中文；v1.9.11 起「重打包与还原验证」新增「全自动验收（Saku）…」，可一键隔离测试、启动读档并 OCR 验证中文；v1.9.12 修好读档二次确认框乱码并新增「全流程自动任务（Saku）…」（测试副本 → 生成 `.vnpatch` → 实机 OCR 验收 → 自动还原，报告落盘）。
+## v2.0.0 更新摘要（2027-01-01）
+
+- **读档二次确认框乱码修复**：`patch2.xp3` 合并 `dialog.func` / `dialog.csv`，并恢复 `custom.tjs` 的 `yesnoMatch` 部分匹配；读档时会正确显示「剧本标签位置发生变化。是否仍要继续读取？」等中文提示。
+- **Saku 全流程自动任务**：`重打包与还原验证 → 全流程自动任务（Saku）…` 串联预检 → 隔离测试副本 → 由 `.vnproj` 生成并校验 `.vnpatch` → Cx `patch2.xp3` 安装 → 启动、读档并 OCR 验证中文 → 关闭并还原。报告写入 `%LOCALAPPDATA%\VNTranslate\workflow\reports\`。
+- **自动验收增强**：确认框截图（`confirm.png` / `confirm2.png`）、最终对话截图 `dialogue.png` 与 OCR 指标落盘到 `auto-verify\reports\`。
+- **独立只读审查整改**：Antigravity / Codex 共 35 项意见去重为 27 个处理项（29 个仓库文件），涵盖测试副本保护、GARbro 路径与参数校验、Setup 回滚、Saku Cx 状态校验、Live / XP3 / RapidOcr / Workbook 加固等。
+- **实测**：`scripts/build.ps1`、`TestLauncher`（断言 1–92）、8 套回归、`scripts/package.ps1` 通过；完整 Saku 自动任务在 `...\workflow\reports\20270101-060853` 通过，OCR 汉字 8/11（72.7%），`Installed/Restored/GameClosed=True`。
+- **兼容性提示**：从 v2.0.0 起，外部工具路径环境变量仅在 `VNTRANSLATE_ALLOW_EXTERNAL_TOOLS=1` 时生效；默认只使用随包 `runtime\`。
+
+## 下载与安装
+
+发布产物位于 `dist\`（校验值见 [dist/SHA256SUMS.txt](dist/SHA256SUMS.txt) 与 [CHANGELOG.md](CHANGELOG.md) 的 v2.0.0 段）：
+
+| 文件 | 大小 | SHA256 |
+| --- | ---: | --- |
+| `VNTranslate-Setup.exe` | 29,163,520 B | `B681DE589D9F9BBF3F56BE7C7E395F3253BF6FBBB31D0E5F56D604517A8866C0` |
+| `VNTranslate-Portable.zip` | 28,728,097 B | `3487D17DACD8623B610E95E02BB4B451706203D1D92D8985F7112CCFDF862068` |
+| `VNTranslate.exe` | 718,336 B | `4BFE46B440470D96BDB5254419CF37588284C8595870EE1E5D3DAC503ED4EF52` |
+
+**安装 / 升级**：关闭旧版本 → 运行 `VNTranslate-Setup.exe` 选择「是」，安装到 `%LOCALAPPDATA%\Programs\VNTranslate`；再次运行同版本安装包选「否」可卸载（保留用户数据）。便携包请解压到普通目录运行，不要直接在带低完整性沙盒标签的仓库 `dist\` 目录双击启动。v1.9.8 起安装版与便携包都随附 `runtime\`（GARbro、garbro-bridge、krkrxp3；v1.9.10 起含 `garbro_cx_repack.exe`），请保持与主程序相对位置；覆盖升级请完整保留 `runtime\`。发布文件未签名，请核对 SHA256。
 
 ## 版本规则（重要原则，全体协作者必须遵守）
 - **大版本（`vX.0.0`）**：严格按实际工程完整里程碑定义。`v2.0.0` 需同时跑通「实时翻译一部完整游戏」与「制作并验证一款真实游戏的完整汉化补丁」，并经三方复核及**用户明确同意**。**未达成前禁止打 `v2.0.0` 标签，也禁止提前使用 `2.0.0-preview.N` / `alpha` / `beta` / `rc` / `2.x` 等预发布号**（历史 `2.0.0-preview.1~4` 仅作归档，后续回到 `v1.x.y`）。
 - **小版本（`vX.Y.0`）**：阶段功能改进（一个完整子阶段能力模块并跑通对应验证，不得跳过验证连续跃升）。
 - **次版本（`vX.Y.Z`）**：阶段功能的逐步实现、集成调试、实机校准与 Bug 修复（如 `v1.4.1`、`v1.6.2`、`v1.9.1`）。
 详见 [AGENTS.md](AGENTS.md) 与 [CHANGELOG.md](CHANGELOG.md)。
-
-## 启动
-直接运行 dist/VNTranslate.exe，或解压 VNTranslate-Portable.zip。安装版运行 VNTranslate-Setup.exe，选择“是”安装至当前用户的 Programs 目录并创建开始菜单快捷方式。再次运行同版本安装包选择“否”可卸载，保留用户数据。**v1.9.8 起安装版与便携包都随附 `runtime\` 目录（GARbro、garbro-bridge、krkrxp3；v1.9.10 起 `garbro-bridge` 还含 `garbro_cx_repack.exe`）**，请保持它与 VNTranslate.exe 的相对位置，不要单独移走或删除；若覆盖升级旧目录，请先关闭旧版本并完整覆盖（含 runtime）。发布文件未签名，SHA256SUMS.txt 可用于核对下载完整性。关闭旧版本后再更新。v2.0.0 三个发布包的大小、SHA256 与验证记录见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) 与 `dist/SHA256SUMS.txt`。
 
 ## 1.2 – 1.6 新增功能
 - **可选 HOOK 文本钩子模式（v1.6.0 · 方案 A，治本推荐）**：接入官方 `Artikash/Textractor v5.2.0`（`scripts/install-hook.ps1` 自动校验 SHA256 安装至 `%LOCALAPPDATA%\VNTranslate\hook\`，不破解/不修改 `.xp3` 游戏文件）。自动识别目标 EXE 位宽（`x86` / `x64`），使用无 BOM UTF-16LE 管道驱动 `TextractorCLI.exe`，过滤 `Console`/`Clipboard` 杂音线程；提供「选择 HOOK 线程」弹窗与手动 `HookCode` 注入，支持按游戏记忆 **正文线程 + 姓名线程**，零截断、零 OCR 符号误差、`<1 ms` 抓取。若杀毒软件误报钩子 DLL，请将组件目录加入信任。
@@ -72,7 +90,7 @@ VNTranslate 2.0.0（正式里程碑 · 2027-01-01 用户确认后发布；经 An
 - **XP3 加密方式**：右侧「XP3 加密方式（预览 / 解包 / 重打包共用）」可选 `none` / `neko_vol0` / `neko_vol0_steam` / `neko_vol1` / `neko_vol1_steam`。预览、解包选中/全部、重复执行的「批量解包 XP3…」，以及「打包当前文件夹为 XP3…」的加密选项，均沿用当前选择。`none` 下遇到加密条目，预览会提示选择方案，解包会跳过加密条目并在汇总中列出，批量解包含加密条目的包会整包跳过并提示；未知方案请使用 GARbro 方案库。
 - **GARbro 方案库**：先在归档浏览器打开一个 XP3，再点顶栏「GARbro 方案库」。可搜索、按加密类型或「全部类型 / 全部加密方案 / 仅无加密方案」筛选，查看方案的加密类型、游戏与方案标题；「自动试探当前列表」对当前可见列表的前 240 个方案调用 `garbro_bridge attempt` 自动试探，可随时取消。选定或试探出方案后，可选择「解包右侧选中项」「解包整个归档」，或仅选定方案。
 - **GARbro 通用归档**：XP3 / ZIP 优先使用内置解析（任一内置解析失败且运行时可用时回退 GARbro），7z / rar 等 GARbro 支持的格式直接通过 GARbro 浏览索引、预览与解包（选中或全部）。其他归档请用「选择归档…」的「所有文件（GARbro 自动识别）」打开。
-- **运行时**：发布包的 `runtime\` 含 `GARbro`（`GameRes.dll`、`GameData\Formats.dat`）、`garbro-bridge\garbro_bridge.exe`、`krkrxp3\krkrxp3.exe`；`dist\runtime\` 为开发目录下的同一套位置。缺少 GARbro 时，GARbro 通用归档与方案库不可用，标准 XP3 / ZIP 内置浏览与 `none` 打包不受影响；缺少 krkrxp3 时加密重打包不可用。也可用环境变量 `VNTRANSLATE_GARBRO_DIR`、`VNTRANSLATE_GARBRO_BRIDGE`、`VNTRANSLATE_KRKRXP3` 指定外部路径。GARbro 的许可与来源见 [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md)，发布包随附其 LICENSE。
+- **运行时**：发布包的 `runtime\` 含 `GARbro`（`GameRes.dll`、`GameData\Formats.dat`）、`garbro-bridge\garbro_bridge.exe`、`krkrxp3\krkrxp3.exe`；`dist\runtime\` 为开发目录下的同一套位置。缺少 GARbro 时，GARbro 通用归档与方案库不可用，标准 XP3 / ZIP 内置浏览与 `none` 打包不受影响；缺少 krkrxp3 时加密重打包不可用。v2.0.0 起，若需用环境变量 `VNTRANSLATE_GARBRO_DIR`、`VNTRANSLATE_GARBRO_BRIDGE`、`VNTRANSLATE_KRKRXP3` 指定外部路径，必须同时设置 `VNTRANSLATE_ALLOW_EXTERNAL_TOOLS=1`；默认只使用随包 runtime。GARbro 的许可与来源见 [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md)，发布包随附其 LICENSE。
 
 ## Saku Saku 剧情文本补丁（v1.9.10）
 
