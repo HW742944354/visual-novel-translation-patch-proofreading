@@ -1,7 +1,25 @@
-> [!CAUTION]
-> **历史版本规则（2026-12-30；2027-01-01 已按用户明确同意进入 v2.0.0）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**（2027-01-01 用户 m14213 已明确同意，依此进入 `v2.0.0`）；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
+> [!NOTE]
+> **版本状态说明（2027-01-01 同步）**：2026-12-30 曾因提前跳号退回 `v1.7.1`；2027-01-01 经用户 m14213 明确同意正式进入 **`v2.0.0`**，其后依序推进 `v2.0.1 → v2.0.2 → v2.0.3 → v2.0.4 → v2.0.5`（各版本均已独立打标入库）。晋升 **`v2.1.0`** 仍待用户拍板确认。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅作归档保留。
 
-# 当前基线 v2.0.1 · longlong/saku-flow
+# 当前基线 v2.0.5 · longlong/saku-flow & main
+
+## 2027-01-01 16:33 猫猫完成 `v2.0.5` 打包、本机原子部署与逐版本 Git 同步
+
+- **逐版本标签链（不改写历史）**：
+  - `d38ad81` (`v2.0.1`) — `MITNC-1.0` 协议、方案 C-v2 图标与启动动画
+  - `eb7cc92` (`v2.0.2`) — 模块 A–D（开发者主题、日志抽屉、上下文栏、术语编辑器、批翻进度/ETA、校对范围查找替换/撤销/实时行检查）+ 首轮龙龙审查修复（`22 files, +1,283/-150`）
+  - `d5d7f1f` (`v2.0.3`) — 模块 E（`ArchiveWorkshop` / `BlueKiri` / 正序 `PackLog` / 无密钥配置导出导入）+ 第二轮龙龙审查修复（`10 files, +299/-45`）
+  - `9f52fb3` (`v2.0.4`) — 模块 F（实时页纯 UI 徽章，零改动 OCR/HOOK/MT）+ 第三轮龙龙审查修复（`8 files, +88/-8`）
+  - `bb409f5` (`v2.0.5`) — 独立收口修复：B1/B2/H-01/M-01 未保存工程保护与延迟清脏、B-01 `FilterProof(false)` 防回写 Undo/批翻、H1/H-02/H-03 异步提取互斥与保留旧工程、H2/H3/H-04/M-02 脱敏与配置导入回滚隔离、`ArchiveWorkshop` 忙碌导航锁、`PackLog` 超长单行截断提示与子窗 `Esc` 绑定（`17 files, +286/-105`）
+- **审查与测试**：龙龙（`gpt-6.3-astra`）三轮只读复审终审结论 **`✅ 可提交 v2.0.5`**；`/warnaserror+` 零警告、`DIFF_CHECK=0`、`SECRET_HITS=0`；`TestLauncher`（含加固断言 `9701–9708`）、`TestExtraction`、`TestApi`、`TestOffline`、`TestPatchRoundtrip`、`TestOcrSuite`（RapidOCR 11/11）、`TestMainline`（100% + rollback）通过。
+- **发布与部署（`scripts/package.ps1` `PASS`）**：
+  - `dist\VNTranslate.exe`：`977,408 B` | `7032344255C9FC18FBAF71004F53CBC35907E9D99DB73F2393DFCAC33C6ED54E`
+  - `dist\VNTranslate-Setup.exe`：`29,524,480 B` | `FE4CD859A7E888ABBD489927B990AC3927FA9BDB1E4482774768117471BC5CFC`
+  - `dist\VNTranslate-Portable.zip`：`28,931,781 B` | `20F61CE0CE5CB453DB0138E2A1FF69031EDB3E66E971230AFF1ACB9B4D668265`
+  - 已原子部署至 `%LOCALAPPDATA%\Programs\VNTranslate\`（含完整 `runtime\` 与开始菜单快捷方式），校验哈希一致并启动。
+- **后续**：`v2.1.0` 仍保持暂缓，待用户实际体验 `v2.0.5` 并确认后再推进。
+
+# 上一基线 v2.0.1 · longlong/saku-flow
 
 ## 2027-01-01 14:21 猫猫完成 `v2.0.1`（MITNC-1.0 协议 · 方案 C-v2 图标 · 配套启动动画）
 

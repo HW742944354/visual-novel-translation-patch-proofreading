@@ -1,9 +1,38 @@
 # 变更日志（CHANGELOG）与版本规范
 
-> [!CAUTION]
-> **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
+> [!NOTE]
+> **版本规范现行口径（2027-01-01 同步）**：`2.0.0-preview.1`–`2.0.0-preview.4` 为 2026-12-30 之前的历史提前跳号记录（仅作归档，不改写 Git 历史）。2027-01-01 经用户 m14213 明确同意正式进入 `v2.0.0`，其后依次按次版本推进 `v2.0.1 → v2.0.2 → v2.0.3 → v2.0.4 → v2.0.5`；晋升 **`v2.1.0`** 仍须经阶段审查收口并由用户拍板。
 
-## `v2.0.1`（当前 · 协议切换 `MITNC-1.0`、方案 C-v2 图标与配套启动动画）
+## `v2.0.5`（当前 · 独立审查全面收口、数据保护与脱敏加固 · `bb409f5`）
+
+- **未保存工程与脏标记（B1 / B2 / H-01 / M-01）**：`ExtractPage`、`ScriptDiscovery`、`WorkflowWizard`、`PatchWorkbench` 全部统一走 `ConfirmUnsavedProject()`；抽取 `OpenProjectInteractive(bool skipUnsavedConfirm)` 与 `ImportPatchWorkbench(bool skipUnsavedConfirm)` 消除向导重复弹窗；选择「否 / 取消」保留 `projectDirty=true`，仅在新工程成功接管或存盘（`Batch` / `Transcript` / `WorkflowWizard` / `PatchWorkbench`）时清除；`Ready()` 首次保存失败回滚 `projectFile`。
+- **校对筛选刷新防回写（龙龙首轮抓出 B-01）**：`FilterProof(bool flushEditor=true)` 与 `RefreshProofViewAfterMutation()` 改用 `FilterProof(false)`，避免 Undo / 批翻修改模型后被旧编辑框文本写回；补齐 `Batch.cs` 收尾、`ProofLock` 与 `Undo` 刷新。
+- **异步提取互斥与原子提交（H1 / H-02 / H-03）**：`Extract()` 在 `try/finally` 内置 `busy=true` 并复用 `SetBatchControlsEnabled(false/true)`，禁用 `Scan` / `Batch` / `ProofBatch` / `SaveProject` 与全部工作流导航按钮；在 `finally` 恢复 `Export` 与 `ShowProof()`。读取异常、零对白且有错误或零对白且已有旧工程时保留原工程与脏标记。
+- **脱敏与配置导入事务（H2 / H3 / H-04 / M-02）**：`RedactForLog` 覆盖 `user:pass@`、`?query`、独立 `#fragment`、`#token=`、`Bearer%20` 与含 `+/=` 的 `Bearer` / `sk-` 令牌；`SanitizeConfigUrl` 使用 `UriBuilder` 剔除凭据/参数并拒导出公网 HTTP 及 `/api_key/`、`/token/`、`/secret/`、`/key/` 路径；导入变更已有 DPAPI 密钥槽位 URL 前弹窗确认；`App.Save()` 将 `Say()` 移出磁盘写入 `try` 块并单独捕获异常，配合外层 `committed` 标志防止磁盘已提交后误回滚内存配置。
+- **体验细节清理（M-03 / M-04 / M-05）**：`ArchiveWorkshop` 忙碌态禁用盘符、地址栏、前进/后退/上级/主目录/转到并拦截外部打开，重打包窗口 `Esc` 排除 `ComboBoxItem`；`PackLog` 优化超长单行截断提示并保留尾部；补齐 `HookEngine`、`WorkflowWizard`、`Batch.EditText` 的 `Esc` 关闭（`EditText` 同步深色风格）。
+- **验证与发布（2027-01-01，`17 files, +286/-105`）**：经龙龙（`gpt-6.3-astra`）三轮只读复审签字 **`✅ 可提交 v2.0.5`**；`/warnaserror+` 零警告、`DIFF_CHECK=0`、`SECRET_HITS=0`；`TestLauncher`（含加固断言 `9701–9708`、真实 `Undo` 点击与精确脱敏断言）、`TestExtraction`、`TestApi`、`TestOffline`、`TestPatchRoundtrip`、`TestOcrSuite`（RapidOCR 11/11）、`TestMainline`（100% + rollback）全绿；`scripts/package.ps1` `PASS: install, shortcut, hash, uninstall, portable ZIP`：
+  - `dist\VNTranslate.exe`：`977,408 B` | `7032344255C9FC18FBAF71004F53CBC35907E9D99DB73F2393DFCAC33C6ED54E`
+  - `dist\VNTranslate-Setup.exe`：`29,524,480 B` | `FE4CD859A7E888ABBD489927B990AC3927FA9BDB1E4482774768117471BC5CFC`
+  - `dist\VNTranslate-Portable.zip`：`28,931,781 B` | `20F61CE0CE5CB453DB0138E2A1FF69031EDB3E66E971230AFF1ACB9B4D668265`
+
+## `v2.0.4`（模块 F · 实时页纯 UI 状态徽章 · `9f52fb3`）
+
+- **纯 UI 提示（零改动 OCR / HOOK / MT 核心管线）**：新增 `LiveQuickWarn`（`Uri.TryCreate` + `IsLoopback` 校验，闲置态热切刷新）、`ClickThroughBadge` 与提示 Toast、`LiveEditPauseBadge`（HOOK 模式自动抑制，联动暂停/停止/启动与焦点事件）。
+- **验证（`8 files, +88/-8`）**：经龙龙第三轮只读审查整改后通过；新增断言 `9601–9610`（含伪 `localhost.example.com` 负向测试、DeepL / Google / HOOK 抑制）；`scripts/package.ps1` 与 8 套回归全绿；`SECRET_HITS=0`。
+
+## `v2.0.3`（模块 E · 归档浏览器 / BlueKiri / 打包日志 / 无密钥配置导入导出 · `d5d7f1f`）
+
+- **`ArchiveWorkshop` 与 `BlueKiriTools`**：双击/回车打开（单击不自动加载）、盘符下拉、前进/后退历史、拖入与 `Esc` 保护、重打包浏览按钮且默认 `save-timestamps=false`、解包有写入才提示进入智能发现；`BlueKiri` 支持拖入路径、输出自动推导与清空下游路径、移除多余成功弹窗。
+- **`PackLog` 与配置导出**：`PackLog` 改为时间正序并支持打开输出目录/复制/清空，折叠 Saku 专属按钮；设置页新增无密钥配置导出/导入/恢复默认，含 `version=1`、地址合法性与克隆保存失败回滚校验。
+- **验证（`10 files, +299/-45`）**：经龙龙第二轮只读审查整改后通过；新增断言 `9501–9509`；8 套回归全绿；`SECRET_HITS=0`。
+
+## `v2.0.2`（模块 A–D · 开发者主题、校对质量条、批量进度与全局 UX · `eb7cc92`）
+
+- **新增 `src/DevUx.cs`**：深色 `ComboBox`（`PART_Popup` XAML 模板）/`DataGrid`/`ToolTip`/`ContextMenu` 样式、300 条环形消息日志抽屉（含脱敏与导出）、Toast、上下文状态栏、`ConfirmUnsavedProject` / `ConfirmDiscardSettings`、术语表编辑器（实时校验/搜索/CSV 导入导出）、全局文件拖入分类、全局快捷键（`Alt` / `SystemKey` 兼容）与游戏库右键菜单。
+- **校对、批翻与发现增强**：范围查找替换与一键撤销、行内实时质量条与保存状态、上下句上下文跳转、双候选展开记忆与行高联动、批翻进度条与 ETA、5 行试翻（保留在线计费确认）、章节范围上限扩至 `500/2000`、跨页面保留校对快照、`StageWorkbench` 单例窗口与回车搜索。
+- **验证（`22 files, +1,283/-150`）**：经龙龙首轮只读审查整改后通过；修复 `CS0162` 并新增断言 `9401–9424`；8 套回归全绿；`SECRET_HITS=0`。
+
+## `v2.0.1`（历史 · 协议切换 `MITNC-1.0`、方案 C-v2 图标与配套启动动画 · `d38ad81`）
 
 - **双公开仓库协议切换**：`visual-novel-translation-patch-proofreading` 与 `kirikiri-toolkit` 的 `LICENSE` 均替换为 `https://github.com/the-shop/mitnc` 官方逐字 `MITNC-1.0` 原文（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`，`Copyright (c) 2027 HW742944354`），并同步更新两仓库 `README.md` 与 `THIRD_PARTY_NOTICES.md`；明确标注为 Source-Available（非 OSI 开源），不改变第三方组件原许可。
 - **应用图标全面接入（方案 C-v2）**：从 `vnt_icon_concept_c_v2` 裁切透明圆角方形，生成多尺寸 `src/app.ico`（16 / 24 / 32 / 48 / 64 / 128 / 256 px PNG-in-ICO）及 `src/app-icon.png`（256×256 RGBA）。写入 `build.ps1` / `package.ps1` / `TestLauncher.ps1` `/win32icon:src\app.ico`、`Setup.cs` 快捷方式 `IconLocation`，新增 `App.AppIconImage` / `App.ApplyAppIcon` 统一覆盖主窗口及所有独立工具窗口/对话框，侧边栏新增 `BrandIcon`（`28×28`，侧边栏加宽 `186 → 210` 防文字截断）。

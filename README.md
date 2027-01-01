@@ -1,6 +1,6 @@
 # VNTranslate · 视觉小说翻译、补丁与校对工作台
 
-**当前版本：`v2.0.1`（2027-01-01）** · Windows 10/11 x64 · .NET Framework 4.8.1 · Windows SQLite
+**当前版本：`v2.0.5`（2027-01-01）** · Windows 10/11 x64 · .NET Framework 4.8.1 · Windows SQLite
 
 VNTranslate 是一套面向视觉小说汉化的 Windows 桌面工作台：从文本提取、工程制作、批量翻译、人工校对，到补丁生成、安装 / 还原确认，再到实机自动验收，放在同一条工作流内；内置归档浏览器（XP3 加密 / GARbro 通用归档与方案库）、BlueKiri 文本工具、游戏库，以及 OCR / Textractor HOOK 实时翻译与 9 类翻译引擎通道。
 
@@ -23,6 +23,13 @@ VNTranslate 是个人非盈利性的学习与技术交流作品，**不销售软
 
 [三方分工与实机验收](docs/ACCEPTANCE.md) · [实机抽查](docs/SURVEY.md) · [快速上手](docs/START.md) · [阶段能力和限制](docs/ROADMAP-2.md) · [第三方组件与许可](docs/THIRD_PARTY_NOTICES.md) · [软件许可（MITNC-1.0）](LICENSE)
 
+## v2.0.2 – v2.0.5 更新摘要（2027-01-01）
+
+- **`v2.0.5`（当前 · `bb409f5`）**：全面收口 `v2.0.2–v2.0.4` 独立审查问题——统一未保存工程保护与延迟清脏、修复筛选刷新覆盖 Undo / 批翻结果（B-01）、提取忙碌态锁定工作流导航并保留异常/空结果原工程、加固 URL 与日志脱敏、导入密钥变更前确认并隔离 `Save()` 磁盘提交与日志异常、补齐 `ArchiveWorkshop` 忙碌导航锁与子窗 `Esc` 绑定。龙龙三轮复审签字通过，`7/7` 核心回归全绿，`scripts/package.ps1` 通过。
+- **`v2.0.4`（`9f52fb3`）**：实时翻译页纯 UI 状态徽章（未配置密钥警告、鼠标穿透徽章、编辑暂挂徽章），零改动 OCR / HOOK / MT 核心管线。
+- **`v2.0.3`（`d5d7f1f`）**：归档浏览器双击打开/盘符/历史/重打包浏览、`BlueKiri` 自动推导输出路径、正序 `PackLog` 与导出/导入无密钥配置（含合法性校验与克隆回滚）。
+- **`v2.0.2`（`eb7cc92`）**：开发者深色主题（`ComboBox`/`DataGrid`/`ContextMenu`/`ToolTip`）、消息日志抽屉、上下文状态栏、全局拖入与快捷键、术语编辑器校验/CSV、校对范围查找替换与一键撤销、实时行级质量条、上下文跳转与批翻进度条/ETA。
+
 ## v2.0.1 更新摘要（2027-01-01）
 
 - **协议迁移至 `MITNC-1.0`**：主仓库与工具仓库（`kirikiri-toolkit`）原创代码及文档改用官方 `the-shop/mitnc` 的 **MIT + NO CLAUDE License（`LicenseRef-MITNC-1.0`，Source-Available 非 OSI 开源协议）**，显式排除 Anthropic / Claude / ClaudeBot 及其训练评估管线；第三方组件原许可保持不变。
@@ -41,20 +48,20 @@ VNTranslate 是个人非盈利性的学习与技术交流作品，**不销售软
 
 ## 下载与安装
 
-发布产物位于 `dist\`（校验值见 [dist/SHA256SUMS.txt](dist/SHA256SUMS.txt) 与 [CHANGELOG.md](CHANGELOG.md) 的 v2.0.0 段）：
+发布产物位于 `dist\`（校验值见 [dist/SHA256SUMS.txt](dist/SHA256SUMS.txt) 与 [CHANGELOG.md](CHANGELOG.md) 的 `v2.0.5` 段）：
 
 | 文件 | 大小 | SHA256 |
 | --- | ---: | --- |
-| `VNTranslate-Setup.exe` | 29,163,520 B | `B681DE589D9F9BBF3F56BE7C7E395F3253BF6FBBB31D0E5F56D604517A8866C0` |
-| `VNTranslate-Portable.zip` | 28,728,097 B | `3487D17DACD8623B610E95E02BB4B451706203D1D92D8985F7112CCFDF862068` |
-| `VNTranslate.exe` | 718,336 B | `4BFE46B440470D96BDB5254419CF37588284C8595870EE1E5D3DAC503ED4EF52` |
+| `VNTranslate-Setup.exe` | 29,524,480 B | `FE4CD859A7E888ABBD489927B990AC3927FA9BDB1E4482774768117471BC5CFC` |
+| `VNTranslate-Portable.zip` | 28,931,781 B | `20F61CE0CE5CB453DB0138E2A1FF69031EDB3E66E971230AFF1ACB9B4D668265` |
+| `VNTranslate.exe` | 977,408 B | `7032344255C9FC18FBAF71004F53CBC35907E9D99DB73F2393DFCAC33C6ED54E` |
 
 **安装 / 升级**：关闭旧版本 → 运行 `VNTranslate-Setup.exe` 选择「是」，安装到 `%LOCALAPPDATA%\Programs\VNTranslate`；再次运行同版本安装包选「否」可卸载（保留用户数据）。便携包请解压到普通目录运行，不要直接在带低完整性沙盒标签的仓库 `dist\` 目录双击启动。v1.9.8 起安装版与便携包都随附 `runtime\`（GARbro、garbro-bridge、krkrxp3；v1.9.10 起含 `garbro_cx_repack.exe`），请保持与主程序相对位置；覆盖升级请完整保留 `runtime\`。发布文件未签名，请核对 SHA256。
 
 ## 版本规则（重要原则，全体协作者必须遵守）
-- **大版本（`vX.0.0`）**：严格按实际工程完整里程碑定义。`v2.0.0` 需同时跑通「实时翻译一部完整游戏」与「制作并验证一款真实游戏的完整汉化补丁」，并经三方复核及**用户明确同意**。**未达成前禁止打 `v2.0.0` 标签，也禁止提前使用 `2.0.0-preview.N` / `alpha` / `beta` / `rc` / `2.x` 等预发布号**（历史 `2.0.0-preview.1~4` 仅作归档，后续回到 `v1.x.y`）。
-- **小版本（`vX.Y.0`）**：阶段功能改进（一个完整子阶段能力模块并跑通对应验证，不得跳过验证连续跃升）。
-- **次版本（`vX.Y.Z`）**：阶段功能的逐步实现、集成调试、实机校准与 Bug 修复（如 `v1.4.1`、`v1.6.2`、`v1.9.1`）。
+- **大版本（`vX.0.0`）**：严格按实际工程完整里程碑定义，须跑通对应真实游戏验收并经**用户明确同意**（2027-01-01 已正式进入 `v2.0.0`；历史 `2.0.0-preview.1~4` 仅作归档，不改写 Git 历史）。
+- **小版本（`vX.Y.0`）**：阶段功能改进（一个完整子阶段能力模块并跑通对应验证，经审查及用户确认后再晋升，如待拍板的 `v2.1.0`）。
+- **次版本（`vX.Y.Z`）**：阶段功能的逐步实现、集成调试、实机校准与缺陷修复（如 `v2.0.2`–`v2.0.5`）。
 详见 [AGENTS.md](AGENTS.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 1.2 – 1.6 新增功能
