@@ -259,10 +259,21 @@ public class BlueKiriWindow : Window {
  readonly Dictionary<string,TextBox> boxes=new Dictionary<string,TextBox>();
  readonly Dictionary<string,TextBlock> statuses=new Dictionary<string,TextBlock>();
  readonly Dictionary<string,string> outDirs=new Dictionary<string,string>();
+ readonly Dictionary<string,Button> openBtns=new Dictionary<string,Button>();
+
+ public static string DeriveOutputName(string srcPath,string suffix){
+  string stem=String.IsNullOrWhiteSpace(srcPath)?"krkr":Path.GetFileNameWithoutExtension(srcPath);
+  foreach(string s in new[]{"_script","_text","_mix"}){
+   if(stem.EndsWith(s,StringComparison.OrdinalIgnoreCase)){stem=stem.Substring(0,stem.Length-s.Length);break;}
+  }
+  if(String.IsNullOrWhiteSpace(stem))stem="krkr";
+  return stem+suffix;
+ }
 
  public BlueKiriWindow(Window owner){
   Title="BlueKiri 文本工具（拆分 · 回填 · TL 对照）";
   App.ApplyAppIcon(this);
+  DevTheme.AttachEscClose(this);
   Owner=owner;Width=920;Height=600;MinWidth=760;MinHeight=480;
   WindowStartupLocation=WindowStartupLocation.CenterOwner;
   Background=new SolidColorBrush(Color.FromRgb(17,27,41));
@@ -310,7 +321,9 @@ public class BlueKiriWindow : Window {
   grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
   grid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
   var lbl=new TextBlock{Text=label,VerticalAlignment=VerticalAlignment.Center,Foreground=new SolidColorBrush(Color.FromRgb(220,235,250))};
-  var tb=new TextBox{Margin=new Thickness(8,0,8,0),Padding=new Thickness(8,6,8,6),Background=new SolidColorBrush(Color.FromRgb(25,42,64)),Foreground=Brushes.White,CaretBrush=Brushes.White,BorderBrush=new SolidColorBrush(Color.FromRgb(53,75,100))};
+  var tb=new TextBox{Margin=new Thickness(8,0,8,0),Padding=new Thickness(8,6,8,6),Background=new SolidColorBrush(Color.FromRgb(25,42,64)),Foreground=Brushes.White,CaretBrush=Brushes.White,BorderBrush=new SolidColorBrush(Color.FromRgb(53,75,100)),AllowDrop=true};
+  tb.PreviewDragOver+=(s,e)=>{if(e.Data.GetDataPresent(DataFormats.FileDrop)){e.Effects=DragDropEffects.Copy;e.Handled=true;}};
+  tb.PreviewDrop+=(s,e)=>{var arr=e.Data.GetData(DataFormats.FileDrop) as string[];if(arr!=null&&arr.Length>0){e.Handled=true;tb.Text=arr[0];}};
   var btn=MakeBtn("浏览…",Color.FromRgb(40,56,76));
   btn.Margin=new Thickness(0);btn.Padding=new Thickness(12,6,12,6);
   btn.Click+=delegate{
@@ -343,6 +356,8 @@ public class BlueKiriWindow : Window {
   var run=MakeBtn(btnText,Color.FromRgb(19,127,112));
   run.Click+=delegate{action();};
   var open=MakeBtn("打开输出文件夹",Color.FromRgb(50,72,96));
+  open.IsEnabled=false;
+  openBtns[statusKey]=open;
   open.Click+=delegate{
    string dir;
    if(outDirs.TryGetValue(statusKey,out dir)&&!String.IsNullOrEmpty(dir)&&Directory.Exists(dir)){
@@ -378,8 +393,15 @@ public class BlueKiriWindow : Window {
    try{
     var r=BlueKiriCore.SplitKs(src,outDir);
     outDirs["split"]=Path.GetDirectoryName(r.TextPath);
-    statuses["split"].Text=String.Format("完成：{0} 段文本 / {1} 个 $$ 占位符",r.TextLines,r.Placeholders);
-    MessageBox.Show(this,"文本文件：\n"+r.TextPath+"\n\n脚本模板：\n"+r.ScriptPath+"\n\n共 "+r.TextLines+" 段文本。","拆分完成");
+    openBtns["split"].IsEnabled=true;
+    boxes["re_script"].Text=r.ScriptPath;
+    boxes["re_text"].Text=r.TextPath;
+    boxes["re_out"].Clear();
+    boxes["tl_ch"].Text=r.TextPath;
+    boxes["tl_out"].Clear();
+    boxes["tlr_script"].Text=r.ScriptPath;
+    boxes["tlr_out"].Clear();
+    statuses["split"].Text=String.Format("完成：{0} 段文本 / {1} 个 $$ 占位符（已自动预填至「回填 .ks」「TL 读取」「TL 回填」，输出路径已重置）",r.TextLines,r.Placeholders);
    }catch(Exception ex){MessageBox.Show(this,"拆分失败："+ex.Message,"拆分 .ks",MessageBoxButton.OK,MessageBoxImage.Error);}
   });
   return Card(sp);
@@ -395,13 +417,13 @@ public class BlueKiriWindow : Window {
    string script=Val("re_script"),text=Val("re_text");
    if(!File.Exists(script)||!File.Exists(text)){MessageBox.Show(this,"请选择有效的脚本模板和译文文本。","回填 .ks");return;}
    string outPath=Val("re_out");
-   if(String.IsNullOrEmpty(outPath)){outPath=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(script)),"krkr_output.ks");boxes["re_out"].Text=outPath;}
+   if(String.IsNullOrEmpty(outPath)){outPath=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(script)),DeriveOutputName(script,"_out.ks"));boxes["re_out"].Text=outPath;}
    if(!ConfirmOverwrite(outPath))return;
    try{
     var r=BlueKiriCore.ReinsertText(script,text,outPath);
     outDirs["reinsert"]=Path.GetDirectoryName(Path.GetFullPath(outPath));
-    statuses["reinsert"].Text=String.Format("完成：填入 {0} 段（剩余未用 {1} 段）",r.Filled,r.Leftover);
-    MessageBox.Show(this,"已生成：\n"+outPath+"\n填入 "+r.Filled+" 段。"+(r.Leftover>0?"\n注意：文本还剩 "+r.Leftover+" 段未用到。":""),"回填完成");
+    openBtns["reinsert"].IsEnabled=true;
+    statuses["reinsert"].Text=String.Format("完成：填入 {0} 段（剩余未用 {1} 段） → {2}",r.Filled,r.Leftover,Path.GetFileName(outPath));
    }catch(Exception ex){MessageBox.Show(this,"回填失败："+ex.Message,"回填 .ks",MessageBoxButton.OK,MessageBoxImage.Error);}
   });
   return Card(sp);
@@ -417,13 +439,15 @@ public class BlueKiriWindow : Window {
    string ch=Val("tl_ch"),en=Val("tl_en");
    if(!File.Exists(ch)||!File.Exists(en)){MessageBox.Show(this,"请选择有效的原文文本和译文文本。","TL 读取");return;}
    string outPath=Val("tl_out");
-   if(String.IsNullOrEmpty(outPath)){outPath=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(ch)),"krkr_text_mix_output.txt");boxes["tl_out"].Text=outPath;}
+   if(String.IsNullOrEmpty(outPath)){outPath=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(ch)),DeriveOutputName(ch,"_mix.txt"));boxes["tl_out"].Text=outPath;}
    if(!ConfirmOverwrite(outPath))return;
    try{
     var r=BlueKiriCore.TlRead(ch,en,outPath);
     outDirs["tl_read"]=Path.GetDirectoryName(Path.GetFullPath(outPath));
-    statuses["tl_read"].Text=String.Format("完成：原文 {0} / 译文 {1}（缺 {2} / 多 {3}）",r.ChLines,r.EnLines,r.Missing,r.Extra);
-    MessageBox.Show(this,"对照文件已生成：\n"+outPath+"\n原文 "+r.ChLines+" 段，译文 "+r.EnLines+" 段。"+(r.Missing>0||r.Extra>0?"\n注意：句数不一致，请先核对再执行 TL 回填。":""),"TL 读取完成");
+    openBtns["tl_read"].IsEnabled=true;
+    boxes["tlr_mix"].Text=outPath;
+    boxes["tlr_out"].Clear();
+    statuses["tl_read"].Text=String.Format("完成：原文 {0} / 译文 {1}（缺 {2} / 多 {3}）· 已预填至「TL 回填」",r.ChLines,r.EnLines,r.Missing,r.Extra);
    }catch(Exception ex){MessageBox.Show(this,"生成失败："+ex.Message,"TL 读取",MessageBoxButton.OK,MessageBoxImage.Error);}
   });
   return Card(sp);
@@ -439,13 +463,13 @@ public class BlueKiriWindow : Window {
    string mix=Val("tlr_mix"),script=Val("tlr_script");
    if(!File.Exists(mix)||!File.Exists(script)){MessageBox.Show(this,"请选择有效的对照文本和脚本模板。","TL 回填");return;}
    string outPath=Val("tlr_out");
-   if(String.IsNullOrEmpty(outPath)){outPath=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(script)),"krkr_output.ks");boxes["tlr_out"].Text=outPath;}
+   if(String.IsNullOrEmpty(outPath)){outPath=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(script)),DeriveOutputName(script,"_tl_out.ks"));boxes["tlr_out"].Text=outPath;}
    if(!ConfirmOverwrite(outPath))return;
    try{
     var r=BlueKiriCore.TlReinsert(mix,script,outPath);
     outDirs["tl_reinsert"]=Path.GetDirectoryName(Path.GetFullPath(outPath));
-    statuses["tl_reinsert"].Text=String.Format("完成：填入 {0} 段译文",r.Filled);
-    MessageBox.Show(this,"已生成：\n"+outPath+"\n填入 "+r.Filled+" 段译文。","TL 回填完成");
+    openBtns["tl_reinsert"].IsEnabled=true;
+    statuses["tl_reinsert"].Text=String.Format("完成：填入 {0} 段译文 → {1}",r.Filled,Path.GetFileName(outPath));
    }catch(Exception ex){MessageBox.Show(this,"回填失败："+ex.Message,"TL 回填",MessageBoxButton.OK,MessageBoxImage.Error);}
   });
   return Card(sp);

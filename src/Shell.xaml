@@ -19,7 +19,7 @@
 <DockPanel>
 <Border DockPanel.Dock="Left" Background="#0C1522" Width="210" Padding="12,26"><DockPanel>
 <StackPanel DockPanel.Dock="Top" Margin="6,0,0,28"><StackPanel Orientation="Horizontal" VerticalAlignment="Center"><Image Name="BrandIcon" Width="28" Height="28" Margin="0,0,8,0" RenderOptions.BitmapScalingMode="HighQuality"/><TextBlock FontSize="20" FontWeight="Bold" VerticalAlignment="Center"><Run Foreground="#5CD6F3">VN</Run>Translate</TextBlock></StackPanel><TextBlock Foreground="#738CA8" Margin="2,7,0,0" FontSize="12">视觉小说翻译助手</TextBlock></StackPanel>
- <TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    2.0.2</TextBlock>
+ <TextBlock DockPanel.Dock="Bottom" Foreground="#819ABA" Margin="12,0" FontSize="12">DESKTOP    /    2.0.3</TextBlock>
 <StackPanel>
 <Button Name="Library" Tag="游戏库" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE80F;</TextBlock><TextBlock FontSize="13">游戏库</TextBlock></StackPanel></Button>
 <Button Name="ExtractPage" Tag="内容解包与文本搜索" HorizontalContentAlignment="Left" Margin="0,2" Padding="12,10" ToolTip="XP3（含加密）/ZIP 与 GARbro 通用归档浏览和解包、GARbro 方案库、智能发现明文脚本、BlueKiri 文本工具与只读跨文件搜索"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0">&#xE8B7;</TextBlock><TextBlock FontSize="13">解包与搜索</TextBlock></StackPanel></Button>
@@ -325,9 +325,13 @@
 <WrapPanel VerticalAlignment="Center">
 <Button Name="RebuildPatch" Content="导出并回读校验 patchN.xp3" Background="#137F70" ToolTip="全量校验 → 临时目录安装 → 打包 XP3 → 回读解包逐文件 SHA256 对账 → 输出 patch.vnpatch + patchN.xp3 + 无原文 report.json"/>
 <Button Name="XpWrite" Content="手动导出工作副本 XP3" Background="#324860" ToolTip="直接将当前绑定工作副本打包成新 XP3（绝不覆盖原包）"/>
-<Button Name="OpenAutoVerify" Content="全自动验收（Saku）…" Background="#155D7D" ToolTip="创建原版隔离测试副本 → 自动安装 Cx patch2 → 启动并读档 → 截图 OCR 验中文 → 失败自动还原（原版目录只读）"/>
-<Button Name="OpenFullFlow" Content="全流程自动任务（Saku）…" Background="#6B4BA8" ToolTip="v2.0.0：预检 → 创建/复用隔离副本 → 构建 .vnpatch → 自动安装 Cx patch2 → 实机 OCR 验收 → 报告；支持取消与断点续跑"/>
 </WrapPanel>
+<Expander Header="游戏专项验收适配（Saku Saku · 隔离副本 OCR 验收）" IsExpanded="False" Margin="0,4,0,0" Padding="2">
+<WrapPanel VerticalAlignment="Center">
+<Button Name="OpenAutoVerify" Content="全自动验收（Saku）…" Background="#155D7D" ToolTip="创建原版隔离测试副本 → 自动安装 Cx patch2 → 启动并读档 → 截图 OCR 验中文 → 失败自动还原（原版目录只读）"/>
+<Button Name="OpenFullFlow" Content="全流程自动任务（Saku）…" Background="#6B4BA8" ToolTip="预检 → 创建/复用隔离副本 → 构建 .vnpatch → 自动安装 Cx patch2 → 实机 OCR 验收 → 报告；支持取消与断点续跑"/>
+</WrapPanel>
+</Expander>
 </StackPanel></Border>
 <Border Background="#132030" CornerRadius="6" Padding="12,10" Margin="0,0,0,8"><StackPanel>
 <TextBlock FontSize="15" FontWeight="Bold" Foreground="#9EDBFF" Margin="0,0,0,4" Text="明文差异补丁（.vnpatch）与原版还原验证"/>
@@ -346,7 +350,7 @@
 <Button Name="UnsetSub" Content="停用字幕补丁" Background="#324860" ToolTip="停用当前游戏的实时锁定字幕覆盖"/>
 </WrapPanel>
 </StackPanel></Border>
-<TextBlock Foreground="#9EDBFF" FontWeight="Bold" Margin="2,2,0,2" Text="验证与操作日志"/>
+<DockPanel Margin="2,2,0,3"><StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button Name="PackOpenOutDirBtn" Content="打开输出目录" IsEnabled="False" Padding="9,3" Margin="0,0,6,0" Background="#273B52" FontSize="12"/><Button Name="PackLogCopyBtn" Content="复制日志" Padding="9,3" Margin="0,0,6,0" Background="#273B52" FontSize="12"/><Button Name="PackLogClearBtn" Content="清空" Padding="9,3" Margin="0" Background="#324860" FontSize="12"/></StackPanel><TextBlock Foreground="#9EDBFF" FontWeight="Bold" VerticalAlignment="Center" Text="验证与操作日志（最新在底）"/></DockPanel>
 </StackPanel>
 <TextBox Name="PackLog" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#0C1522" Foreground="#DCEBFA" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12" Text="等待操作：建议先点「运行全量预检（只读）」，再执行导出或还原验证。"/>
 </DockPanel>
@@ -428,7 +432,7 @@
 <TextBlock Text="每次启动的请求上限（0 为不限）"/><TextBox Name="Limit" Width="120" HorizontalAlignment="Left"/>
 </StackPanel></Expander>
 <TextBlock Name="Usage" Margin="0,6,0,6"/><TextBlock Text="测试会保存设置。在线引擎/API 发送短语测试，离线模式只调用本机 Argos 语言包。" Foreground="#B5C9E1" TextWrapping="Wrap"/>
-<StackPanel Orientation="Horizontal" Margin="0,4,0,0" VerticalAlignment="Center"><Button Name="Save" Content="保存设置"/><Button Name="Test" Content="保存并测试连接"/><Button Name="Adapters" Content="适配规则目录"/><Button Name="Glossary" Content="全局术语"/><TextBlock Name="SettingsDirtyBadge" Visibility="Collapsed" Foreground="#FFD066" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0" Text="有未保存改动（Ctrl+S 保存）"/></StackPanel>
+<WrapPanel Margin="0,4,0,0" VerticalAlignment="Center"><Button Name="Save" Content="保存设置"/><Button Name="Test" Content="保存并测试连接"/><Button Name="Adapters" Content="适配规则目录"/><Button Name="Glossary" Content="全局术语"/><Button Name="ExportConfigBtn" Content="导出配置(无密钥)" Background="#273B52" ToolTip="导出当前翻译参数、语言方向与预设（绝不含 API Key）"/><Button Name="ImportConfigBtn" Content="导入配置" Background="#273B52" ToolTip="从无密钥 JSON 导入翻译参数与偏好"/><Button Name="ResetDefaultsBtn" Content="恢复默认" Background="#324860" ToolTip="将采样温度、超时、请求上限与提示词恢复为默认参数"/><TextBlock Name="SettingsDirtyBadge" Visibility="Collapsed" Foreground="#FFD066" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0" Text="有未保存改动（Ctrl+S 保存）"/></WrapPanel>
 </StackPanel></ScrollViewer>
 <Border Name="ToastHost" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,12,0" Padding="14,8" CornerRadius="6" Background="#E80C1522" BorderBrush="#52E0B4" BorderThickness="1.2" Panel.ZIndex="40"><TextBlock Name="ToastText" Foreground="#EEF5FF" FontSize="12.5" TextWrapping="Wrap" MaxWidth="360"/></Border>
 <Border Name="GlobalDropOverlay" Visibility="Collapsed" IsHitTestVisible="False" Background="#CC0C1522" BorderBrush="#5CD6F3" BorderThickness="2" CornerRadius="10" Margin="4" Panel.ZIndex="50"><StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"><TextBlock Text="松开以智能打开" FontSize="24" FontWeight="Bold" Foreground="#5CD6F3" HorizontalAlignment="Center"/><TextBlock Text=".exe 游戏 · .vnproj 工程 · .xp3 / .zip 归档 · .ks / .rpy / .txt 文本 · 文件夹智能发现" FontSize="13" Foreground="#DCEBFA" Margin="0,8,0,0" HorizontalAlignment="Center"/></StackPanel></Border>

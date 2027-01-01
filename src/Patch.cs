@@ -302,6 +302,7 @@ partial class App {
     if(save.ShowDialog(w)!=true)return;
     using(var output=new StreamWriter(new FileStream(save.FileName,FileMode.CreateNew)))output.Write(Json().Serialize(items));
     string msg="已生成 "+items.Count+" 个资源的差异补丁："+Path.GetFileName(save.FileName);
+    SetLastPackOutDir(Path.GetDirectoryName(Path.GetFullPath(save.FileName)));
     AppendPackLog(msg);Say(msg);return;
    }
    var d=new Microsoft.Win32.OpenFileDialog{Filter="差异补丁|*.vnpatch"};

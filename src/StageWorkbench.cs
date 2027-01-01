@@ -200,6 +200,23 @@ public static class StageWorkbench {
 partial class App {
  static DataGrid projectRowsGrid;
  static int unpackSearchSeq;
+ static string lastPackOutDir="";
+ internal static void OpenSmartExtractFromWorkshop(string dir){
+  if(String.IsNullOrWhiteSpace(dir)||!Directory.Exists(dir))return;
+  if(w!=null)w.Dispatcher.BeginInvoke(new Action(delegate{
+   if(busy||IsListening||fetching){Say("请先停止实时监听或等待当前任务结束。");return;}
+   w.Activate();
+   Page(1);
+   if(currentPage!=1)return;
+   lastUnpackSearchDir=dir;
+   OpenSmartExtractDialogWithDir(dir);
+  }));
+ }
+ static void SetLastPackOutDir(string dir){
+  lastPackOutDir=dir??"";
+  var b=w!=null?w.FindName("PackOpenOutDirBtn") as Button:null;
+  if(b!=null)b.IsEnabled=!String.IsNullOrEmpty(lastPackOutDir)&&Directory.Exists(lastPackOutDir);
+ }
  static void RefreshStagePanels(){
   if(w==null)return;
   bool hasProj=current!=null&&current.Rows!=null&&current.Rows.Count>0;
@@ -238,15 +255,22 @@ partial class App {
  static void AppendPackLog(string text){
   var box=w!=null?w.FindName("PackLog") as TextBox:null;
   if(box==null)return;
-  string entry="["+DateTime.Now.ToString("HH:mm:ss")+"] "+text.TrimEnd();
+  string entry="["+DateTime.Now.ToString("HH:mm:ss")+"] "+RedactForLog(text.TrimEnd());
   string prev=box.Text??"";
   if(prev.StartsWith("等待操作："))prev="";
-  string combined=prev.Length==0?entry:(entry+"\n\n"+prev);
-  if(combined.Length>16384)combined=combined.Substring(0,16384)+"\n…（历史日志已截断）";
+  string combined=prev.Length==0?entry:(prev+"\n\n"+entry);
+  if(combined.Length>24576){
+   int cut=combined.IndexOf('\n',combined.Length-20000);
+   combined="…（早期日志已截断）\n\n"+(cut>=0&&cut+1<combined.Length?combined.Substring(cut+1):combined.Substring(combined.Length-20000));
+  }
   box.Text=combined;
+  box.ScrollToEnd();
  }
  static void SetupStageWorkbench(){
   projectRowsGrid=w.FindName("ProjectRowsGrid") as DataGrid;
+  var pOut=w.FindName("PackOpenOutDirBtn") as Button;if(pOut!=null)pOut.Click+=delegate{if(!String.IsNullOrEmpty(lastPackOutDir)&&Directory.Exists(lastPackOutDir))OpenPathInExplorer(lastPackOutDir);};
+  var pCpy=w.FindName("PackLogCopyBtn") as Button;if(pCpy!=null)pCpy.Click+=delegate{var b=w.FindName("PackLog") as TextBox;if(b!=null&&!String.IsNullOrEmpty(b.Text)&&!b.Text.StartsWith("等待操作：")){try{Clipboard.SetText(b.Text);ShowToast("已复制打包日志","Ok");}catch{}}};
+  var pClr=w.FindName("PackLogClearBtn") as Button;if(pClr!=null)pClr.Click+=delegate{var b=w.FindName("PackLog") as TextBox;if(b!=null)b.Text="等待操作：日志已清空。";};
   var gp=w.FindName("GoProjectBtn") as Button;if(gp!=null)gp.Click+=delegate{Page(2);};
   var gk=w.FindName("GoPackBtn") as Button;if(gk!=null)gk.Click+=delegate{Page(4);};
   var g1p=w.FindName("GoUnpackFromProj") as Button;if(g1p!=null)g1p.Click+=delegate{Page(1);};

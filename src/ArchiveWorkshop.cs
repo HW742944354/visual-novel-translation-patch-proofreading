@@ -758,10 +758,16 @@ public class ArchiveWorkshopWindow : Window {
  CancellationTokenSource cts;
  bool busy;
  bool closed;
- bool suppressSingleClick;
+
  bool curGarbroMode;
  string curGarbroScheme="";
 
+ readonly List<string> navBack=new List<string>();
+ readonly List<string> navFwd=new List<string>();
+ bool navigatingHistory;
+ readonly ComboBox driveBox=new ComboBox();
+ readonly Button bBack=Btn("←",Color.FromRgb(40,56,76));
+ readonly Button bFwd=Btn("→",Color.FromRgb(40,56,76));
  readonly TextBox pathBox=new TextBox();
  readonly ListBox localList=new ListBox();
  readonly TextBox filterBox=new TextBox();
@@ -784,6 +790,10 @@ public class ArchiveWorkshopWindow : Window {
   Foreground=new SolidColorBrush(Color.FromRgb(232,240,251));
   FontFamily=new FontFamily("Microsoft YaHei UI");FontSize=13;
   Closing+=delegate{closed=true;if(cts!=null)cts.Cancel();};
+  PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape&&!busy&&!(System.Windows.Input.Keyboard.FocusedElement is ComboBox)){e.Handled=true;Close();}};
+  AllowDrop=true;
+  DragOver+=(s,e)=>{if(e.Data.GetDataPresent(DataFormats.FileDrop)){e.Effects=DragDropEffects.Copy;e.Handled=true;}else e.Effects=DragDropEffects.None;};
+  Drop+=(s,e)=>{if(busy||closed)return;var paths=e.Data.GetData(DataFormats.FileDrop) as string[];if(paths!=null&&paths.Length>0){e.Handled=true;if(Directory.Exists(paths[0]))LoadLocalDir(paths[0]);else if(File.Exists(paths[0])&&IsSupportedArchive(paths[0]))OpenArchiveExternal(paths[0]);else statusText.Text="不支持的拖入文件类型："+System.IO.Path.GetFileName(paths[0]);}};
 
   curDir=!String.IsNullOrEmpty(initialDir)&&Directory.Exists(initialDir)
    ?initialDir:Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -816,14 +826,20 @@ public class ArchiveWorkshopWindow : Window {
   var leftCard=new Border{Background=new SolidColorBrush(Color.FromRgb(20,33,51)),CornerRadius=new CornerRadius(6),Padding=new Thickness(10)};
   var leftDock=new DockPanel();
   var navRow=new DockPanel{Margin=new Thickness(0,0,0,6)};
+  bBack.Padding=new Thickness(8,4,8,4);bBack.ToolTip="后退";bBack.IsEnabled=false;bBack.Click+=delegate{GoHistoryBack();};
+  bFwd.Padding=new Thickness(8,4,8,4);bFwd.ToolTip="前进";bFwd.IsEnabled=false;bFwd.Click+=delegate{GoHistoryFwd();};
+  driveBox.Width=64;driveBox.Margin=new Thickness(2,0,4,0);driveBox.ToolTip="快速切换盘符";
+  DevTheme.ApplyDarkCombo(driveBox);
+  try{foreach(var di in DriveInfo.GetDrives())if(di.IsReady)driveBox.Items.Add(di.Name);}catch{}
+  driveBox.SelectionChanged+=delegate{if(!navigatingHistory&&driveBox.SelectedItem is string)LoadLocalDir((string)driveBox.SelectedItem);};
   var bUp=Btn("↑",Color.FromRgb(40,56,76));bUp.Padding=new Thickness(10,4,10,4);bUp.Click+=delegate{var par=Directory.GetParent(curDir);if(par!=null)LoadLocalDir(par.FullName);};
   var bHome=Btn("主目录",Color.FromRgb(40,56,76));bHome.Padding=new Thickness(8,4,8,4);bHome.Click+=delegate{LoadLocalDir(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));};
   var bGo=Btn("转到",Color.FromRgb(36,108,180));bGo.Padding=new Thickness(10,4,10,4);bGo.Click+=delegate{LoadLocalDir(pathBox.Text);};
-  DockPanel.SetDock(bUp,Dock.Left);DockPanel.SetDock(bHome,Dock.Left);DockPanel.SetDock(bGo,Dock.Right);
+  DockPanel.SetDock(bBack,Dock.Left);DockPanel.SetDock(bFwd,Dock.Left);DockPanel.SetDock(bUp,Dock.Left);DockPanel.SetDock(driveBox,Dock.Left);DockPanel.SetDock(bHome,Dock.Left);DockPanel.SetDock(bGo,Dock.Right);
   pathBox.Background=new SolidColorBrush(Color.FromRgb(25,42,64));pathBox.Foreground=Brushes.White;pathBox.CaretBrush=Brushes.White;
   pathBox.Padding=new Thickness(6,4,6,4);pathBox.Margin=new Thickness(4,0,4,0);pathBox.BorderBrush=new SolidColorBrush(Color.FromRgb(53,75,100));
   pathBox.KeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Enter)LoadLocalDir(pathBox.Text);};
-  navRow.Children.Add(bUp);navRow.Children.Add(bHome);navRow.Children.Add(bGo);navRow.Children.Add(pathBox);
+  navRow.Children.Add(bBack);navRow.Children.Add(bFwd);navRow.Children.Add(bUp);navRow.Children.Add(driveBox);navRow.Children.Add(bHome);navRow.Children.Add(bGo);navRow.Children.Add(pathBox);
   DockPanel.SetDock(navRow,Dock.Top);leftDock.Children.Add(navRow);
 
   var leftBottom=new WrapPanel{Margin=new Thickness(0,6,0,0)};
@@ -834,13 +850,14 @@ public class ArchiveWorkshopWindow : Window {
   localList.SelectionMode=SelectionMode.Extended;
   localList.Background=new SolidColorBrush(Color.FromRgb(14,24,38));localList.Foreground=new SolidColorBrush(Color.FromRgb(232,240,251));
   localList.BorderThickness=new Thickness(0);
-  localList.PreviewMouseLeftButtonDown+=(s,e)=>{
-   suppressSingleClick=(System.Windows.Input.Keyboard.Modifiers&(System.Windows.Input.ModifierKeys.Control|System.Windows.Input.ModifierKeys.Shift))!=0;
-  };
-  localList.SelectionChanged+=delegate{
-   if(suppressSingleClick||localList.SelectedItems.Count!=1)return;
-   var row=localList.SelectedItem as LocalFsRow;
-   if(row!=null&&!row.IsDir&&IsQuickArchive(row.FullPath))OpenArchive(row.FullPath);
+  localList.KeyDown+=(s,e)=>{
+   if(e.Key==System.Windows.Input.Key.Enter){
+    var row=localList.SelectedItem as LocalFsRow;
+    if(row==null)return;
+    e.Handled=true;
+    if(row.IsDir)LoadLocalDir(row.FullPath);
+    else if(IsSupportedArchive(row.FullPath))OpenArchive(row.FullPath);
+   }
   };
   localList.MouseDoubleClick+=delegate{
    var row=localList.SelectedItem as LocalFsRow;
@@ -985,12 +1002,38 @@ public class ArchiveWorkshopWindow : Window {
   if(msg!=null)statusText.Text=msg;
  }
 
+ void GoHistoryBack(){
+  if(navBack.Count==0)return;
+  string prev=navBack[navBack.Count-1];
+  if(!Directory.Exists(prev)){navBack.RemoveAt(navBack.Count-1);bBack.IsEnabled=navBack.Count>0;statusText.Text="历史目录已不存在："+prev;return;}
+  navBack.RemoveAt(navBack.Count-1);
+  if(!String.IsNullOrEmpty(curDir))navFwd.Add(curDir);
+  navigatingHistory=true;try{LoadLocalDir(prev);}finally{navigatingHistory=false;}
+  bBack.IsEnabled=navBack.Count>0;bFwd.IsEnabled=navFwd.Count>0;
+ }
+ void GoHistoryFwd(){
+  if(navFwd.Count==0)return;
+  string next=navFwd[navFwd.Count-1];
+  if(!Directory.Exists(next)){navFwd.RemoveAt(navFwd.Count-1);bFwd.IsEnabled=navFwd.Count>0;statusText.Text="历史目录已不存在："+next;return;}
+  navFwd.RemoveAt(navFwd.Count-1);
+  if(!String.IsNullOrEmpty(curDir))navBack.Add(curDir);
+  navigatingHistory=true;try{LoadLocalDir(next);}finally{navigatingHistory=false;}
+  bBack.IsEnabled=navBack.Count>0;bFwd.IsEnabled=navFwd.Count>0;
+ }
  void LoadLocalDir(string dir){
   if(String.IsNullOrWhiteSpace(dir)||!Directory.Exists(dir)){statusText.Text="目录不存在："+dir;return;}
   try{
    PatchWorkbench.RejectReparseChain(dir);
-   curDir=System.IO.Path.GetFullPath(dir);
+   string nextFull=System.IO.Path.GetFullPath(dir);
+   if(!navigatingHistory&&!String.IsNullOrEmpty(curDir)&&!String.Equals(curDir,nextFull,StringComparison.OrdinalIgnoreCase)){
+    navBack.Add(curDir);if(navBack.Count>40)navBack.RemoveAt(0);
+    navFwd.Clear();
+   }
+   curDir=nextFull;
+   bBack.IsEnabled=navBack.Count>0;bFwd.IsEnabled=navFwd.Count>0;
    pathBox.Text=curDir;
+   string drv=System.IO.Path.GetPathRoot(curDir);
+   if(!String.IsNullOrEmpty(drv)){bool oldNav=navigatingHistory;navigatingHistory=true;try{driveBox.SelectedItem=drv;}finally{navigatingHistory=oldNav;}}
    var rows=new List<LocalFsRow>();
    foreach(string d in Directory.GetDirectories(curDir).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase)){
     var di=new DirectoryInfo(d);
@@ -1223,9 +1266,11 @@ public class ArchiveWorkshopWindow : Window {
    if(closed)return;
    string msg=String.Format("解包完成：成功 {0} · 跳过加密 {1} · 失败/跳过不安全或已存在 {2}",res.Written.Count,res.SkippedEncrypted.Count,res.Errors.Count);
    statusText.Text=msg;
-   if(MessageBox.Show(this,msg+(res.Errors.Count>0?"\n示例：\n"+String.Join("\n",res.Errors.Take(6)):"")+"\n\n是否打开输出文件夹？","解包结果",MessageBoxButton.YesNo)==MessageBoxResult.Yes){
-    try{Process.Start("explorer.exe","\""+outDir+"\"");}catch{}
-   }
+   if(res.Written.Count>0){
+    var next=MessageBox.Show(this,msg+(res.Errors.Count>0?"\n示例：\n"+String.Join("\n",res.Errors.Take(6)):"")+"\n\n「是」在主窗「智能发现文本」中分析此目录\n「否」打开输出文件夹\n「取消」留在当前窗口","解包结果",MessageBoxButton.YesNoCancel);
+    if(next==MessageBoxResult.Yes)App.OpenSmartExtractFromWorkshop(outDir);
+    else if(next==MessageBoxResult.No){try{Process.Start("explorer.exe","\""+outDir+"\"");}catch{}}
+   }else MessageBox.Show(this,msg+(res.Errors.Count>0?"\n示例：\n"+String.Join("\n",res.Errors.Take(6)):""),"解包结果");
   }catch(Exception ex){if(!closed)MessageBox.Show(this,"解包失败："+ex.Message,"解包");}
   finally{if(cts!=null)cts.Dispose();cts=null;if(!closed)SetBusy(false,null);}
  }
@@ -1267,9 +1312,11 @@ public class ArchiveWorkshopWindow : Window {
    string detail="";
    if(res.Errors.Count>0)detail="\n错误示例：\n"+String.Join("\n",res.Errors.Take(6));
    else if(!String.IsNullOrEmpty(res.StandardError))detail="\n"+res.StandardError.Trim();
-   if(MessageBox.Show(this,msg+detail+"\n\n是否打开输出文件夹？","GARbro 解包结果",MessageBoxButton.YesNo)==MessageBoxResult.Yes){
-    try{Process.Start("explorer.exe","\""+outDir+"\"");}catch{}
-   }
+   if(res.OkCount>0){
+    var nextG=MessageBox.Show(this,msg+detail+"\n\n「是」在主窗「智能发现文本」中分析此目录\n「否」打开输出文件夹\n「取消」留在当前窗口","GARbro 解包结果",MessageBoxButton.YesNoCancel);
+    if(nextG==MessageBoxResult.Yes)App.OpenSmartExtractFromWorkshop(outDir);
+    else if(nextG==MessageBoxResult.No){try{Process.Start("explorer.exe","\""+outDir+"\"");}catch{}}
+   }else MessageBox.Show(this,msg+detail,"GARbro 解包结果");
   }catch(Exception ex){if(!closed){MessageBox.Show(this,"GARbro 解包失败："+ex.Message,"GARbro 解包");statusText.Text="GARbro 解包失败："+ex.Message;}}
   finally{progressBar.IsIndeterminate=false;if(!closed)SetBusy(false,null);}
  }
@@ -1365,11 +1412,17 @@ public class ArchiveWorkshopWindow : Window {
   App.ApplyAppIcon(dlg);
   var sp=new StackPanel{Margin=new Thickness(16)};
   sp.Children.Add(new TextBlock{Text="源文件夹",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255))});
-  var srcBox=new TextBox{Text=defaultDir,Padding=new Thickness(6),Margin=new Thickness(0,4,0,8),Background=new SolidColorBrush(Color.FromRgb(25,42,64)),Foreground=Brushes.White,CaretBrush=Brushes.White};
-  sp.Children.Add(srcBox);
+  var srcBox=new TextBox{Text=defaultDir,Padding=new Thickness(6),Background=new SolidColorBrush(Color.FromRgb(25,42,64)),Foreground=Brushes.White,CaretBrush=Brushes.White};
+  var srcRow=new DockPanel{Margin=new Thickness(0,4,0,8)};
+  var srcBrowse=Btn("浏览…",Color.FromRgb(50,72,96));srcBrowse.Margin=new Thickness(6,0,0,0);DockPanel.SetDock(srcBrowse,Dock.Right);
+  srcRow.Children.Add(srcBrowse);srcRow.Children.Add(srcBox);sp.Children.Add(srcRow);
   sp.Children.Add(new TextBlock{Text="输出新 XP3 文件（绝不覆盖已有文件）",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255))});
-  var outBox=new TextBox{Text=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(defaultDir.TrimEnd('\\'))??defaultDir,System.IO.Path.GetFileName(defaultDir.TrimEnd('\\'))+"_repack.xp3"),Padding=new Thickness(6),Margin=new Thickness(0,4,0,10),Background=new SolidColorBrush(Color.FromRgb(25,42,64)),Foreground=Brushes.White,CaretBrush=Brushes.White};
-  sp.Children.Add(outBox);
+  var outBox=new TextBox{Text=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(defaultDir.TrimEnd('\\'))??defaultDir,System.IO.Path.GetFileName(defaultDir.TrimEnd('\\'))+"_repack.xp3"),Padding=new Thickness(6),Background=new SolidColorBrush(Color.FromRgb(25,42,64)),Foreground=Brushes.White,CaretBrush=Brushes.White};
+  var outRow=new DockPanel{Margin=new Thickness(0,4,0,10)};
+  var outBrowse=Btn("浏览…",Color.FromRgb(50,72,96));outBrowse.Margin=new Thickness(6,0,0,0);DockPanel.SetDock(outBrowse,Dock.Right);
+  outRow.Children.Add(outBrowse);outRow.Children.Add(outBox);sp.Children.Add(outRow);
+  srcBrowse.Click+=delegate{var fbd=new System.Windows.Forms.FolderBrowserDialog{Description="选择待打包源文件夹",SelectedPath=Directory.Exists(srcBox.Text)?srcBox.Text:defaultDir};if(fbd.ShowDialog()==System.Windows.Forms.DialogResult.OK)srcBox.Text=fbd.SelectedPath;};
+  outBrowse.Click+=delegate{var sfd=new Microsoft.Win32.SaveFileDialog{Title="选择输出新 XP3 文件",Filter="XP3 归档|*.xp3",FileName=System.IO.Path.GetFileName(outBox.Text),InitialDirectory=Directory.Exists(System.IO.Path.GetDirectoryName(outBox.Text))?System.IO.Path.GetDirectoryName(outBox.Text):defaultDir,OverwritePrompt=false};if(sfd.ShowDialog(dlg)==true)outBox.Text=sfd.FileName;};
   sp.Children.Add(new TextBlock{Text="XP3 加密方式（none = 标准明文）",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255))});
   var encSel=new ComboBox{Margin=new Thickness(0,4,0,10),Height=30};DevTheme.ApplyDarkCombo(encSel);
   string mainEnc=CurrentEncryption();
@@ -1381,7 +1434,7 @@ public class ArchiveWorkshopWindow : Window {
   if(encSel.SelectedIndex<0)encSel.SelectedIndex=0;
   sp.Children.Add(encSel);
   var chkFlat=new CheckBox{Content="扁平化路径（flatten，兼容 Kirikiri patchN.xp3）",IsChecked=false,Foreground=Brushes.White,Margin=new Thickness(0,2,0,4)};
-  var chkTs=new CheckBox{Content="保留文件时间戳（save-timestamps）",IsChecked=true,Foreground=Brushes.White,Margin=new Thickness(0,2,0,4)};
+  var chkTs=new CheckBox{Content="保留文件时间戳（save-timestamps）",IsChecked=false,Foreground=Brushes.White,Margin=new Thickness(0,2,0,4)};
   var chkOmit=new CheckBox{Content="省略 UTF-16 路径终止符（omit-path-terminators）",IsChecked=true,Foreground=Brushes.White,Margin=new Thickness(0,2,0,10)};
   sp.Children.Add(chkFlat);sp.Children.Add(chkTs);sp.Children.Add(chkOmit);
   var go=Btn("开始打包",Color.FromRgb(19,127,112));

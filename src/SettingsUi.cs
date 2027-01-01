@@ -299,5 +299,126 @@ partial class App {
     if(s>=0&&d>=0)ApplyQuickChange(p.Protocol,s,d);
    };
   }
+  var expCfg=w.FindName("ExportConfigBtn") as Button;
+  if(expCfg!=null)expCfg.Click+=delegate{ExportSanitizedConfig();};
+  var impCfg=w.FindName("ImportConfigBtn") as Button;
+  if(impCfg!=null)impCfg.Click+=delegate{ImportSanitizedConfig();};
+  var rstCfg=w.FindName("ResetDefaultsBtn") as Button;
+  if(rstCfg!=null)rstCfg.Click+=delegate{
+   if(MessageBox.Show(w,"将采样温度、超时秒数、请求上限、流式开关和翻译提示词恢复为默认值？（不影响已保存密钥与游戏库）","恢复默认参数",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+   Box("Temperature").Text="0.2";Box("TimeoutSec").Text="60";Box("Limit").Text="0";
+   Get<CheckBox>("UseStream").IsChecked=true;
+   Box("Prompt").Text="译为自然的简体中文，保留变量和控制符。";
+   MarkSettingsDirty();ShowToast("已填入默认参数，按 Ctrl+S 保存","Info");
+  };
+ }
+ static string SanitizeConfigUrl(string u){
+  if(String.IsNullOrWhiteSpace(u))return "";
+  Uri uri;
+  if(!Uri.TryCreate(u.Trim(),UriKind.Absolute,out uri))return "";
+  return uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
+ }
+ internal static System.Collections.Generic.Dictionary<string,object> BuildSanitizedConfigDict(Profile prof){
+  return new System.Collections.Generic.Dictionary<string,object>{
+   {"version",1},
+   {"protocol",prof.Protocol},
+   {"sourceLang",prof.SourceLang},
+   {"targetLang",prof.TargetLang},
+   {"onlineMtSub",prof.OnlineMtSub},
+   {"temperature",prof.Temperature},
+   {"requestTimeoutSec",prof.RequestTimeoutSec},
+   {"requestLimit",prof.RequestLimit},
+   {"useStream",prof.UseStream},
+   {"prompt",RedactForLog(prof.Prompt??"")},
+   {"url",SanitizeConfigUrl(prof.Url)},
+   {"model",prof.Model??""},
+   {"backupModel",prof.BackupModel??""},
+   {"dsUrl",SanitizeConfigUrl(prof.DsUrl)},
+   {"dsModel",prof.DsModel??""},
+   {"dsBackupModel",prof.DsBackupModel??""},
+   {"deepLUrl",SanitizeConfigUrl(prof.DeepLUrl)},
+   {"libreUrl",SanitizeConfigUrl(prof.LibreUrl)},
+   {"globalTerms",RedactForLog(prof.GlobalTerms??"")}
+  };
+ }
+ static void ValidateImportUrl(string val,string label){
+  if(String.IsNullOrEmpty(val))return;
+  Uri u;
+  if(!Uri.TryCreate(val,UriKind.Absolute,out u)||u.UserInfo!=""||u.Query!=""||u.Fragment!=""||(u.Scheme!="https"&&!(u.Scheme=="http"&&u.IsLoopback)))
+   throw new System.IO.IOException(label+" 格式无效（仅允许无参数 HTTPS 或本机 HTTP 地址）。");
+ }
+ internal static void ApplySanitizedConfigDict(Profile prof,System.Collections.Generic.Dictionary<string,object> d){
+  if(prof==null||d==null)throw new System.IO.IOException("配置格式无效。");
+  object verObj;
+  if(!d.TryGetValue("version",out verObj)||verObj==null||Convert.ToInt32(verObj)!=1)
+   throw new System.IO.IOException("不支持的配置版本（需 version=1）。");
+  object v;
+  if(d.TryGetValue("protocol",out v)&&v!=null){int pv=Convert.ToInt32(v);if(pv<0||pv>10||pv==4)throw new System.IO.IOException("无效协议编号："+pv);prof.Protocol=pv;}
+  if(d.TryGetValue("sourceLang",out v)&&v!=null){int sv=Convert.ToInt32(v);if(sv<0||sv>=Lang.SrcCodes.Length)throw new System.IO.IOException("无效源语言编号："+sv);prof.SourceLang=sv;}
+  if(d.TryGetValue("targetLang",out v)&&v!=null){int dv=Convert.ToInt32(v);if(dv<0||dv>=Lang.DstCodes.Length)throw new System.IO.IOException("无效目标语言编号："+dv);prof.TargetLang=dv;}
+  prof.LangConfigured=1;
+  if(d.TryGetValue("onlineMtSub",out v)&&v!=null){int sub=Convert.ToInt32(v);if(sub<0||sub>=OnlineMt.SubEngines.Length)throw new System.IO.IOException("无效子引擎编号："+sub);prof.OnlineMtSub=sub;}
+  if(d.TryGetValue("temperature",out v)&&v!=null){double t=Convert.ToDouble(v,System.Globalization.CultureInfo.InvariantCulture);if(Double.IsNaN(t)||t<0||t>1.5)throw new System.IO.IOException("采样温度超出范围 (0–1.5)。");prof.Temperature=t;}
+  if(d.TryGetValue("requestTimeoutSec",out v)&&v!=null){int to=Convert.ToInt32(v);if(to<5||to>180)throw new System.IO.IOException("超时秒数超出范围 (5–180)。");prof.RequestTimeoutSec=to;}
+  if(d.TryGetValue("requestLimit",out v)&&v!=null){int lm=Convert.ToInt32(v);if(lm<0)throw new System.IO.IOException("请求上限须为非负整数。");prof.RequestLimit=lm;}
+  if(d.TryGetValue("useStream",out v)&&v!=null)prof.UseStream=Convert.ToBoolean(v);
+  if(d.TryGetValue("prompt",out v)&&v is string)prof.Prompt=(string)v;
+  if(d.TryGetValue("url",out v)&&v is string){string u=((string)v).Trim().TrimEnd('/');ValidateImportUrl(u,"url");prof.Url=u;}
+  if(d.TryGetValue("model",out v)&&v is string)prof.Model=(string)v;
+  if(d.TryGetValue("backupModel",out v)&&v is string)prof.BackupModel=(string)v;
+  if(d.TryGetValue("dsUrl",out v)&&v is string&&!String.IsNullOrWhiteSpace((string)v)){string u=((string)v).Trim().TrimEnd('/');ValidateImportUrl(u,"dsUrl");prof.DsUrl=u;}
+  if(d.TryGetValue("dsModel",out v)&&v is string&&!String.IsNullOrWhiteSpace((string)v))prof.DsModel=(string)v;
+  if(d.TryGetValue("dsBackupModel",out v)&&v is string)prof.DsBackupModel=(string)v;
+  if(d.TryGetValue("deepLUrl",out v)&&v is string){string u=((string)v).Trim().TrimEnd('/');ValidateImportUrl(u,"deepLUrl");prof.DeepLUrl=u;}
+  if(d.TryGetValue("libreUrl",out v)&&v is string){string u=((string)v).Trim().TrimEnd('/');ValidateImportUrl(u,"libreUrl");prof.LibreUrl=u;}
+  if(d.TryGetValue("globalTerms",out v)&&v is string)prof.GlobalTerms=(string)v;
+ }
+ static void ExportSanitizedConfig(){
+  var dlg=new Microsoft.Win32.SaveFileDialog{Title="导出无密钥配置 JSON（已剔除密钥、查询参数与游戏库）",Filter="配置文件|*.json",FileName="vntranslate-config.json"};
+  if(dlg.ShowDialog(w)!=true)return;
+  try{
+   PatchWorkbench.RejectReparseChain(dlg.FileName);
+   string json=Json().Serialize(BuildSanitizedConfigDict(p));
+   System.IO.File.WriteAllText(dlg.FileName,json,new System.Text.UTF8Encoding(false));
+   ShowToast("已导出配置（不含密钥与游戏库；提示词与术语以明文保存）","Ok");
+  }catch(Exception ex){Say("导出配置失败："+ex.Message);}
+ }
+ static void ImportSanitizedConfig(){
+  if(busy||IsListening||fetching){Say("请先停止监听或等待批量任务结束再导入配置。");return;}
+  if(settingsDirty&&!ConfirmDiscardSettings())return;
+  var dlg=new Microsoft.Win32.OpenFileDialog{Title="导入无密钥配置 JSON",Filter="配置文件|*.json"};
+  if(dlg.ShowDialog(w)!=true)return;
+  Profile oldP=p;
+  try{
+   PatchWorkbench.RejectReparseChain(dlg.FileName);
+   if(new System.IO.FileInfo(dlg.FileName).Length>1024*1024)throw new System.IO.IOException("配置文件过大。");
+   var d=Json().Deserialize<System.Collections.Generic.Dictionary<string,object>>(System.IO.File.ReadAllText(dlg.FileName,new System.Text.UTF8Encoding(false,true)));
+   if(d==null)throw new System.IO.IOException("配置格式无效。");
+   // Validate & save on an isolated clone; commit to global p only if Save() succeeds
+   var clone=Json().Deserialize<Profile>(Json().Serialize(p));
+   ApplySanitizedConfigDict(clone,d);
+   if(clone.Url!=oldP.Url&&!String.IsNullOrEmpty(oldP.Secret))clone.Secret="";
+   if(clone.DsUrl!=oldP.DsUrl&&!String.IsNullOrEmpty(oldP.DsSecret))clone.DsSecret="";
+   if(clone.DeepLUrl!=oldP.DeepLUrl&&!String.IsNullOrEmpty(oldP.DeepLSecret))clone.DeepLSecret="";
+   if(clone.LibreUrl!=oldP.LibreUrl&&!String.IsNullOrEmpty(oldP.LibreSecret))clone.LibreSecret="";
+   p=clone;
+   if(!Save()){p=oldP;return;}
+   suppressDirtyEvents=true;syncingSettings=true;
+   try{
+    SelectProtocolId(p.Protocol);lastSelectedProtoId=SelectedProtocolId();
+    Get<ComboBox>("SrcLang").SelectedIndex=p.SourceLang;
+    Get<ComboBox>("DstLang").SelectedIndex=p.TargetLang;
+    Get<ComboBox>("OnlineMtSub").SelectedIndex=p.OnlineMtSub;
+    Get<CheckBox>("UseStream").IsChecked=p.UseStream;
+    Box("Temperature").Text=p.Temperature.ToString("0.0#",System.Globalization.CultureInfo.InvariantCulture);
+    Box("TimeoutSec").Text=p.RequestTimeoutSec.ToString();
+    Box("Limit").Text=p.RequestLimit.ToString();
+    Box("Prompt").Text=p.Prompt;
+    UpdateSettingsVisibility(true);
+   }finally{syncingSettings=false;suppressDirtyEvents=false;}
+   ClearSettingsDirty();SyncQuickSelectors();UpdateModelBadge();UpdateContextBar();
+   bool urlDropped=(clone.Url!=oldP.Url&&!String.IsNullOrEmpty(oldP.Secret))||(clone.DsUrl!=oldP.DsUrl&&!String.IsNullOrEmpty(oldP.DsSecret))||(clone.DeepLUrl!=oldP.DeepLUrl&&!String.IsNullOrEmpty(oldP.DeepLSecret))||(clone.LibreUrl!=oldP.LibreUrl&&!String.IsNullOrEmpty(oldP.LibreSecret));
+   ShowToast(urlDropped?"已导入配置（因服务地址变更已清除对应旧密钥，请重填）":"已导入配置（保留本机原有密钥）",urlDropped?"Warn":"Ok");
+  }catch(Exception ex){p=oldP;Say("导入配置失败（已保留原配置）："+ex.Message);}
  }
 }

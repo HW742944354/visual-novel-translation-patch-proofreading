@@ -568,6 +568,7 @@ partial class App {
    string workSnap=xpFolder;
    var res=await Task.Run(()=>PatchWorkbench.ExportUpdatedPatch(workSnap,projSnap,outDir,xp3Name,flat,saveTs,incTerm));
    string okMsg=String.Format("导出并回读验证通过：{0} 个脚本 / {1} 行（扁平={2}）· {3} · SHA256={4}…",res.Files,res.Lines,res.Flat,Path.GetFileName(res.Xp3Path),res.Xp3Sha256.Substring(0,12));
+   SetLastPackOutDir(res.OutputDir);
    AppendPackLog(okMsg+"\n输出目录："+res.OutputDir+"\n补丁 SHA256："+res.PatchSha256+"\nXP3 SHA256："+res.Xp3Sha256+"\n回读校验通过文件："+res.VerifiedFiles+" / "+res.Files+"（保留未译空行 "+res.SkippedEmpty+" 条）");
    Say(okMsg);
   }catch(Exception ex){AppendPackLog("导出更新补丁失败："+ex.Message);Say("导出更新补丁失败："+ex.Message);}

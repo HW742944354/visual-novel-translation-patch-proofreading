@@ -968,7 +968,7 @@ partial class App {
   var bi93=w.FindName("BrandIcon") as System.Windows.Controls.Image;
   if(bi93==null||bi93.Source==null)return 93;
   string ver93=(string)typeof(SplashWindow).GetField("DisplayVersion").GetValue(null);
-  if(ver93!="v2.0.2")return 93;
+  if(ver93!="v2.0.3")return 93;
   var assocIc93=System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);
   if(assocIc93==null)return 93;
   assocIc93.Dispose();
@@ -1061,7 +1061,7 @@ partial class App {
   if(!scopes94.Exists(sc=>sc.Prefix=="scenario\\s149.ks"))return 9416;
   // WorkflowReport version synced to SplashWindow.DisplayVersion & WorkflowWindow reads saved checkboxes
   var wr94=new WorkflowReport();
-  if(wr94.Version!="2.0.2")return 9417;
+  if(wr94.Version!="2.0.3")return 9417;
   // Verify B5 dark ComboBox XAML template instantiates cleanly + M16 log redaction
   var testCb94=new System.Windows.Controls.ComboBox();testCb94.Items.Add("a");
   DevTheme.ApplyDarkCombo(testCb94);
@@ -1084,6 +1084,32 @@ partial class App {
   if(lastStatusLevel!="Err"||logHistory.Count<1||logHistory[logHistory.Count-1].Level!="Err")return 9423;
   if(!Get<System.Windows.Controls.Button>("ToggleLogDrawerBtn").Content.ToString().Contains(logHistory.Count.ToString()))return 9424;
   PushLog("状态测试恢复","Ok");
+  // Verify v2.0.3 Module E: BlueKiri output naming, chronological PackLog, PackPanel controls, sanitized config roundtrip (no secrets)
+  if(BlueKiriWindow.DeriveOutputName("C:\\tmp\\ch01_script.txt","_out.ks")!="ch01_out.ks")return 9501;
+  if(BlueKiriWindow.DeriveOutputName("C:\\tmp\\ch01_text.txt","_mix.txt")!="ch01_mix.txt")return 9502;
+  foreach(string eName in new[]{"PackOpenOutDirBtn","PackLogCopyBtn","PackLogClearBtn","ExportConfigBtn","ImportConfigBtn","ResetDefaultsBtn","OpenAutoVerify","OpenFullFlow"}){
+   if(w.FindName(eName)==null)return 9503;
+  }
+  var pl95=Get<System.Windows.Controls.TextBox>("PackLog");
+  pl95.Text="等待操作：reset";
+  AppendPackLog("FIRST_LINE");
+  AppendPackLog("SECOND_LINE");
+  if(pl95.Text.IndexOf("FIRST_LINE")<0||pl95.Text.IndexOf("SECOND_LINE")<=pl95.Text.IndexOf("FIRST_LINE"))return 9504;
+  var cfgSrc95=new Profile{Protocol=10,SourceLang=1,TargetLang=0,Temperature=0.4,RequestTimeoutSec=90,RequestLimit=50,Secret="TOPSECRET",DsSecret="DSSECRET",DeepLSecret="DLSECRET",LibreSecret="LBSECRET",GlobalTerms="a=b"};
+  var cfgDict95=BuildSanitizedConfigDict(cfgSrc95);
+  string cfgJson95=Json().Serialize(cfgDict95);
+  if(cfgJson95.Contains("TOPSECRET")||cfgJson95.Contains("DSSECRET")||cfgJson95.Contains("DLSECRET")||cfgJson95.Contains("LBSECRET")||cfgJson95.Contains("Games"))return 9505;
+  var cfgDst95=new Profile{Secret="KEEP_ME"};
+  ApplySanitizedConfigDict(cfgDst95,cfgDict95);
+  if(cfgDst95.Secret!="KEEP_ME"||cfgDst95.Temperature!=0.4||cfgDst95.RequestTimeoutSec!=90||cfgDst95.GlobalTerms!="a=b")return 9506;
+  // Negative checks from Longlong v2.0.3 audit: URL query stripping, invalid version rejection, invalid URL rejection
+  var cfgTok95=new Profile{Url="https://example.com/v1?api_key=LEAK999",Prompt="use sk-abcdef1234567890"};
+  string tokJs95=Json().Serialize(BuildSanitizedConfigDict(cfgTok95));
+  if(tokJs95.Contains("LEAK999")||tokJs95.Contains("sk-abcdef1234567890"))return 9507;
+  bool badVer95=false;try{ApplySanitizedConfigDict(new Profile(),new System.Collections.Generic.Dictionary<string,object>{{"version",99}});}catch{badVer95=true;}
+  if(!badVer95)return 9508;
+  bool badUrl95=false;try{ApplySanitizedConfigDict(new Profile(),new System.Collections.Generic.Dictionary<string,object>{{"version",1},{"url","http://evil.example.com/v1"}});}catch{badUrl95=true;}
+  if(!badUrl95)return 9509;
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){
