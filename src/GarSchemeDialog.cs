@@ -34,6 +34,7 @@ public class GarSchemeDialog : Window {
   this.archivePath=archivePath;
   allSchemes=(schemes??new List<GarSchemeEntry>()).ToList();
   Title="GARbro 加密方案库 — 选择 XP3 专用方案";Owner=owner;
+  App.ApplyAppIcon(this);
   Width=980;Height=640;MinWidth=860;MinHeight=480;
   WindowStartupLocation=WindowStartupLocation.CenterOwner;
   Background=new SolidColorBrush(Color.FromRgb(17,27,41));

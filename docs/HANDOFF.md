@@ -1,7 +1,16 @@
 > [!CAUTION]
 > **历史版本规则（2026-12-30；2027-01-01 已按用户明确同意进入 v2.0.0）**：用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅保留提交记录（不改写 Git）。依据 [AGENTS.md](../AGENTS.md) 与 [CHANGELOG.md](../CHANGELOG.md)，**在两条主线全部通过真实游戏验收并征得用户明确同意前，严禁打 `v2.0.0` 标签，也严禁继续使用 `2.0.0-preview.5`、`alpha/beta/rc` 或 `2.x` 版本号**（2027-01-01 用户 m14213 已明确同意，依此进入 `v2.0.0`）；后续严格按 `v1.7.1 → v1.7.2 → v1.7.3 → v1.8.x → v1.9.x` 逐步验收推进。
 
-# 当前基线 v2.0.0 · longlong/saku-flow
+# 当前基线 v2.0.1 · longlong/saku-flow
+
+## 2027-01-01 14:21 猫猫完成 `v2.0.1`（MITNC-1.0 协议 · 方案 C-v2 图标 · 配套启动动画）
+
+- **协议更新（双公开仓库）**：`visual-novel-translation-patch-proofreading` 与 `kirikiri-toolkit` 均已替换为 `the-shop/mitnc` 官方逐字 `MITNC-1.0`（`LicenseRef-MITNC-1.0`，`Copyright (c) 2027 HW742944354`），并同步 `README.md` 与 `THIRD_PARTY_NOTICES.md`；明确标注 Source-Available（非 OSI 开源），第三方组件原许可不动。
+- **图标与启动动画**：生成透明圆角多尺寸 `src/app.ico`（16–256 px）与 `src/app-icon.png`（256×256），接入 PE 图标、安装包、快捷方式、主/子窗口与侧边栏 `BrandIcon`（侧栏 `186 → 210` 防 `VNTranslate` 截断）；新增 `src/Splash.cs` 启动动画（C-v2 配色，点击/`Esc` 可跳过，`--test` 跳过）。
+- **验证与发布**：`scripts/package.ps1`、`TestLauncher`（断言 **1–93**）及 8 套回归全部 exit 0；启动卡片与主界面渲染图视觉核验通过；`SECRET_HITS=0`；已原子部署并重启运行（PID `44652`）。
+- **产物哈希**：`VNTranslate.exe` `900,096 B` `DA76DBAAE807131E358A2BD84C87795867B9EB4FD675C67D160B81E6AE28FA74`；`VNTranslate-Setup.exe` `29,447,168 B` `56622FE094CB77DA5CBF04FB52CE775DFEF6DD3D4BE70CD175E1AA88391986D6`；`VNTranslate-Portable.zip` `28,905,067 B` `B78F52D5FB2025FFEBA206037FE4FA1AB27F156822C4D46777DD0FE102C41B9A`。
+
+# 上一基线 v2.0.0 · longlong/saku-flow
 
 ## 2027-01-01 06:10 鱼鱼完成 `v2.0.0` 正式里程碑（独立审查整改 + 全流程自动任务集成验证）
 

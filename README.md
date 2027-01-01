@@ -1,6 +1,6 @@
 # VNTranslate · 视觉小说翻译、补丁与校对工作台
 
-**当前版本：`v2.0.0` 正式里程碑（2027-01-01）** · Windows 10/11 x64 · .NET Framework 4.8.1 · Windows SQLite
+**当前版本：`v2.0.1`（2027-01-01）** · Windows 10/11 x64 · .NET Framework 4.8.1 · Windows SQLite
 
 VNTranslate 是一套面向视觉小说汉化的 Windows 桌面工作台：从文本提取、工程制作、批量翻译、人工校对，到补丁生成、安装 / 还原确认，再到实机自动验收，放在同一条工作流内；内置归档浏览器（XP3 加密 / GARbro 通用归档与方案库）、BlueKiri 文本工具、游戏库，以及 OCR / Textractor HOOK 实时翻译与 9 类翻译引擎通道。
 
@@ -17,11 +17,18 @@ VNTranslate 是个人非盈利性的学习与技术交流作品，**不销售软
 
 上述项目均由作者与社区以**非盈利方式**维护，并非商业软件；本仓库同样不通过上述项目的名称或代码营利，与各上游项目之间不存在商业合作或授权关系。第三方组件的版权与许可仍归原作者所有，详见 [`docs/THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md)。
 
-本项目作者原创的代码与文档按 **MIT License** 发布，见 [`LICENSE`](LICENSE)；随附的第三方组件不在此范围内。
+本项目作者原创的代码与文档按 **MIT + NO CLAUDE License（MITNC-1.0，`LicenseRef-MITNC-1.0`，Source-Available 非 OSI 开源协议）** 发布，显式排除 Anthropic / Claude 及其关联方与爬虫/训练评估管线使用，完整条款见 [`LICENSE`](LICENSE)；随附的第三方组件不在此范围内。
 
 ## 从这里开始
 
-[三方分工与实机验收](docs/ACCEPTANCE.md) · [实机抽查](docs/SURVEY.md) · [快速上手](docs/START.md) · [阶段能力和限制](docs/ROADMAP-2.md) · [第三方组件与许可](docs/THIRD_PARTY_NOTICES.md) · [开源许可（MIT）](LICENSE)
+[三方分工与实机验收](docs/ACCEPTANCE.md) · [实机抽查](docs/SURVEY.md) · [快速上手](docs/START.md) · [阶段能力和限制](docs/ROADMAP-2.md) · [第三方组件与许可](docs/THIRD_PARTY_NOTICES.md) · [软件许可（MITNC-1.0）](LICENSE)
+
+## v2.0.1 更新摘要（2027-01-01）
+
+- **协议迁移至 `MITNC-1.0`**：主仓库与工具仓库（`kirikiri-toolkit`）原创代码及文档改用官方 `the-shop/mitnc` 的 **MIT + NO CLAUDE License（`LicenseRef-MITNC-1.0`，Source-Available 非 OSI 开源协议）**，显式排除 Anthropic / Claude / ClaudeBot 及其训练评估管线；第三方组件原许可保持不变。
+- **VNT 应用图标（方案 C-v2）**：采用青蓝→青绿折带 `VN` + 琥珀菱形图标，裁切透明圆角并生成多尺寸 `src/app.ico`（16–256 px）与 `src/app-icon.png`（256×256），接入 `VNTranslate.exe`、`VNTranslate-Setup.exe`、主/子窗口、开始菜单快捷方式及侧边栏品牌徽章（侧边栏加宽至 `210px` 防止文字截断）。
+- **配套启动动画（`src/Splash.cs`）**：新增无边框深海夜蓝玻璃卡片启动动画（图标弹性缩放、光晕扩散、琥珀菱形脉动、青→绿→金进度条、淡入淡出无缝切换主窗口，点击或 `Esc` 可跳过；`--test` 模式自动跳过不影响测试速度）。
+- **回归验证**：`scripts/package.ps1`、`TestLauncher`（断言 **1–93**）及全部 8 套回归测试通过；`SECRET_HITS=0`。
 
 ## v2.0.0 更新摘要（2027-01-01）
 

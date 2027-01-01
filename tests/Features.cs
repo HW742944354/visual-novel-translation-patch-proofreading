@@ -962,6 +962,34 @@ partial class App {
   if(WorkflowSafeFile(" \"C:\\temp\\a.vnpatch\" ")!="C:\\temp\\a.vnpatch")return 92;
   var flowProf=new WorkflowGameProfile();
   if(flowProf.ExeName!="sakusaku.exe"||flowProf.WindowTitleContains!="Saku Saku"||flowProf.OverlayName!="patch2.xp3"||flowProf.Scheme!="Koi ga Saku Koro Sakura Doki"||!flowProf.RebuildCopy||!flowProf.CloseGame||!flowProf.RestoreAfterSuccess)return 92;
+  // Verify v2.0.1: Concept C-v2 app icon embedded, sidebar badge bound, window icons applied, SplashWindow renders cleanly, version 2.0.1.
+  var ic93=AppIconImage as System.Windows.Media.Imaging.BitmapSource;
+  if(ic93==null||ic93.PixelWidth!=256||ic93.PixelHeight!=256||w.Icon==null)return 93;
+  var bi93=w.FindName("BrandIcon") as System.Windows.Controls.Image;
+  if(bi93==null||bi93.Source==null)return 93;
+  if(SplashWindow.DisplayVersion!="v2.0.1")return 93;
+  var assocIc93=System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);
+  if(assocIc93==null)return 93;
+  assocIc93.Dispose();
+  var splash93=new SplashWindow();
+  splash93.SettleForPreview();
+  var spRoot93=(FrameworkElement)splash93.Content;
+  spRoot93.Measure(new Size(468,316));spRoot93.Arrange(new Rect(0,0,468,316));spRoot93.UpdateLayout();
+  if(Environment.GetEnvironmentVariable("VN_PREVIEW_SPLASH")=="yes"){
+   var spOut=Environment.GetEnvironmentVariable("VN_PREVIEW_SPLASH_PATH");
+   if(!String.IsNullOrEmpty(spOut)){
+    var spDv=new System.Windows.Media.DrawingVisual();
+    using(var spDc=spDv.RenderOpen()){
+     spDc.DrawRectangle(new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(10,16,24)),null,new Rect(0,0,468,316));
+     spDc.DrawRectangle(new System.Windows.Media.VisualBrush(spRoot93){Stretch=System.Windows.Media.Stretch.None},null,new Rect(0,0,468,316));
+    }
+    var spRtb=new System.Windows.Media.Imaging.RenderTargetBitmap(468,316,96,96,System.Windows.Media.PixelFormats.Pbgra32);
+    spRtb.Render(spDv);
+    var spEnc=new System.Windows.Media.Imaging.PngBitmapEncoder();spEnc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(spRtb));
+    using(var spFs=File.Create(spOut))spEnc.Save(spFs);
+   }
+  }
+  splash93.Close();
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

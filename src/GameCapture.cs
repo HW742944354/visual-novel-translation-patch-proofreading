@@ -310,6 +310,7 @@ partial class App {
   var tip=new TextBlock{Text="在游戏画面上拖动框选对白区域，松开保存，Esc 取消",Foreground=System.Windows.Media.Brushes.White,Margin=new System.Windows.Thickness(0,0,0,8),HorizontalAlignment=System.Windows.HorizontalAlignment.Center};
   var panel=new StackPanel{Margin=new System.Windows.Thickness(12)};panel.Children.Add(tip);panel.Children.Add(canvas);
   var dlg=new System.Windows.Window{Title="框选对白区",SizeToContent=System.Windows.SizeToContent.WidthAndHeight,WindowStartupLocation=System.Windows.WindowStartupLocation.CenterOwner,Owner=w,ResizeMode=System.Windows.ResizeMode.NoResize,Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(12,21,34)),Content=panel};
+  ApplyAppIcon(dlg);
   System.Windows.Point start=new System.Windows.Point();
   int[] chosen=null;
   dlg.KeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape)dlg.Close();};

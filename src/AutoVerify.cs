@@ -498,6 +498,7 @@ partial class App {
   public AutoVerifyWindow(Window ownerWin,string orig,string test,string patch){
    owner=ownerWin;
    Title="Saku 全自动验收 · 原版副本隔离";
+   App.ApplyAppIcon(this);
    Width=1040;Height=780;MinWidth=900;MinHeight=620;
    Background=B(10,18,28);Foreground=B(220,235,250);
    FontFamily=new FontFamily("Microsoft YaHei UI");FontSize=13;

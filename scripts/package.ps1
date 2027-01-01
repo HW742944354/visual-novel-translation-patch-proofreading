@@ -8,7 +8,7 @@ $runtimeZip=Join-Path $env:TEMP ('VNTranslate-Runtime-'+[guid]::NewGuid().ToStri
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 try {
 [IO.Compression.ZipFile]::CreateFromDirectory($runtime,$runtimeZip)
-& "$fx\csc.exe" /nologo /codepage:65001 /target:winexe /out:dist\VNTranslate-Setup.exe /resource:dist\VNTranslate.exe,VNTranslate.exe "/resource:$runtimeZip,VNTranslate-Runtime.zip" /r:System.Windows.Forms.dll,Microsoft.CSharp.dll,System.IO.Compression.dll,System.IO.Compression.FileSystem.dll scripts\Setup.cs
+& "$fx\csc.exe" /nologo /codepage:65001 /win32icon:src\app.ico /target:winexe /out:dist\VNTranslate-Setup.exe /resource:dist\VNTranslate.exe,VNTranslate.exe "/resource:$runtimeZip,VNTranslate-Runtime.zip" /r:System.Windows.Forms.dll,Microsoft.CSharp.dll,System.IO.Compression.dll,System.IO.Compression.FileSystem.dll scripts\Setup.cs
 if($LASTEXITCODE){throw 'Installer build failed'}
  # D: may be treated as a network location; run the installer test from a local TEMP copy.
  $testDir=Join-Path $env:TEMP ('VNTranslate-Setup-test-'+[guid]::NewGuid().ToString('N'))

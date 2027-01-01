@@ -78,7 +78,7 @@ class Setup {
    if(File.Exists(path))File.Replace(tmp,path,bak);else File.Move(tmp,path);
    switched=true;
   dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-  dynamic shortcut=shell.CreateShortcut(link);shortcut.TargetPath=path;shortcut.WorkingDirectory=Path.GetDirectoryName(path);shortcut.Save();
+  dynamic shortcut=shell.CreateShortcut(link);shortcut.TargetPath=path;shortcut.WorkingDirectory=Path.GetDirectoryName(path);shortcut.IconLocation=path+",0";shortcut.Save();
   }catch{
    try{
     if(switched){if(File.Exists(bak))File.Replace(bak,path,null);else File.Delete(path);}
@@ -131,7 +131,7 @@ class Setup {
     return File.Exists(path)||File.Exists(link)||Directory.Exists(Path.Combine(root,"runtime"))?3:0;
     }finally{if(Directory.Exists(root)){CheckTree(root);Directory.Delete(root,true);}}
    }
- var result=MessageBox.Show("是 · 安装或更新当前用户的程序和开始菜单快捷方式（含归档运行时）\n否 · 卸载此版本，保留配置和工程\n取消 · 退出\n\n"+Target,"VNTranslate 2.0.0",MessageBoxButtons.YesNoCancel);
+ var result=MessageBox.Show("是 · 安装或更新当前用户的程序和开始菜单快捷方式（含归档运行时）\n否 · 卸载此版本，保留配置和工程\n取消 · 退出\n\n"+Target,"VNTranslate 2.0.1",MessageBoxButtons.YesNoCancel);
    if(result==DialogResult.Cancel)return 0;
    if(result==DialogResult.Yes)Install(Target,Shortcut);else Uninstall(Target,Shortcut);
    MessageBox.Show(result==DialogResult.Yes?"安装完成（含归档运行时），可从开始菜单启动。":"已卸载。");return 0;

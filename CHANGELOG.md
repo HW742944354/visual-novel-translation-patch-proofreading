@@ -3,6 +3,13 @@
 > [!CAUTION]
 > **版本纠偏红线（2026-12-30）**：下方 `2.0.0-preview.1`–`2.0.0-preview.3`（及分支上 `preview.4`）系未达成 `v2.0.0` 双主线验收前的**历史提前跳号记录**，仅作归档保留（不改写 Git 历史）。用户已决定**统一退回 `v1.7.1` 重新确认版本工作，再逐步更新**。**严禁继续产出 `2.0.0-preview.5`、`alpha/beta/rc` 或任何 `2.x` 编号**，详见 `AGENTS.md` 与下方「版本号规范」。
 
+## `v2.0.1`（当前 · 协议切换 `MITNC-1.0`、方案 C-v2 图标与配套启动动画）
+
+- **双公开仓库协议切换**：`visual-novel-translation-patch-proofreading` 与 `kirikiri-toolkit` 的 `LICENSE` 均替换为 `https://github.com/the-shop/mitnc` 官方逐字 `MITNC-1.0` 原文（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`，`Copyright (c) 2027 HW742944354`），并同步更新两仓库 `README.md` 与 `THIRD_PARTY_NOTICES.md`；明确标注为 Source-Available（非 OSI 开源），不改变第三方组件原许可。
+- **应用图标全面接入（方案 C-v2）**：从 `vnt_icon_concept_c_v2` 裁切透明圆角方形，生成多尺寸 `src/app.ico`（16 / 24 / 32 / 48 / 64 / 128 / 256 px PNG-in-ICO）及 `src/app-icon.png`（256×256 RGBA）。写入 `build.ps1` / `package.ps1` / `TestLauncher.ps1` `/win32icon:src\app.ico`、`Setup.cs` 快捷方式 `IconLocation`，新增 `App.AppIconImage` / `App.ApplyAppIcon` 统一覆盖主窗口及所有独立工具窗口/对话框，侧边栏新增 `BrandIcon`（`28×28`，侧边栏加宽 `186 → 210` 防文字截断）。
+- **配套 WPF 启动动画（`src/Splash.cs`）**：468×316 透明圆角卡片，含顶部青→绿→金光带、C-v2 图标弹性入场与环境光晕、`VNTranslate` 与琥珀菱形/`v2.0.1` 徽标滑入、进度条扫光与主窗口淡入淡出无缝交接（点击/按键立即跳过，`--test` 跳过）。
+- **验证与发布（2027-01-01，`scripts/package.ps1` PASS）**：8 套回归全部 exit 0（含 `TestLauncher` 断言 **1–93**、`TestOcrSuite` 11/11）；视觉复核启动动画与主界面预览图无截断/黑边；`SECRET_HITS=0`。`dist\VNTranslate.exe` `900,096 B` `DA76DBAAE807131E358A2BD84C87795867B9EB4FD675C67D160B81E6AE28FA74`；`dist\VNTranslate-Setup.exe` `29,447,168 B` `56622FE094CB77DA5CBF04FB52CE775DFEF6DD3D4BE70CD175E1AA88391986D6`；`dist\VNTranslate-Portable.zip` `28,905,067 B` `B78F52D5FB2025FFEBA206037FE4FA1AB27F156822C4D46777DD0FE102C41B9A`。
+
 ## `v2.0.0`（正式里程碑 · 独立审查整改 + 全流程自动任务集成验证）
 
 - **版本依据**：2027-01-01 用户 m14213 在复审后明确同意“完成后进入 v2.0.0 大版本”。本版基于 v1.9.12，把 Antigravity / Codex 两份独立只读审查共 35 项意见去重整合为 27 个处理后（涉及 29 个仓库文件）并完成整改；Critical/High 全部落实防御性修改与回归测试，未声称所有延后项已关闭。

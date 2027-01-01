@@ -441,6 +441,7 @@ partial class App {
    Background=new SolidColorBrush(Color.FromRgb(17,27,41)),
    Foreground=Brushes.White
   };
+  App.ApplyAppIcon(dlg);
   var root=new DockPanel{Margin=new Thickness(16)};
   var summary=new TextBlock{
    Foreground=new SolidColorBrush(Color.FromRgb(135,212,245)),FontSize=13,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)

@@ -174,8 +174,31 @@ partial class App {
    String.IsNullOrEmpty(curSec)?"当前通道尚未保存密钥":"当前通道已保存密钥"
   }[n]);
  }
+ static System.Windows.Media.ImageSource cachedAppIcon;
+ internal static System.Windows.Media.ImageSource AppIconImage {
+  get{
+   if(cachedAppIcon!=null)return cachedAppIcon;
+   try{
+    using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("app-icon.png")){
+     if(s==null)return null;
+     var bmp=new System.Windows.Media.Imaging.BitmapImage();
+     bmp.BeginInit();bmp.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+     bmp.StreamSource=s;bmp.EndInit();bmp.Freeze();
+     cachedAppIcon=bmp;
+    }
+   }catch{}
+   return cachedAppIcon;
+  }
+ }
+ internal static void ApplyAppIcon(Window target){
+  if(target==null)return;
+  var ic=AppIconImage;
+  if(ic!=null)target.Icon=ic;
+ }
  static void Init(){
   using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("Shell.xaml"))w=(Window)XamlReader.Load(s);
+  ApplyAppIcon(w);
+  var brandIcon=w.FindName("BrandIcon") as Image;if(brandIcon!=null)brandIcon.Source=AppIconImage;
   titles=Get<ListBox>("Titles");
   foreach(int j in new[]{0,2,3,4,6}){int idx=j;Btn(nav[idx]).Click+=delegate{Page(idx);};}
   SetupLive();SetupOverlay();SetupPatch();SetupWorkflowOrchestrator();SetupProof();SetupExtraction();SetupRenpy();SetupLibrary();SetupLauncher();SetupSettingsUi();SetupWorkflowWizard();SetupStageWorkbench();
@@ -227,7 +250,23 @@ partial class App {
     if(instance==null||!first){MessageBox.Show("VNTranslate 已在运行。");return 0;}
    }
    if(test)file=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString(),"test.xml");
-   var app=new Application();Load();Init();
+   var app=new Application();
+   SplashWindow splash=null;
+   DateTime splashStart=DateTime.UtcNow;
+   if(!test){
+    splash=new SplashWindow();
+    splash.Show();
+    splash.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.Render,new Action(delegate{}));
+    splash.SetStatus("正在读取本机配置…");
+   }
+   try{
+    Load();
+    if(splash!=null)splash.SetStatus("正在加载工作台界面…");
+    Init();
+    if(splash!=null)splash.WaitMinimumAndFadeOut(splashStart,w,1150);
+   }finally{
+    if(splash!=null){try{splash.Close();}catch{}}
+   }
    if(!test&&IsLowIntegrity()){
     string warn="检测到当前程序正以低完整性级别运行（常见于从受沙盒保护的仓库 dist\\ 目录直接启动），无法写入 %LOCALAPPDATA%\\VNTranslate 下的配置与 SQLite 缓存。\n请使用安装版（%LOCALAPPDATA%\\Programs\\VNTranslate）或将便携包解压至普通目录后再启动。";
     Say(warn.Replace("\n"," "));
@@ -261,7 +300,8 @@ partial class App {
     w.Close();p=new Profile();Load();
     return p.Games.Count==1&&p.Model=="local"?0:2;
    }
-   return app.Run(w);
+   app.MainWindow=w;
+   return app.Run();
   }catch(Exception ex){if(test){try{File.WriteAllText(Path.Combine(Path.GetTempPath(),"VNTranslate-test-"+Guid.NewGuid().ToString("N")+".log"),ex.GetType().Name+"\n"+ex.StackTrace);}catch{}}else MessageBox.Show(ex.Message+"\n配置路径："+file);return 1;}
  }
 }

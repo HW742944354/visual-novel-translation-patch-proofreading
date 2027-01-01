@@ -63,4 +63,4 @@ SOFTWARE.
 
 ## 本次新增代码的许可
 
-由本项目作者原创的整合代码、桥接代码与文档按 **MIT License** 发布（版权声明见根目录 [`LICENSE`](../LICENSE)）。该许可不适用于上列第三方组件：GARbro 依其 MIT 许可，LunaTranslator 仅为设计参考（GPL-3.0）且未包含其源码，krkrxp3 与 BlueKiri 的上游未附明确许可证，按原样引用且版权归原作者所有。
+由本项目作者原创的整合代码、桥接代码与文档按 **MIT + NO CLAUDE License（MITNC-1.0，`LicenseRef-MITNC-1.0`，Source-Available 非 OSI 开源协议，完整条款见根目录 [`LICENSE`](../LICENSE)）** 发布，显式排除 Anthropic / Claude 及其关联方与爬虫/训练评估管线使用。该许可不适用于上列第三方组件：GARbro 依其 MIT 许可，LunaTranslator 仅为设计参考（GPL-3.0）且未包含其源码，krkrxp3 与 BlueKiri 的上游未附明确许可证，按原样引用且版权归原作者所有。

@@ -307,12 +307,13 @@ partial class App {
   public WorkflowWindow(Window ownerWin,WorkflowGameProfile prof,WorkflowReport state){
    owner=ownerWin;resumeState=state;
    Title="Saku 全流程自动任务";Width=1100;Height=820;MinWidth=930;MinHeight=650;
+   App.ApplyAppIcon(this);
    Background=B(10,18,28);Foreground=B(220,235,250);FontFamily=new FontFamily("Microsoft YaHei UI");FontSize=13;
    WindowStartupLocation=WindowStartupLocation.CenterOwner;if(owner!=null)Owner=owner;
    var root=new DockPanel{Margin=new Thickness(14)};
 
    var head=new StackPanel{Margin=new Thickness(0,0,0,8)};
-   head.Children.Add(new TextBlock{Text="Saku 全流程自动任务（v2.0.0）",FontSize=21,FontWeight=FontWeights.Bold,Foreground=B(190,170,255)});
+   head.Children.Add(new TextBlock{Text="Saku 全流程自动任务（v2.0.1）",FontSize=21,FontWeight=FontWeights.Bold,Foreground=B(190,170,255)});
    head.Children.Add(new TextBlock{Margin=new Thickness(0,4,0,0),TextWrapping=TextWrapping.Wrap,Foreground=B(145,170,195),Text="预检 → （可选）创建隔离测试副本 → 构建并校验 .vnpatch → 安装 Cx patch2 → 启动游戏自动读档 OCR 验收 → 自动还原/报告。原版目录只读；失败或取消可断点续跑。"});
    DockPanel.SetDock(head,Dock.Top);root.Children.Add(head);
 

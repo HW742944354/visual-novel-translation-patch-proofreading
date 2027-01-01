@@ -221,6 +221,7 @@ partial class App {
    Title="生成基础翻译稿",Owner=w,Width=580,SizeToContent=SizeToContent.Height,
    WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new SolidColorBrush(Color.FromRgb(17,27,41))
   };
+  ApplyAppIcon(dlg);
   var sp=new StackPanel{Margin=new Thickness(18)};
   sp.Children.Add(new TextBlock{Text="当前工程还有 "+empty+" / "+current.Rows.Count+" 条未译空行",FontSize=17,FontWeight=FontWeights.Bold,Foreground=Brushes.White});
   sp.Children.Add(new TextBlock{
@@ -348,6 +349,7 @@ partial class App {
    Title="补丁向导（检测旧工程与游戏类型）",Owner=w,Width=720,SizeToContent=SizeToContent.Height,
    WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new SolidColorBrush(Color.FromRgb(17,27,41))
   };
+  ApplyAppIcon(dlg);
   var sp=new StackPanel{Margin=new Thickness(18)};
   sp.Children.Add(new TextBlock{Text="已检测到 "+found.Count+" 个可用工程 / 实时记录",FontSize=17,FontWeight=FontWeights.Bold,Foreground=Brushes.White});
   sp.Children.Add(new TextBlock{

@@ -128,6 +128,7 @@ partial class App {
  }
  static string EditText(string title,string text){
   var dialog=new Window{Owner=w,Width=540,Height=380,Title=title,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+  ApplyAppIcon(dialog);
   var layout=new DockPanel{Margin=new Thickness(16)};
   var box=new TextBox{Text=text,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
   var save=new Button{Content="确定",Height=36};save.Click+=delegate{dialog.DialogResult=true;};

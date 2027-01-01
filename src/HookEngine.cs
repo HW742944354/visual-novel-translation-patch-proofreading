@@ -347,6 +347,7 @@ partial class App {
   var bar2=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,8,0,0)};bar2.Children.Add(codeBox);bar2.Children.Add(btnInject);
   var panel=new StackPanel{Margin=new Thickness(14)};panel.Children.Add(info);panel.Children.Add(gridView);panel.Children.Add(bar1);panel.Children.Add(bar2);
   var dlg=new Window{Title="HOOK 线程选择器（Textractor）",Width=820,SizeToContent=SizeToContent.Height,Owner=w,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(17,27,41)),Content=panel};
+  ApplyAppIcon(dlg);
   reload();
   dlg.ShowDialog();
  }

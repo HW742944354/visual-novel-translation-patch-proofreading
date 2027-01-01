@@ -777,6 +777,7 @@ public class ArchiveWorkshopWindow : Window {
 
  public ArchiveWorkshopWindow(Window owner,string initialDir){
   Title="归档浏览器（XP3 / GARbro 通用归档 · 解包与重打包）";
+  App.ApplyAppIcon(this);
   Owner=owner;Width=1240;Height=780;MinWidth=960;MinHeight=620;
   WindowStartupLocation=WindowStartupLocation.CenterOwner;
   Background=new SolidColorBrush(Color.FromRgb(17,27,41));
@@ -1161,6 +1162,7 @@ public class ArchiveWorkshopWindow : Window {
    Owner=this,Width=800,Height=560,WindowStartupLocation=WindowStartupLocation.CenterOwner,
    Background=new SolidColorBrush(Color.FromRgb(17,27,41)),Foreground=Brushes.White
   };
+  App.ApplyAppIcon(win);
   if(ArchiveWorkshopCore.IsImageExt(e.Extension)){
    try{
     var bmp=new BitmapImage();
@@ -1359,6 +1361,7 @@ public class ArchiveWorkshopWindow : Window {
 
  void OpenRepackDialog(string defaultDir){
   var dlg=new Window{Title="重新打包文件夹为 XP3（支持加密）",Owner=this,Width=560,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new SolidColorBrush(Color.FromRgb(17,27,41)),Foreground=Brushes.White};
+  App.ApplyAppIcon(dlg);
   var sp=new StackPanel{Margin=new Thickness(16)};
   sp.Children.Add(new TextBlock{Text="源文件夹",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255))});
   var srcBox=new TextBox{Text=defaultDir,Padding=new Thickness(6),Margin=new Thickness(0,4,0,8),Background=new SolidColorBrush(Color.FromRgb(25,42,64)),Foreground=Brushes.White,CaretBrush=Brushes.White};

@@ -262,6 +262,7 @@ public class BlueKiriWindow : Window {
 
  public BlueKiriWindow(Window owner){
   Title="BlueKiri 文本工具（拆分 · 回填 · TL 对照）";
+  App.ApplyAppIcon(this);
   Owner=owner;Width=920;Height=600;MinWidth=760;MinHeight=480;
   WindowStartupLocation=WindowStartupLocation.CenterOwner;
   Background=new SolidColorBrush(Color.FromRgb(17,27,41));
