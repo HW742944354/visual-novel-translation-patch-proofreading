@@ -1,7 +1,20 @@
 > [!NOTE]
-> **版本状态说明（2027-01-01 同步）**：2026-12-30 曾因提前跳号退回 `v1.7.1`；2027-01-01 经用户 m14213 明确同意正式进入 **`v2.0.0`**，其后依序推进 `v2.0.1 → v2.0.2 → v2.0.3 → v2.0.4 → v2.0.5`（各版本均已独立打标入库）。晋升 **`v2.1.0`** 仍待用户拍板确认。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅作归档保留。
+> **版本状态说明（2027-01-01 同步）**：2026-12-30 曾因提前跳号退回 `v1.7.1`；2027-01-01 经用户 m14213 明确同意正式进入 **`v2.0.0`**，其后依序推进 `v2.0.1 → v2.0.2 → v2.0.3 → v2.0.4 → v2.0.5`，并按用户明确指令（补齐解包/重打包匹配算法并审查）晋升 **`v2.1.0`**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅作归档保留。
 
-# 当前基线 v2.0.5 · longlong/saku-flow & main
+# 当前基线 v2.1.0 · longlong/saku-flow & main
+
+## 2027-01-01 猫猫完成 `v2.1.0`（GARbro 19 种可写归档 + XP3 方案库重打包匹配）
+
+- **能力与边界**：实测随包 `GARbro` 上游程序集支持 **19 种**直接可写归档（18 种通用 + `XP3`）、**3 种**受限格式（`AMI` / `NPK` / `YPF`）、**53 类** XP3 方案（含 **448** 无加密标题）；其中 **43 类**通过合成往返、**8 类**上游未实现 `Encrypt`（双层拦截）、**2 类**（`SeitenCrypt` / `RhapsodyCrypt`）标注风险。上游只读格式无法凭空补写。
+- **改动**：扩展 `dist/runtime/garbro-bridge/garbro_bridge.cs`（重编 `garbro_bridge.exe`）支持 `writable-formats`、`repack-xp3`（修 `NoCryptTitles` 空引用改 `new NoCrypt()`、改 `FileAccess.ReadWrite`、渐进枚举/目录上限/双层拦截）、`repack-arc`；更新 `src/ArchiveExternal.cs`（精确状态分级、严格 `DONE` 协议校验）、`src/GarSchemeDialog.cs`（`repackMode` + 支持列）、`src/ArchiveWorkshop.cs`（异步加载清单、独立 `dlgClosed`/`dlgBusy`、全控件禁用、扩展名保护、准确风险与成功提示）；新增严格发布门禁 `tests/TestRepackParity.ps1` 与断言 `9801–9806`。
+- **审查说明**：用户原要求交由 `鱼鱼`（DSH NEXT CLI）审查，但本机 DSH Desktop 未运行且 `dsh.cmd` 仅在其注入终端内可用，无法直接从外部调用；改由 `龙龙`（Codex / `gpt-6.3-astra`）执行三轮独立只读复审，问题全部整改。
+- **发布产物（`scripts/package.ps1` `PASS`）**：
+  - `dist\VNTranslate.exe`：`995,840 B` | `C62C7C1D3293167B831C2CBC10714AE0DD02E90CD186F5E40AFC23B86B3BEEB7`
+  - `dist\VNTranslate-Setup.exe`：`29,550,080 B` | `4F668582E13EDD0EDFE376D8637701CCE285D2223305DC0E5DE2D30D8A05790A`
+  - `dist\VNTranslate-Portable.zip`：`28,946,638 B` | `6DE300712CF4B7B6333C5C2D2BA1DD7E3E44C621736166638A19F038F0F64B42`
+- **边界**：以上为合成数据往返与自动化回归，商业加密游戏实机重打包仍需按具体标题回读验证。
+
+# 上一基线 v2.0.5 · longlong/saku-flow & main
 
 ## 2027-01-01 16:33 猫猫完成 `v2.0.5` 打包、本机原子部署与逐版本 Git 同步
 

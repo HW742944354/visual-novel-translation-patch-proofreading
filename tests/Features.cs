@@ -968,7 +968,7 @@ partial class App {
   var bi93=w.FindName("BrandIcon") as System.Windows.Controls.Image;
   if(bi93==null||bi93.Source==null)return 93;
   string ver93=(string)typeof(SplashWindow).GetField("DisplayVersion").GetValue(null);
-  if(ver93!="v2.0.5")return 93;
+  if(ver93!="v2.1.0")return 93;
   var assocIc93=System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);
   if(assocIc93==null)return 93;
   assocIc93.Dispose();
@@ -1061,7 +1061,7 @@ partial class App {
   if(!scopes94.Exists(sc=>sc.Prefix=="scenario\\s149.ks"))return 9416;
   // WorkflowReport version synced to SplashWindow.DisplayVersion & WorkflowWindow reads saved checkboxes
   var wr94=new WorkflowReport();
-  if(wr94.Version!="2.0.5")return 9417;
+  if(wr94.Version!="2.1.0")return 9417;
   // Verify B5 dark ComboBox XAML template instantiates cleanly + M16 log redaction
   var testCb94=new System.Windows.Controls.ComboBox();testCb94.Items.Add("a");
   DevTheme.ApplyDarkCombo(testCb94);
@@ -1237,6 +1237,53 @@ partial class App {
    focus=svFocus97;changing=svChanging97;
    pl97.Text=svPackLog97;
    UpdateContextBar();
+  }
+  // Verify v2.1.0: GARbro writable archive formats & XP3 scheme repack parity
+  string lbl98;
+  if(ArchiveExternal.GetXp3RepackSupport("",out lbl98))return 9801;
+  if(ArchiveExternal.GetXp3RepackSupport("null",out lbl98))return 9801;
+  if(ArchiveExternal.GetXp3RepackSupport("HxCrypt",out lbl98))return 9801;
+  if(ArchiveExternal.GetXp3RepackSupport("ChainReactionCrypt",out lbl98))return 9801;
+  if(!ArchiveExternal.GetXp3RepackSupport("SeitenCrypt",out lbl98)||!lbl98.Contains("不对称"))return 9801;
+  if(!ArchiveExternal.GetXp3RepackSupport("RhapsodyCrypt",out lbl98)||!lbl98.Contains("文件名"))return 9801;
+  if(!ArchiveExternal.GetXp3RepackSupport("YuzuCrypt",out lbl98)||!lbl98.Contains("已通过"))return 9801;
+  if(!ArchiveExternal.GetXp3RepackSupport("FutureUnknownCrypt",out lbl98)||!lbl98.Contains("未经验证"))return 9801;
+  if(!ArchiveExternal.GetXp3RepackSupport("FutureNoCryptVariant",out lbl98)||!lbl98.Contains("未经验证"))return 9801;
+  if(ArchiveExternal.GarbroAvailable){
+   var wf98=ArchiveExternal.LoadGarbroWritableFormats(true);
+   int direct98=0,gated98=0;
+   foreach(var f98 in wf98){if(f98.RequiresParams)gated98++;else direct98++;}
+   if(direct98!=19||gated98!=3)return 9802;
+   string tmp98=Path.Combine(root,"repack98");
+   string src98=Path.Combine(tmp98,"src");
+   Directory.CreateDirectory(src98);
+   byte[] body98=new System.Text.UTF8Encoding(false).GetBytes("hello v2.1.0 repack parity!\r\n日本語テスト 中文测试\r\n");
+   File.WriteAllBytes(Path.Combine(src98,"sample.txt"),body98);
+   // 9803: GARbro XP3 encrypted scheme round-trip (YuzuCrypt AND CxEncryption)
+   string xp3Out98=Path.Combine(tmp98,"yuzu.xp3");
+   if(ArchiveExternal.RepackXp3WithGarbroScheme(src98,xp3Out98,"Sanoba Witch",new Xp3RepackOptions{CompressIndex=true,CompressContents=false})!=1||!File.Exists(xp3Out98))return 9803;
+   if(!System.Linq.Enumerable.SequenceEqual(ArchiveExternal.ReadGarbroEntryData(xp3Out98,"sample.txt","Sanoba Witch"),body98))return 9803;
+   string cxOut98=Path.Combine(tmp98,"cx.xp3");
+   if(ArchiveExternal.RepackXp3WithGarbroScheme(src98,cxOut98,ArchiveExternal.SakuCxScheme,new Xp3RepackOptions{CompressIndex=true,CompressContents=false})!=1||!File.Exists(cxOut98))return 9803;
+   if(!System.Linq.Enumerable.SequenceEqual(ArchiveExternal.ReadGarbroEntryData(cxOut98,"sample.txt",ArchiveExternal.SakuCxScheme),body98))return 9803;
+   // 9804: Generic writable archive round-trip (ZIP + RPA)
+   string zipOut98=Path.Combine(tmp98,"test.zip");
+   if(ArchiveExternal.RepackGenericArchive("ZIP",src98,zipOut98,false)!=1)return 9804;
+   byte[] zipOrigBytes98=File.ReadAllBytes(zipOut98);
+   if(!System.Linq.Enumerable.SequenceEqual(ArchiveExternal.ReadGarbroEntryData(zipOut98,"sample.txt",""),body98))return 9804;
+   string rpaOut98=Path.Combine(tmp98,"test.rpa");
+   if(ArchiveExternal.RepackGenericArchive("RPA",src98,rpaOut98,false)!=1)return 9804;
+   if(!System.Linq.Enumerable.SequenceEqual(ArchiveExternal.ReadGarbroEntryData(rpaOut98,"sample.txt",""),body98))return 9804;
+   // 9805: Refuses overwrite (exact reason + untouched bytes) and output-inside-source (exact reason + file absent)
+   bool ov98=false;try{ArchiveExternal.RepackGenericArchive("ZIP",src98,zipOut98,false);}catch(Exception ex){ov98=ex.Message.Contains("已存在");}
+   if(!ov98||!System.Linq.Enumerable.SequenceEqual(File.ReadAllBytes(zipOut98),zipOrigBytes98))return 9805;
+   string inSrcPath98=Path.Combine(src98,"bad.zip");
+   bool inSrc98=false;try{ArchiveExternal.RepackGenericArchive("ZIP",src98,inSrcPath98,false);}catch(Exception ex){inSrc98=ex.Message.Contains("源打包目录内");}
+   if(!inSrc98||File.Exists(inSrcPath98))return 9805;
+   // 9806: Bridge-enforced unsupported Encrypt scheme fails with explicit reason & leaves zero output/.tmp files
+   string badXp3=Path.Combine(tmp98,"hx_fail.xp3");
+   bool hxFail98=false;try{ArchiveExternal.RepackXp3WithGarbroScheme(src98,badXp3,"AMBITIOUS MISSION After Episode 1",new Xp3RepackOptions());}catch(Exception ex){hxFail98=ex.Message.Contains("未实现")||ex.Message.Contains("暂不支持");}
+   if(!hxFail98||Directory.GetFiles(tmp98,"hx_fail.xp3*").Length!=0)return 9806;
   }
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){

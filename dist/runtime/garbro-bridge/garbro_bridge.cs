@@ -5,10 +5,13 @@
 //
 // 用法：
 //   garbro_bridge.exe schemes
+//   garbro_bridge.exe writable-formats
 //   garbro_bridge.exe suggest <archive.xp3>
 //   garbro_bridge.exe list <archive.xp3> <scheme>
 //   garbro_bridge.exe extract <archive.xp3> <outdir> <scheme> [entries-file]
 //   garbro_bridge.exe attempt <archive.xp3> <candidates-file>
+//   garbro_bridge.exe repack-xp3 <srcdir> <out.xp3> <scheme> [--flatten] [--no-compress-index] [--compress-contents]
+//   garbro_bridge.exe repack-arc <tag> <srcdir> <out.arc> [--flatten]
 //
 // <scheme> 是 GARbro 的“游戏标题”（如 Koi ga Saku Koro Sakura Doki）。
 // 找不到 GARbro 时，用 --engine <GARbro 目录> 或环境变量 GARBRO_DIR 指定。
@@ -66,10 +69,13 @@ namespace GarbroBridge
         private static void Usage()
         {
             Console.WriteLine("garbro_bridge.exe schemes");
+            Console.WriteLine("garbro_bridge.exe writable-formats");
             Console.WriteLine("garbro_bridge.exe suggest <archive>");
             Console.WriteLine("garbro_bridge.exe list <archive> <scheme>");
             Console.WriteLine("garbro_bridge.exe extract <archive> <outdir> <scheme> [entries-file]");
             Console.WriteLine("garbro_bridge.exe attempt <archive> <candidates-file>  自动尝试候选方案（每行一个）");
+            Console.WriteLine("garbro_bridge.exe repack-xp3 <srcdir> <out.xp3> <scheme> [--flatten] [--no-compress-index] [--compress-contents]");
+            Console.WriteLine("garbro_bridge.exe repack-arc <tag> <srcdir> <out.arc> [--flatten]");
             Console.WriteLine("可选：--engine <GARbro 目录>，或环境变量 GARBRO_DIR");
         }
 
@@ -145,6 +151,7 @@ namespace GarbroBridge
         {
             string cmd = a[0].ToLowerInvariant();
             if (cmd == "schemes") return ListSchemes();
+            if (cmd == "writable-formats") return ListWritableFormats();
             if (cmd == "suggest")
             {
                 if (a.Count < 2) { Usage(); return 2; }
@@ -164,6 +171,30 @@ namespace GarbroBridge
             {
                 if (a.Count < 3) { Usage(); return 2; }
                 return Attempt(a[1], a[2]);
+            }
+            if (cmd == "repack-xp3")
+            {
+                if (a.Count < 4) { Usage(); return 2; }
+                bool flatten = false, compressIndex = true, compressContents = false;
+                for (int i = 4; i < a.Count; i++)
+                {
+                    if (a[i] == "--flatten") flatten = true;
+                    else if (a[i] == "--no-compress-index") compressIndex = false;
+                    else if (a[i] == "--compress-contents") compressContents = true;
+                    else { Fail("未知参数: " + a[i]); return 2; }
+                }
+                return RepackXp3(a[1], a[2], a[3], flatten, compressIndex, compressContents);
+            }
+            if (cmd == "repack-arc")
+            {
+                if (a.Count < 4) { Usage(); return 2; }
+                bool flatten = false;
+                for (int i = 4; i < a.Count; i++)
+                {
+                    if (a[i] == "--flatten") flatten = true;
+                    else { Fail("未知参数: " + a[i]); return 2; }
+                }
+                return RepackArc(a[1], a[2], a[3], flatten);
             }
             Usage();
             return 2;
@@ -607,6 +638,258 @@ namespace GarbroBridge
             }
             Console.WriteLine("RESULT\t" + ok + "\t" + failed + "\t" + skipped + "\t" + bytes);
             return failed > 0 ? 1 : 0;
+        }
+
+        // ---- repack support (all GARbro writable formats & XP3 schemes) ----
+        private const long MaxRepackEntryBytes = 128L * 1024 * 1024;
+        private const long MaxRepackTotalBytes = 2L * 1024 * 1024 * 1024;
+        private const int MaxRepackFiles = 200000;
+        private const int MaxRepackDirs = 50000;
+        private static readonly HashSet<string> UnsupportedXp3RepackTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+            "ChainReactionCrypt", "ChocolatCrypt", "HachukanoCrypt", "SisMikoCrypt", "XanaduCrypt",
+            "HxCrypt", "HxCryptLite", "NinkiSeiyuuCrypt"
+        };
+
+        private static string FormatParamRequirement(string tag)
+        {
+            if (string.Equals(tag, "AMI", StringComparison.OrdinalIgnoreCase))
+                return "仅支持特定 AMI 图像资源打包，不支持任意目录";
+            if (string.Equals(tag, "NPK", StringComparison.OrdinalIgnoreCase))
+                return "需要指定游戏专用加密方案";
+            if (string.Equals(tag, "YPF", StringComparison.OrdinalIgnoreCase))
+                return "需要提供游戏专用密钥";
+            return "";
+        }
+
+        private static int ListWritableFormats()
+        {
+            LoadGameData();
+            var list = new List<GameRes.ArchiveFormat>();
+            foreach (var af in GameRes.FormatCatalog.Instance.ArcFormats)
+            {
+                if (!af.CanWrite) continue;
+                var m = af.GetType().GetMethod("Create", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+                if (m == null) continue;
+                list.Add(af);
+            }
+            list.Sort((x, y) => string.Compare(x.Tag, y.Tag, StringComparison.OrdinalIgnoreCase));
+            foreach (var af in list)
+            {
+                string exts = af.Extensions == null ? "" : string.Join(",", af.Extensions.ToArray());
+                string note = FormatParamRequirement(af.Tag);
+                string req = note.Length > 0 ? "1" : "0";
+                Console.WriteLine("FORMAT\t" + Clean(af.Tag) + "\t" + Clean(exts) + "\t" + req + "\t" + Clean(note));
+            }
+            Console.WriteLine("COUNT\t" + list.Count);
+            return 0;
+        }
+
+        private static void RejectReparse(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return;
+            string cur = Path.GetFullPath(path);
+            while (!string.IsNullOrEmpty(cur))
+            {
+                if (Directory.Exists(cur) || File.Exists(cur))
+                {
+                    if ((File.GetAttributes(cur) & FileAttributes.ReparsePoint) != 0)
+                        throw new IOException("拒绝访问重解析点/符号链接: " + cur);
+                }
+                string parent = Path.GetDirectoryName(cur);
+                if (string.IsNullOrEmpty(parent) || string.Equals(parent, cur, StringComparison.OrdinalIgnoreCase)) break;
+                cur = parent;
+            }
+        }
+
+        private static bool IsUnderDir(string path, string rootDir)
+        {
+            string p = Path.GetFullPath(path);
+            string r = Path.GetFullPath(rootDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            return p.StartsWith(r, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static List<KeyValuePair<string, string>> CollectAndValidateRepackInputs(string srcRoot, string outFull, bool flatten)
+        {
+            RejectReparse(srcRoot);
+            if (!Directory.Exists(srcRoot)) throw new DirectoryNotFoundException("源打包目录不存在: " + srcRoot);
+            RejectReparse(outFull);
+            if (IsUnderDir(outFull, srcRoot)) throw new IOException("输出归档不能位于源打包目录内");
+            if (File.Exists(outFull)) throw new IOException("输出文件已存在，请指定新文件名: " + outFull);
+            var files = new List<KeyValuePair<string, string>>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var stack = new Stack<string>();
+            stack.Push(srcRoot);
+            int dirCount = 0;
+            long total = 0;
+            while (stack.Count > 0)
+            {
+                string cur = stack.Pop();
+                dirCount++;
+                if (dirCount > MaxRepackDirs) throw new IOException("子目录数量超过上限 " + MaxRepackDirs);
+                if ((File.GetAttributes(cur) & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("拒绝遍历链接目录: " + cur);
+                foreach (string d in Directory.EnumerateDirectories(cur))
+                {
+                    if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0)
+                        throw new IOException("拒绝遍历链接目录: " + d);
+                    stack.Push(d);
+                    if (dirCount + stack.Count > MaxRepackDirs) throw new IOException("子目录数量超过上限 " + MaxRepackDirs);
+                }
+                foreach (string fp in Directory.EnumerateFiles(cur))
+                {
+                    if ((File.GetAttributes(fp) & FileAttributes.ReparsePoint) != 0)
+                        throw new IOException("拒绝打包链接文件: " + fp);
+                    string rel = fp.Substring(srcRoot.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Replace('\\', '/');
+                    string entryName = flatten ? Path.GetFileName(rel) : rel;
+                    string safe = SafeRelative(entryName);
+                    if (safe == null) throw new IOException("条目路径不安全，拒绝打包: " + entryName);
+                    if (!seen.Add(safe)) throw new IOException("存在重名打包条目: " + safe);
+                    long len = new FileInfo(fp).Length;
+                    if (len > MaxRepackEntryBytes) throw new IOException("单个文件超过 128 MB: " + rel);
+                    total += len;
+                    if (total > MaxRepackTotalBytes) throw new IOException("总打包体积超过 2 GB");
+                    files.Add(new KeyValuePair<string, string>(fp, safe));
+                    if (files.Count > MaxRepackFiles) throw new IOException("打包文件数量超过上限 " + MaxRepackFiles);
+                }
+            }
+            if (files.Count == 0) throw new IOException("源目录为空，没有可打包的文件");
+            files.Sort((x, y) => String.Compare(x.Value, y.Value, StringComparison.OrdinalIgnoreCase));
+            return files;
+        }
+
+        private static string PrepareWorkDir(string srcRoot, List<KeyValuePair<string, string>> items, bool flatten, out string tempStageDir)
+        {
+            tempStageDir = null;
+            if (!flatten) return srcRoot;
+            tempStageDir = Path.Combine(Path.GetTempPath(), "vnt-stage-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tempStageDir);
+            foreach (var kv in items)
+            {
+                RejectReparse(kv.Key);
+                long curLen = new FileInfo(kv.Key).Length;
+                if (curLen > MaxRepackEntryBytes) throw new IOException("文件在打包前超过 128 MB: " + kv.Value);
+                string dest = Path.Combine(tempStageDir, kv.Value.Replace('/', Path.DirectorySeparatorChar));
+                File.Copy(kv.Key, dest, false);
+            }
+            return tempStageDir;
+        }
+
+        private static int RepackXp3(string srcDir, string outXp3, string scheme, bool flatten, bool compressIndex, bool compressContents)
+        {
+            LoadGameData();
+            string srcRoot = Path.GetFullPath(srcDir);
+            string outFull = Path.GetFullPath(outXp3);
+            var items = CollectAndValidateRepackInputs(srcRoot, outFull, flatten);
+            foreach (var kv in items)
+            {
+                if (Encoding.Unicode.GetBytes(kv.Value).Length / 2 > ushort.MaxValue)
+                    throw new IOException("路径长度超过 XP3 限制: " + kv.Value);
+            }
+            string reqScheme = (scheme ?? "").Trim();
+            GameRes.Formats.KiriKiri.Xp3Opener opener = (GameRes.Formats.KiriKiri.Xp3Opener)GameRes.FormatCatalog.Instance.ArcFormats.First(a => a.Tag == "XP3");
+            var options = (GameRes.Formats.KiriKiri.Xp3Options)opener.GetDefaultOptions();
+            if (reqScheme.Length == 0 || string.Equals(reqScheme, "none", StringComparison.OrdinalIgnoreCase))
+            {
+                options.Scheme = new GameRes.Formats.KiriKiri.NoCrypt();
+            }
+            else if (GameRes.Formats.KiriKiri.Xp3Opener.KnownSchemes.ContainsKey(reqScheme))
+            {
+                options.Scheme = GameRes.Formats.KiriKiri.Xp3Opener.KnownSchemes[reqScheme];
+                string schemeType = options.Scheme == null ? "null" : options.Scheme.GetType().Name;
+                if (UnsupportedXp3RepackTypes.Contains(schemeType))
+                    throw new NotSupportedException("加密方式 " + schemeType + " 在 GARbro 上游未实现 Encrypt，暂不支持重打包");
+            }
+            else if (GameRes.Formats.KiriKiri.Xp3Opener.NoCryptTitles.Contains(reqScheme))
+            {
+                options.Scheme = new GameRes.Formats.KiriKiri.NoCrypt();
+            }
+            else
+            {
+                throw new ArgumentException("未知的 GARbro XP3 加密方案: " + reqScheme);
+            }
+            options.RetainDirs = !flatten;
+            options.CompressIndex = compressIndex;
+            options.CompressContents = compressContents;
+
+            string outParent = Path.GetDirectoryName(outFull);
+            if (!string.IsNullOrEmpty(outParent)) Directory.CreateDirectory(outParent);
+            string tmpOut = outFull + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            string tempStage = null;
+            string prevCwd = Environment.CurrentDirectory;
+            bool moved = false;
+            try
+            {
+                string workDir = PrepareWorkDir(srcRoot, items, flatten, out tempStage);
+                Environment.CurrentDirectory = workDir;
+                var entries = new List<GameRes.Entry>(items.Count);
+                foreach (var kv in items)
+                    entries.Add(new Xp3Entry { Name = kv.Value });
+                using (var outFs = new FileStream(tmpOut, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+                    opener.Create(outFs, entries, options, null);
+                long size = new FileInfo(tmpOut).Length;
+                File.Move(tmpOut, outFull);
+                moved = true;
+                Console.WriteLine("DONE\t" + size + "\t" + entries.Count + "\t" + B64(outFull));
+                return 0;
+            }
+            finally
+            {
+                try { Environment.CurrentDirectory = prevCwd; } catch (Exception ce) { Console.Error.WriteLine("WARN\t恢复工作目录失败: " + Clean(ce.Message)); }
+                if (!moved) { try { if (File.Exists(tmpOut)) File.Delete(tmpOut); } catch (Exception te) { Console.Error.WriteLine("WARN\t清理临时文件失败: " + Clean(te.Message)); } }
+                if (tempStage != null) { try { Directory.Delete(tempStage, true); } catch (Exception se) { Console.Error.WriteLine("WARN\t清理暂存目录失败: " + Clean(se.Message)); } }
+            }
+        }
+
+        private static int RepackArc(string tag, string srcDir, string outArc, bool flatten)
+        {
+            LoadGameData();
+            string reqTag = (tag ?? "").Trim();
+            if (reqTag.Length == 0) throw new ArgumentException("归档格式标签不能为空");
+            if (string.Equals(reqTag, "XP3", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("XP3 请使用 repack-xp3 命令以支持方案与选项校验");
+            string paramNote = FormatParamRequirement(reqTag);
+            if (paramNote.Length > 0)
+                throw new NotSupportedException(reqTag + " 暂不支持无参数直接打包（" + paramNote + "）");
+            GameRes.ArchiveFormat fmt = null;
+            foreach (var af in GameRes.FormatCatalog.Instance.ArcFormats)
+            {
+                if (!af.CanWrite) continue;
+                if (!string.Equals(af.Tag, reqTag, StringComparison.OrdinalIgnoreCase)) continue;
+                var m = af.GetType().GetMethod("Create", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+                if (m != null) { fmt = af; break; }
+            }
+            if (fmt == null) throw new NotSupportedException("GARbro 不支持创建该归档格式: " + reqTag);
+            string srcRoot = Path.GetFullPath(srcDir);
+            string outFull = Path.GetFullPath(outArc);
+            var items = CollectAndValidateRepackInputs(srcRoot, outFull, flatten);
+            string outParent = Path.GetDirectoryName(outFull);
+            if (!string.IsNullOrEmpty(outParent)) Directory.CreateDirectory(outParent);
+            string tmpOut = outFull + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            string tempStage = null;
+            string prevCwd = Environment.CurrentDirectory;
+            bool moved = false;
+            try
+            {
+                string workDir = PrepareWorkDir(srcRoot, items, flatten, out tempStage);
+                Environment.CurrentDirectory = workDir;
+                var options = fmt.GetDefaultOptions();
+                var entries = new List<GameRes.Entry>(items.Count);
+                foreach (var kv in items)
+                    entries.Add(new GameRes.Entry { Name = kv.Value });
+                using (var outFs = new FileStream(tmpOut, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+                    fmt.Create(outFs, entries, options, null);
+                long size = new FileInfo(tmpOut).Length;
+                File.Move(tmpOut, outFull);
+                moved = true;
+                Console.WriteLine("DONE\t" + size + "\t" + entries.Count + "\t" + B64(outFull));
+                return 0;
+            }
+            finally
+            {
+                try { Environment.CurrentDirectory = prevCwd; } catch (Exception ce) { Console.Error.WriteLine("WARN\t恢复工作目录失败: " + Clean(ce.Message)); }
+                if (!moved) { try { if (File.Exists(tmpOut)) File.Delete(tmpOut); } catch (Exception te) { Console.Error.WriteLine("WARN\t清理临时文件失败: " + Clean(te.Message)); } }
+                if (tempStage != null) { try { Directory.Delete(tempStage, true); } catch (Exception se) { Console.Error.WriteLine("WARN\t清理暂存目录失败: " + Clean(se.Message)); } }
+            }
         }
     }
 }

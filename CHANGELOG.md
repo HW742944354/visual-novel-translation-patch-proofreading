@@ -3,7 +3,25 @@
 > [!NOTE]
 > **版本规范现行口径（2027-01-01 同步）**：`2.0.0-preview.1`–`2.0.0-preview.4` 为 2026-12-30 之前的历史提前跳号记录（仅作归档，不改写 Git 历史）。2027-01-01 经用户 m14213 明确同意正式进入 `v2.0.0`，其后依次按次版本推进 `v2.0.1 → v2.0.2 → v2.0.3 → v2.0.4 → v2.0.5`；晋升 **`v2.1.0`** 仍须经阶段审查收口并由用户拍板。
 
-## `v2.0.5`（当前 · 独立审查全面收口、数据保护与脱敏加固 · `bb409f5`）
+## `v2.1.0`（当前 · 解包/重打包算法匹配：GARbro 19 种可写归档 + XP3 方案库重打包）
+
+- **回答背景与能力边界**：此前重打包仅支持 `none` + 4 个 `krkrxp3` 模式 + 1 个硬编码 `SakuCxScheme`；经对随包 `GARbro` 上游程序集实测，共检测到 **19 种**可直接尝试创建的归档格式（18 种通用 + `XP3`）、**3 种**受限格式（`AMI` 仅特定图像资源、`NPK` 需加密方案、`YPF` 需密钥）以及 **53 类** XP3 方案（含 **448 个**无加密标题）。**上游其余归档格式为只读，无法强行 1:1 补写；8 类 XP3 方案上游未实现 `Encrypt`（`ChainReactionCrypt` / `ChocolatCrypt` / `HachukanoCrypt` / `SisMikoCrypt` / `XanaduCrypt` / `HxCrypt` / `HxCryptLite` / `NinkiSeiyuuCrypt`）已双层拦截。**
+- **桥接后端扩展（`dist/runtime/garbro-bridge/garbro_bridge.cs` + `garbro_bridge.exe`）**：新增 `writable-formats`、`repack-xp3`（支持 `KnownSchemes` 全量、`NoCryptTitles` 修复改用 `new NoCrypt()`、`--flatten` / `--no-compress-index` / `--compress-contents`）、`repack-arc`（18 种通用格式直接写入，拒绝 `XP3` 误走通用入口）。全部使用 `FileAccess.ReadWrite`、`Directory.Enumerate*` 渐进枚举、`MaxRepackDirs=50000`、遍历期早检查体积/重解析点、`flatten` 复制前二次校验、独立暂存目录与 `FileMode.CreateNew` 原子发布，清理异常显式输出 stderr `WARN`。保留 `garbro_cx_repack.exe` 与既有 5 个桥接命令不变。
+- **应用层与 UI（`src/ArchiveExternal.cs`、`src/GarSchemeDialog.cs`、`src/ArchiveWorkshop.cs`）**：
+  - 新增 `GarWritableFormat`、`LoadGarbroWritableFormats`、`RepackXp3WithGarbroScheme`、`RepackGenericArchive` 与严格 `ParseBridgeRepackCount`（要求唯一 `DONE`、`count>0`、`size>0`、路径与实际文件大小一致）。
+  - `GetXp3RepackSupport` 区分精确无加密（`NoCrypt` / `NoCryptAlgorithm` / `PureMoreCrypt`）、40 类已通过合成往返加密、2 类风险（`SeitenCrypt` 不对称、`RhapsodyCrypt` 文件名畸形）、8 类未实现与未识别/未经验证类型。
+  - `GarSchemeDialog` 新增 `repackMode` 与「打包支持」列（兼容原 3 参构造）。
+  - `OpenRepackDialog` 支持全部 19 种可写归档 + GARbro XP3 方案库；可写格式清单移至 `dlg.Loaded` 异步加载；独立 `dlgClosed` / `dlgBusy` + `Closing` 拦截防重入；全部参数控件同步禁用；手动扩展名保护与 `try/catch`；区分引擎显示完成提示与准确风险文案。
+- **验证与审查（2027-01-01）**：
+  - 独立只读审查（说明：`鱼鱼` / DSH NEXT CLI 未在外部终端暴露直连入口，由 `龙龙` `gpt-6.3-astra` 执行三轮独立只读复审并完成全部整改）。
+  - 新增严格发布门禁 [TestRepackParity.ps1](tests/TestRepackParity.ps1)（断言 `18/18` 通用往返、43/53 XP3 类别往返、8 预期不支持、2 已知风险、3 受限拒绝、子目录保留、`--flatten` 重名拒绝、空目录拒绝、覆盖拒绝与零 `vnt-stage-*` 泄漏）及 `tests/Features.cs` 加固断言 **`9801–9806`**（含 `CxEncryption` + `YuzuCrypt` 双往返）。
+  - **发布产物（`scripts/package.ps1` `PASS`）**：
+    - `dist\VNTranslate.exe`：`995,840 B` | `C62C7C1D3293167B831C2CBC10714AE0DD02E90CD186F5E40AFC23B86B3BEEB7`
+    - `dist\VNTranslate-Setup.exe`：`29,550,080 B` | `4F668582E13EDD0EDFE376D8637701CCE285D2223305DC0E5DE2D30D8A05790A`
+    - `dist\VNTranslate-Portable.zip`：`28,946,638 B` | `6DE300712CF4B7B6333C5C2D2BA1DD7E3E44C621736166638A19F038F0F64B42`
+  - **边界**：以上为合成数据往返与自动化回归，未声称在所有商业加密游戏实机上逐一验收。
+
+## `v2.0.5`（上一版本 · 独立审查全面收口、数据保护与脱敏加固 · `bb409f5`）
 
 - **未保存工程与脏标记（B1 / B2 / H-01 / M-01）**：`ExtractPage`、`ScriptDiscovery`、`WorkflowWizard`、`PatchWorkbench` 全部统一走 `ConfirmUnsavedProject()`；抽取 `OpenProjectInteractive(bool skipUnsavedConfirm)` 与 `ImportPatchWorkbench(bool skipUnsavedConfirm)` 消除向导重复弹窗；选择「否 / 取消」保留 `projectDirty=true`，仅在新工程成功接管或存盘（`Batch` / `Transcript` / `WorkflowWizard` / `PatchWorkbench`）时清除；`Ready()` 首次保存失败回滚 `projectFile`。
 - **校对筛选刷新防回写（龙龙首轮抓出 B-01）**：`FilterProof(bool flushEditor=true)` 与 `RefreshProofViewAfterMutation()` 改用 `FilterProof(false)`，避免 Undo / 批翻修改模型后被旧编辑框文本写回；补齐 `Batch.cs` 收尾、`ProofLock` 与 `Undo` 刷新。

@@ -26,14 +26,20 @@ public class GarSchemeDialog : Window {
  bool closed;
  CancellationTokenSource probeCts;
 
+ readonly bool repackMode;
  public string SelectedScheme;
+ public string SelectedSchemeType;
  public bool UsedAuto;
  public int AutoScore;
 
- public GarSchemeDialog(Window owner,string archivePath,IList<GarSchemeEntry> schemes){
+ public GarSchemeDialog(Window owner,string archivePath,IList<GarSchemeEntry> schemes)
+  :this(owner,archivePath,schemes,false){}
+
+ public GarSchemeDialog(Window owner,string archivePath,IList<GarSchemeEntry> schemes,bool repackMode){
   this.archivePath=archivePath;
+  this.repackMode=repackMode;
   allSchemes=(schemes??new List<GarSchemeEntry>()).ToList();
-  Title="GARbro 加密方案库 — 选择 XP3 专用方案";Owner=owner;
+  Title=repackMode?"GARbro 加密方案库 — 选择 XP3 重打包方案":"GARbro 加密方案库 — 选择 XP3 专用方案";Owner=owner;
   App.ApplyAppIcon(this);
   Width=980;Height=640;MinWidth=860;MinHeight=480;
   WindowStartupLocation=WindowStartupLocation.CenterOwner;
@@ -45,7 +51,9 @@ public class GarSchemeDialog : Window {
 
   var root=new DockPanel{Margin=new Thickness(14)};
   var intro=new TextBlock{
-   Text="共 "+allSchemes.Count+" 个 GARbro XP3 方案（含无加密标题）。可按类型筛选或搜索标题，选中后点击「使用所选方案」；也可对当前可见列表的前 240 条自动试探。",
+   Text=repackMode
+    ?"共 "+allSchemes.Count+" 个 GARbro XP3 方案（具体支持与已知风险见「打包支持」列）。选中支持打包的方案后点击「使用所选方案」。"
+    :"共 "+allSchemes.Count+" 个 GARbro XP3 方案（含无加密标题）。可按类型筛选或搜索标题，选中后点击「使用所选方案」；也可对当前可见列表的前 240 条自动试探。",
    TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8),
    Foreground=new SolidColorBrush(Color.FromRgb(145,173,204)),FontSize=12
   };
@@ -65,12 +73,13 @@ public class GarSchemeDialog : Window {
   DockPanel.SetDock(filterRow,Dock.Top);root.Children.Add(filterRow);
 
   var bottom=new StackPanel{Margin=new Thickness(0,8,0,0)};
-  statusText.Text="选择一个方案，或运行自动试探。";statusText.TextWrapping=TextWrapping.Wrap;
+  statusText.Text=repackMode?"请选择一个支持打包的 XP3 加密方案。":"选择一个方案，或运行自动试探。";statusText.TextWrapping=TextWrapping.Wrap;
   statusText.Foreground=new SolidColorBrush(Color.FromRgb(135,212,245));statusText.Margin=new Thickness(0,0,0,6);
   bottom.Children.Add(statusText);
   var row=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
   useButton.Content="使用所选方案";useButton.IsEnabled=false;StyleButton(useButton,Color.FromRgb(19,127,112));
   autoButton.Content="自动试探当前列表";StyleButton(autoButton,Color.FromRgb(138,90,25));
+  if(repackMode)autoButton.Visibility=Visibility.Collapsed;
   cancelButton.Content="取消";StyleButton(cancelButton,Color.FromRgb(50,72,96));
   row.Children.Add(useButton);row.Children.Add(autoButton);row.Children.Add(cancelButton);
   bottom.Children.Add(row);
@@ -81,9 +90,10 @@ public class GarSchemeDialog : Window {
   grid.Background=new SolidColorBrush(Color.FromRgb(14,24,38));grid.Foreground=new SolidColorBrush(Color.FromRgb(232,240,251));
   grid.RowBackground=new SolidColorBrush(Color.FromRgb(20,33,51));grid.AlternatingRowBackground=new SolidColorBrush(Color.FromRgb(27,43,64));
   grid.BorderThickness=new Thickness(0);grid.HeadersVisibility=DataGridHeadersVisibility.Column;
-  grid.Columns.Add(new DataGridTextColumn{Header="加密类型",Binding=new System.Windows.Data.Binding("Type"),Width=new DataGridLength(260)});
+  grid.Columns.Add(new DataGridTextColumn{Header="加密类型",Binding=new System.Windows.Data.Binding("Type"),Width=new DataGridLength(220)});
+  grid.Columns.Add(new DataGridTextColumn{Header="打包支持",Binding=new System.Windows.Data.Binding("RepackSupport"),Width=new DataGridLength(210)});
   grid.Columns.Add(new DataGridTextColumn{Header="游戏 / 方案标题",Binding=new System.Windows.Data.Binding("Title"),Width=new DataGridLength(1,DataGridLengthUnitType.Star)});
-  grid.SelectionChanged+=delegate{useButton.IsEnabled=!probing&&grid.SelectedItem is GarSchemeEntry;};
+  grid.SelectionChanged+=delegate{var sel=grid.SelectedItem as GarSchemeEntry;useButton.IsEnabled=!probing&&sel!=null&&(!repackMode||sel.SupportsRepack);};
   grid.MouseDoubleClick+=delegate(object s,System.Windows.Input.MouseButtonEventArgs e){
    var src=e.OriginalSource as DependencyObject;
    System.Windows.Controls.DataGridRow drow=null;
@@ -94,11 +104,12 @@ public class GarSchemeDialog : Window {
   Content=root;
 
   filterBox.Items.Add(new ComboBoxItem{Content="全部类型",Tag="__all__"});
+  if(repackMode)filterBox.Items.Add(new ComboBoxItem{Content="仅支持打包方案",Tag="__repack_ok__"});
   filterBox.Items.Add(new ComboBoxItem{Content="全部加密方案",Tag="__enc__"});
   filterBox.Items.Add(new ComboBoxItem{Content="仅无加密方案",Tag="__nocrypt__"});
   foreach(string t in allSchemes.Select(x=>x.Type??"").Distinct().OrderBy(x=>x,StringComparer.OrdinalIgnoreCase))
    filterBox.Items.Add(new ComboBoxItem{Content=t,Tag="type:"+t});
-  filterBox.SelectedIndex=0;
+  filterBox.SelectedIndex=repackMode?1:0;
   searchBox.TextChanged+=delegate{ApplyFilter();};
   filterBox.SelectionChanged+=delegate{ApplyFilter();};
   searchBox.KeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Enter)AcceptSelection();};
@@ -122,6 +133,7 @@ public class GarSchemeDialog : Window {
   var item=filterBox.SelectedItem as ComboBoxItem;if(item!=null)sel=item.Tag as string??"__all__";
   var view=allSchemes.Where(delegate(GarSchemeEntry s){
    if(kw.Length>0&&(s.Title??"").IndexOf(kw,StringComparison.OrdinalIgnoreCase)<0&&(s.Type??"").IndexOf(kw,StringComparison.OrdinalIgnoreCase)<0)return false;
+   if(sel=="__repack_ok__")return s.SupportsRepack;
    if(sel=="__enc__")return !s.IsNoCrypt;
    if(sel=="__nocrypt__")return s.IsNoCrypt;
    if(sel.StartsWith("type:",StringComparison.Ordinal))return String.Equals(s.Type??"",sel.Substring(5),StringComparison.OrdinalIgnoreCase);
@@ -143,7 +155,8 @@ public class GarSchemeDialog : Window {
   if(probing||closed)return;
   var s=grid.SelectedItem as GarSchemeEntry;
   if(s==null){statusText.Text="请先在列表中选择一个方案。";return;}
-  SelectedScheme=s.Title;UsedAuto=false;AutoScore=0;DialogResult=true;Close();
+  if(repackMode&&!s.SupportsRepack){statusText.Text="该方案所属加密类在 GARbro 上游未实现 Encrypt，不能用于重打包。";return;}
+  SelectedScheme=s.Title;SelectedSchemeType=s.Type;UsedAuto=false;AutoScore=0;DialogResult=true;Close();
  }
 
  async Task OnAutoClick(){

@@ -18,8 +18,32 @@ public class GarSchemeEntry {
  public string Type {get;set;}
  public bool IsNoCrypt {
   get {
-   string t=Type??"";
-   return t.IndexOf("NoCrypt",StringComparison.OrdinalIgnoreCase)>=0;
+   string t=(Type??"").Trim();
+   return String.Equals(t,"NoCrypt",StringComparison.OrdinalIgnoreCase)||String.Equals(t,"NoCryptAlgorithm",StringComparison.OrdinalIgnoreCase)||String.Equals(t,"PureMoreCrypt",StringComparison.OrdinalIgnoreCase);
+  }
+ }
+ public bool SupportsRepack {
+  get {string lbl;return ArchiveExternal.GetXp3RepackSupport(Type,out lbl);}
+ }
+ public string RepackSupport {
+  get {string lbl;ArchiveExternal.GetXp3RepackSupport(Type,out lbl);return lbl;}
+ }
+}
+
+public class GarWritableFormat {
+ public string Tag {get;set;}
+ public string Extensions {get;set;}
+ public bool RequiresParams {get;set;}
+ public string Note {get;set;}
+ public string PrimaryExt {
+  get {
+   string[] parts=(Extensions??"").Split(new[]{','},StringSplitOptions.RemoveEmptyEntries);
+   return parts.Length>0?parts[0].Trim().ToLowerInvariant():"bin";
+  }
+ }
+ public string DisplayLabel {
+  get {
+   return String.IsNullOrEmpty(Extensions)?Tag:(Tag+"（."+Extensions.Replace(",", " / .")+"）");
   }
  }
 }
@@ -71,6 +95,32 @@ public static class ArchiveExternal {
  static readonly HashSet<string> ArchiveExtSet=BuildExtSet(ArchivePatterns);
  static readonly HashSet<string> QuickExtSet=BuildExtSet(ArchivePatterns);
  static List<GarSchemeEntry> cachedSchemes;
+ static List<GarWritableFormat> cachedWritableFormats;
+ static readonly HashSet<string> UnsupportedXp3RepackTypes=new HashSet<string>(StringComparer.OrdinalIgnoreCase){
+  "ChainReactionCrypt","ChocolatCrypt","HachukanoCrypt","SisMikoCrypt","XanaduCrypt",
+  "HxCrypt","HxCryptLite","NinkiSeiyuuCrypt"
+ };
+ static readonly HashSet<string> VerifiedXp3RepackTypes=new HashSet<string>(StringComparer.OrdinalIgnoreCase){
+  "NoCryptAlgorithm","NoCrypt","PureMoreCrypt","AkabeiCrypt","AlteredPinkCrypt","AppliqueCrypt",
+  "CabbageCxCrypt","CxEncryption","DameganeCrypt","DieselmineCrypt","ExaCrypt","FateCrypt",
+  "FestivalCrypt","FlyingShineCrypt","HaikuoCrypt","HashCrypt","HibikiCrypt","HighRunningCrypt",
+  "HoneyCombCrypt","HybridCrypt","Kano2Crypt","KissCrypt","MadoCrypt","MiburoCrypt",
+  "MizukakeCrypt","NanaCxCrypt","NatsupochiCrypt","NekoWorksCrypt","NephriteCrypt","OkibaCrypt",
+  "PinPointCrypt","PoringSoftCrypt","PuCaCrypt","RiddleCxCrypt","SenrenCxCrypt","SmileCrypt",
+  "SmxCrypt","SourireCrypt","StripeCrypt","SyangrilaSmartCrypt","TokidokiCrypt","XorCrypt","YuzuCrypt"
+ };
+
+ public static bool GetXp3RepackSupport(string schemeType,out string label){
+  string t=(schemeType??"").Trim();
+  if(t.Length==0||String.Equals(t,"null",StringComparison.OrdinalIgnoreCase)){label="？ 未识别类型（请从方案库选择）";return false;}
+  if(UnsupportedXp3RepackTypes.Contains(t)){label="✕ 上游未实现 Encrypt";return false;}
+  if(String.Equals(t,"SeitenCrypt",StringComparison.OrdinalIgnoreCase)){label="⚠ 已知加密/解密不对称风险（请回读校验）";return true;}
+  if(String.Equals(t,"RhapsodyCrypt",StringComparison.OrdinalIgnoreCase)){label="⚠ 文件名回读可能异常（请回读校验）";return true;}
+  if(String.Equals(t,"NoCrypt",StringComparison.OrdinalIgnoreCase)||String.Equals(t,"NoCryptAlgorithm",StringComparison.OrdinalIgnoreCase)||String.Equals(t,"PureMoreCrypt",StringComparison.OrdinalIgnoreCase)){label="✓ 支持（无加密）";return true;}
+  if(VerifiedXp3RepackTypes.Contains(t)){label="✓ 已通过合成往返校验";return true;}
+  label="？ 未经验证的类型（请谨慎尝试并回读校验）";
+  return true;
+ }
 
  static HashSet<string> BuildExtSet(string patterns){
   var set=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -441,5 +491,98 @@ public static class ArchiveExternal {
    throw new IOException("XP3 Cx 加密重打包失败："+msg);
   }
   return Directory.GetFiles(sourceDir,"*",SearchOption.AllDirectories).Length;
+ }
+
+ public static List<GarWritableFormat> LoadGarbroWritableFormats(bool refresh){
+  if(!refresh&&cachedWritableFormats!=null)return cachedWritableFormats;
+  if(!GarbroAvailable)throw new IOException("未找到内置 GARbro 运行时。请确认 runtime\\GARbro 与 runtime\\garbro-bridge 存在。");
+  string so,se;
+  int code=RunBridge("writable-formats",60000,out so,out se);
+  var list=new List<GarWritableFormat>();
+  foreach(string raw in (so??"").Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
+   string[] p=raw.Split('\t');
+   if(p.Length>=4&&p[0]=="FORMAT"){
+    list.Add(new GarWritableFormat{
+     Tag=p[1],Extensions=p[2],RequiresParams=p[3]=="1",Note=p.Length>=5?p[4]:""
+    });
+   }
+  }
+  if(list.Count==0||code!=0)throw new IOException("无法读取 GARbro 可写归档格式列表："+FirstNonEmptyLine(se+so,"返回码 "+code));
+  cachedWritableFormats=list;
+  return list;
+ }
+
+ static void ValidateRepackPaths(string sourceDir,string targetPath){
+  if(String.IsNullOrWhiteSpace(sourceDir))throw new IOException("请指定源打包目录。");
+  PatchWorkbench.RejectReparseChain(sourceDir);
+  string srcFull=Path.GetFullPath(sourceDir);
+  if(!Directory.Exists(srcFull))throw new IOException("源打包目录不存在："+srcFull);
+  if(String.IsNullOrWhiteSpace(targetPath))throw new IOException("请指定输出归档路径。");
+  string dstFull=Path.GetFullPath(targetPath);
+  PatchWorkbench.RejectReparseChain(dstFull);
+  if(PatchWorkbench.IsUnderDirectory(dstFull,srcFull))throw new IOException("输出归档不能位于源打包目录内。");
+  if(File.Exists(dstFull))throw new IOException("输出文件已存在，请指定新文件名："+dstFull);
+ }
+
+ static int ParseBridgeRepackCount(string stdout,string stderr,int code,string targetPath,string label){
+  int doneCount=0,count=0;
+  long reportedSize=-1;
+  string reportedPath=null,err=null;
+  foreach(string raw in (stdout??"").Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
+   string[] p=raw.Split('\t');
+   if(p[0]=="DONE"){
+    doneCount++;
+    if(p.Length<4||!Int64.TryParse(p[1],out reportedSize)||!Int32.TryParse(p[2],out count)||count<=0||reportedSize<=0)
+     throw new IOException(label+" 失败：桥接完成协议无效。");
+    try{reportedPath=DecodeB64(p[3]);}catch{throw new IOException(label+" 失败：桥接返回路径编码无效。");}
+   }else if(p[0]=="ERROR")err=String.Join("\t",p.Skip(1).ToArray());
+  }
+  if(code!=0||err!=null){
+   string msg=err!=null?err:FirstNonEmptyLine(stderr+stdout,label+" 返回码 "+code);
+   throw new IOException(label+" 失败："+msg);
+  }
+  if(doneCount!=1||!File.Exists(targetPath))
+   throw new IOException(label+" 失败：未收到唯一的完成确认或目标文件缺失。");
+  string fullTarget=Path.GetFullPath(targetPath);
+  if(!String.Equals(Path.GetFullPath(reportedPath),fullTarget,StringComparison.OrdinalIgnoreCase))
+   throw new IOException(label+" 失败：返回输出路径与目标不一致。");
+  long actualSize=new FileInfo(fullTarget).Length;
+  if(actualSize!=reportedSize)
+   throw new IOException(label+" 失败：输出文件大小校验不一致（"+actualSize+" vs "+reportedSize+"）。");
+  return count;
+ }
+
+ public static int RepackXp3WithGarbroScheme(string sourceDir,string targetXp3,string scheme,Xp3RepackOptions opts){
+  ValidateRepackPaths(sourceDir,targetXp3);
+  if(!GarbroAvailable)throw new IOException("未找到内置 GARbro 运行时。请确认 runtime\\GARbro 与 runtime\\garbro-bridge 存在。");
+  string srcFull=Path.GetFullPath(sourceDir);
+  string dstFull=Path.GetFullPath(targetXp3);
+  string reqScheme=(scheme??"").Trim();
+  if(reqScheme.Length==0)reqScheme="none";
+  bool flatten=opts!=null&&opts.Flatten;
+  bool compressIndex=opts==null||opts.CompressIndex;
+  bool compressContents=opts!=null&&opts.CompressContents;
+  var sb=new StringBuilder();
+  sb.Append("repack-xp3 ").Append(Quote(srcFull)).Append(" ").Append(Quote(dstFull)).Append(" ").Append(Quote(reqScheme));
+  if(flatten)sb.Append(" --flatten");
+  if(!compressIndex)sb.Append(" --no-compress-index");
+  if(compressContents)sb.Append(" --compress-contents");
+  string so,se;
+  int code=RunBridge(sb.ToString(),1800000,out so,out se);
+  return ParseBridgeRepackCount(so,se,code,dstFull,"GARbro XP3 方案重打包");
+ }
+
+ public static int RepackGenericArchive(string tag,string sourceDir,string targetArc,bool flatten){
+  ValidateRepackPaths(sourceDir,targetArc);
+  if(!GarbroAvailable)throw new IOException("未找到内置 GARbro 运行时。请确认 runtime\\GARbro 与 runtime\\garbro-bridge 存在。");
+  if(String.IsNullOrWhiteSpace(tag))throw new ArgumentException("归档格式标签不能为空。");
+  string srcFull=Path.GetFullPath(sourceDir);
+  string dstFull=Path.GetFullPath(targetArc);
+  var sb=new StringBuilder();
+  sb.Append("repack-arc ").Append(Quote(tag.Trim())).Append(" ").Append(Quote(srcFull)).Append(" ").Append(Quote(dstFull));
+  if(flatten)sb.Append(" --flatten");
+  string so,se;
+  int code=RunBridge(sb.ToString(),1800000,out so,out se);
+  return ParseBridgeRepackCount(so,se,code,dstFull,"GARbro 归档重打包（"+tag.Trim()+"）");
  }
 }

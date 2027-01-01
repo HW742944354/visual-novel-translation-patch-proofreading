@@ -24,7 +24,7 @@ public class SplashWindow : Window {
  readonly Polygon diamond;
  readonly TextBlock statusLabel;
  public bool Skipped;
- public const string DisplayVersion="v2.0.5";
+ public const string DisplayVersion="v2.1.0";
 
  public SplashWindow(){
   Width=468;Height=316;

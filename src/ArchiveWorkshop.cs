@@ -49,6 +49,8 @@ public class Xp3RepackOptions {
  public bool SaveTimestamps;
  public bool OmitPathTerminators=true;
  public string Encryption="none";
+ public bool CompressIndex=true;
+ public bool CompressContents=false;
 }
 
 public static class ArchiveWorkshopCore {
@@ -844,7 +846,7 @@ public class ArchiveWorkshopWindow : Window {
   DockPanel.SetDock(navRow,Dock.Top);leftDock.Children.Add(navRow);
 
   var leftBottom=new WrapPanel{Margin=new Thickness(0,6,0,0)};
-  var bPackDir=Btn("打包当前文件夹为 XP3…",Color.FromRgb(138,90,25));bPackDir.Click+=delegate{OpenRepackDialog(curDir);};
+  var bPackDir=Btn("打包当前文件夹…",Color.FromRgb(138,90,25));bPackDir.ToolTip="支持 XP3（内置/krkrxp3/GARbro 方案库）及 18 种 GARbro 可写通用归档格式";bPackDir.Click+=delegate{OpenRepackDialog(curDir);};
   actionButtons.Add(bPackDir);leftBottom.Children.Add(bPackDir);
   DockPanel.SetDock(leftBottom,Dock.Bottom);leftDock.Children.Add(leftBottom);
 
@@ -1418,23 +1420,41 @@ public class ArchiveWorkshopWindow : Window {
  }
 
  void OpenRepackDialog(string defaultDir){
-  var dlg=new Window{Title="重新打包文件夹为 XP3（支持加密）",Owner=this,Width=560,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new SolidColorBrush(Color.FromRgb(17,27,41)),Foreground=Brushes.White};
+  var dlg=new Window{Title="重打包文件夹（XP3 / GARbro 可写归档）",Owner=this,Width=650,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new SolidColorBrush(Color.FromRgb(17,27,41)),Foreground=Brushes.White};
   App.ApplyAppIcon(dlg);
+  bool dlgClosed=false,dlgBusy=false;
+  dlg.Closing+=(s,ev)=>{
+   if(dlgBusy){ev.Cancel=true;MessageBox.Show(dlg,"正在加载/校验方案或执行打包，请等待当前任务完成后再关闭窗口。","重打包");return;}
+   dlgClosed=true;
+  };
+
   var sp=new StackPanel{Margin=new Thickness(16)};
+  sp.Children.Add(new TextBlock{Text="目标格式 / 打包引擎",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255))});
+  var fmtSel=new ComboBox{Margin=new Thickness(0,4,0,8),Height=30};DevTheme.ApplyDarkCombo(fmtSel);
+  fmtSel.Items.Add(new ComboBoxItem{Content="XP3 — 内置无加密 / krkrxp3 4 方案",Tag="xp3:builtin"});
+  bool garOk=ArchiveExternal.GarbroAvailable;
+  if(garOk)fmtSel.Items.Add(new ComboBoxItem{Content="XP3 — GARbro 方案库（按方案支持状态）",Tag="xp3:garbro"});
+  var writableList=new List<GarWritableFormat>();
+  fmtSel.SelectedIndex=(garOk&&!String.IsNullOrEmpty(curGarbroScheme))?1:0;
+  sp.Children.Add(fmtSel);
+
   sp.Children.Add(new TextBlock{Text="源文件夹",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255))});
   var srcBox=new TextBox{Text=defaultDir,Padding=new Thickness(6),Background=new SolidColorBrush(Color.FromRgb(25,42,64)),Foreground=Brushes.White,CaretBrush=Brushes.White};
   var srcRow=new DockPanel{Margin=new Thickness(0,4,0,8)};
   var srcBrowse=Btn("浏览…",Color.FromRgb(50,72,96));srcBrowse.Margin=new Thickness(6,0,0,0);DockPanel.SetDock(srcBrowse,Dock.Right);
   srcRow.Children.Add(srcBrowse);srcRow.Children.Add(srcBox);sp.Children.Add(srcRow);
-  sp.Children.Add(new TextBlock{Text="输出新 XP3 文件（绝不覆盖已有文件）",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255))});
-  var outBox=new TextBox{Text=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(defaultDir.TrimEnd('\\'))??defaultDir,System.IO.Path.GetFileName(defaultDir.TrimEnd('\\'))+"_repack.xp3"),Padding=new Thickness(6),Background=new SolidColorBrush(Color.FromRgb(25,42,64)),Foreground=Brushes.White,CaretBrush=Brushes.White};
+
+  sp.Children.Add(new TextBlock{Text="输出新归档文件（绝不覆盖已有文件）",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255))});
+  string baseStem=System.IO.Path.GetFileName(defaultDir.TrimEnd('\\','/'));
+  if(String.IsNullOrWhiteSpace(baseStem))baseStem="archive";
+  var outBox=new TextBox{Text=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(defaultDir.TrimEnd('\\','/'))??defaultDir,baseStem+"_repack.xp3"),Padding=new Thickness(6),Background=new SolidColorBrush(Color.FromRgb(25,42,64)),Foreground=Brushes.White,CaretBrush=Brushes.White};
   var outRow=new DockPanel{Margin=new Thickness(0,4,0,10)};
   var outBrowse=Btn("浏览…",Color.FromRgb(50,72,96));outBrowse.Margin=new Thickness(6,0,0,0);DockPanel.SetDock(outBrowse,Dock.Right);
   outRow.Children.Add(outBrowse);outRow.Children.Add(outBox);sp.Children.Add(outRow);
-  srcBrowse.Click+=delegate{var fbd=new System.Windows.Forms.FolderBrowserDialog{Description="选择待打包源文件夹",SelectedPath=Directory.Exists(srcBox.Text)?srcBox.Text:defaultDir};if(fbd.ShowDialog()==System.Windows.Forms.DialogResult.OK)srcBox.Text=fbd.SelectedPath;};
-  outBrowse.Click+=delegate{var sfd=new Microsoft.Win32.SaveFileDialog{Title="选择输出新 XP3 文件",Filter="XP3 归档|*.xp3",FileName=System.IO.Path.GetFileName(outBox.Text),InitialDirectory=Directory.Exists(System.IO.Path.GetDirectoryName(outBox.Text))?System.IO.Path.GetDirectoryName(outBox.Text):defaultDir,OverwritePrompt=false};if(sfd.ShowDialog(dlg)==true)outBox.Text=sfd.FileName;};
-  sp.Children.Add(new TextBlock{Text="XP3 加密方式（none = 标准明文）",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255))});
-  var encSel=new ComboBox{Margin=new Thickness(0,4,0,10),Height=30};DevTheme.ApplyDarkCombo(encSel);
+
+  var encPanel=new StackPanel{Margin=new Thickness(0,0,0,6)};
+  encPanel.Children.Add(new TextBlock{Text="XP3 加密方式（none = 标准明文，其余调用 krkrxp3）",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255))});
+  var encSel=new ComboBox{Margin=new Thickness(0,4,0,4),Height=30};DevTheme.ApplyDarkCombo(encSel);
   string mainEnc=CurrentEncryption();
   for(int i=0;i<ArchiveExternal.Xp3Encryptions.Length;i++){
    string encName=ArchiveExternal.Xp3Encryptions[i];
@@ -1442,29 +1462,190 @@ public class ArchiveWorkshopWindow : Window {
    if(encName==mainEnc)encSel.SelectedIndex=i;
   }
   if(encSel.SelectedIndex<0)encSel.SelectedIndex=0;
-  sp.Children.Add(encSel);
+  encPanel.Children.Add(encSel);
+  sp.Children.Add(encPanel);
+
+  var garPanel=new StackPanel{Margin=new Thickness(0,0,0,6),Visibility=Visibility.Collapsed};
+  garPanel.Children.Add(new TextBlock{Text="GARbro XP3 加密方案（留空或 none = 标准无加密）",Foreground=new SolidColorBrush(Color.FromRgb(158,219,255))});
+  var garPickRow=new DockPanel{Margin=new Thickness(0,4,0,4)};
+  var garPickBtn=Btn("选择方案…",Color.FromRgb(36,108,180));garPickBtn.Margin=new Thickness(6,0,0,0);DockPanel.SetDock(garPickBtn,Dock.Right);
+  var garSchemeBox=new TextBox{Text=curGarbroScheme??"",Padding=new Thickness(6),Background=new SolidColorBrush(Color.FromRgb(25,42,64)),Foreground=Brushes.White,CaretBrush=Brushes.White};
+  garPickRow.Children.Add(garPickBtn);garPickRow.Children.Add(garSchemeBox);garPanel.Children.Add(garPickRow);
+  var garSupportLbl=new TextBlock{Text="",FontSize=12,Foreground=new SolidColorBrush(Color.FromRgb(135,212,245)),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,4)};
+  garPanel.Children.Add(garSupportLbl);
+  var chkCompIdx=new CheckBox{Content="压缩 XP3 索引（compressIndex，推荐）",IsChecked=true,Foreground=Brushes.White,Margin=new Thickness(0,2,0,2)};
+  var chkCompCont=new CheckBox{Content="压缩 XP3 条目内容（compressContents，可能降低兼容性）",IsChecked=false,Foreground=Brushes.White,Margin=new Thickness(0,2,0,2)};
+  garPanel.Children.Add(chkCompIdx);garPanel.Children.Add(chkCompCont);
+  sp.Children.Add(garPanel);
+
   var chkFlat=new CheckBox{Content="扁平化路径（flatten，兼容 Kirikiri patchN.xp3）",IsChecked=false,Foreground=Brushes.White,Margin=new Thickness(0,2,0,4)};
   var chkTs=new CheckBox{Content="保留文件时间戳（save-timestamps）",IsChecked=false,Foreground=Brushes.White,Margin=new Thickness(0,2,0,4)};
-  var chkOmit=new CheckBox{Content="省略 UTF-16 路径终止符（omit-path-terminators）",IsChecked=true,Foreground=Brushes.White,Margin=new Thickness(0,2,0,10)};
+  var chkOmit=new CheckBox{Content="省略 UTF-16 路径终止符（omit-path-terminators）",IsChecked=true,Foreground=Brushes.White,Margin=new Thickness(0,2,0,8)};
   sp.Children.Add(chkFlat);sp.Children.Add(chkTs);sp.Children.Add(chkOmit);
+
+  var capText=new TextBlock{
+   Text=garOk?"正在异步加载 GARbro 可写格式清单…":"提示：未检测到 GARbro 运行时，当前仅可使用内置 / krkrxp3 XP3 打包。",
+   FontSize=11.5,Foreground=new SolidColorBrush(Color.FromRgb(145,173,204)),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,10)
+  };
+  sp.Children.Add(capText);
+
   var go=Btn("开始打包",Color.FromRgb(19,127,112));
-  dlg.PreviewKeyDown+=(s,ev)=>{if(ev.Key==System.Windows.Input.Key.Escape&&go.IsEnabled&&!(System.Windows.Input.Keyboard.FocusedElement is ComboBox)&&!(System.Windows.Input.Keyboard.FocusedElement is ComboBoxItem)){ev.Handled=true;dlg.Close();}};
+  Action<bool> setDlgBusy=b=>{
+   dlgBusy=b;
+   fmtSel.IsEnabled=!b;encSel.IsEnabled=!b;garPickBtn.IsEnabled=!b;
+   srcBrowse.IsEnabled=!b;outBrowse.IsEnabled=!b;
+   srcBox.IsEnabled=!b;outBox.IsEnabled=!b;garSchemeBox.IsEnabled=!b;
+   chkFlat.IsEnabled=!b;chkCompIdx.IsEnabled=!b;chkCompCont.IsEnabled=!b;
+   chkTs.IsEnabled=!b;chkOmit.IsEnabled=!b;go.IsEnabled=!b;
+  };
+
+  string selectedSchemeType="";
+  List<GarSchemeEntry> cachedGarList=null;
+  Action refreshGarStatus=()=>{
+   string nm=(garSchemeBox.Text??"").Trim();
+   if(nm.Length==0||String.Equals(nm,"none",StringComparison.OrdinalIgnoreCase)){
+    garSupportLbl.Text="当前：标准无加密 XP3（✓ 支持）";
+    garSupportLbl.Foreground=new SolidColorBrush(Color.FromRgb(118,232,190));
+    return;
+   }
+   string tp=selectedSchemeType;
+   if(cachedGarList!=null){
+    var hit=cachedGarList.FirstOrDefault(x=>String.Equals(x.Title,nm,StringComparison.Ordinal));
+    if(hit!=null)tp=hit.Type;
+   }
+   string lbl;
+   bool ok=ArchiveExternal.GetXp3RepackSupport(tp,out lbl);
+   garSupportLbl.Text=(String.IsNullOrEmpty(tp)?"":("["+tp+"] "))+lbl;
+   garSupportLbl.Foreground=!ok?new SolidColorBrush(Color.FromRgb(255,130,130)):(lbl.Contains("⚠")||lbl.Contains("？"))?new SolidColorBrush(Color.FromRgb(255,208,102)):new SolidColorBrush(Color.FromRgb(118,232,190));
+  };
+  garSchemeBox.TextChanged+=delegate{selectedSchemeType="";refreshGarStatus();};
+  garPickBtn.Click+=async delegate{
+   if(dlgBusy||dlgClosed)return;
+   setDlgBusy(true);
+   try{
+    if(cachedGarList==null)cachedGarList=await Task.Run(()=>ArchiveExternal.LoadGarbroSchemes(false));
+    if(dlgClosed)return;
+    var picker=new GarSchemeDialog(dlg,"",cachedGarList,true);
+    if(picker.ShowDialog()==true&&!String.IsNullOrEmpty(picker.SelectedScheme)){
+     garSchemeBox.Text=picker.SelectedScheme;
+     selectedSchemeType=picker.SelectedSchemeType??"";
+     refreshGarStatus();
+    }
+   }catch(Exception ex){if(!dlgClosed)MessageBox.Show(dlg,"读取方案库失败："+ex.Message,"GARbro 方案库");}
+   finally{if(!dlgClosed)setDlgBusy(false);}
+  };
+
+  Func<string> getSelectedMode=()=>{
+   var it=fmtSel.SelectedItem as ComboBoxItem;
+   return it!=null&&it.Tag is string?(string)it.Tag:"xp3:builtin";
+  };
+  Func<string> getTargetExt=()=>{
+   string m=getSelectedMode();
+   if(m.StartsWith("arc:",StringComparison.Ordinal)){
+    string tag=m.Substring(4);
+    var wf=writableList.FirstOrDefault(x=>String.Equals(x.Tag,tag,StringComparison.OrdinalIgnoreCase));
+    if(wf!=null)return wf.PrimaryExt;
+   }
+   return "xp3";
+  };
+  string lastAutoExt="xp3";
+  bool syncingOut=false,outCustomExt=false;
+  outBox.TextChanged+=delegate{
+   if(syncingOut)return;
+   string cur=(outBox.Text??"").Trim();
+   if(cur.Length>0){
+    try{
+     string ext=System.IO.Path.GetExtension(cur).TrimStart('.');
+     outCustomExt=ext.Length>0&&!String.Equals(ext,lastAutoExt,StringComparison.OrdinalIgnoreCase);
+    }catch{outCustomExt=true;}
+   }
+  };
+  Action syncFormatUi=()=>{
+   string m=getSelectedMode();
+   bool isBuiltin=(m=="xp3:builtin");
+   bool isGarXp3=(m=="xp3:garbro");
+   encPanel.Visibility=isBuiltin?Visibility.Visible:Visibility.Collapsed;
+   garPanel.Visibility=isGarXp3?Visibility.Visible:Visibility.Collapsed;
+   chkTs.Visibility=isBuiltin?Visibility.Visible:Visibility.Collapsed;
+   chkOmit.Visibility=isBuiltin?Visibility.Visible:Visibility.Collapsed;
+   string curOut=(outBox.Text??"").Trim();
+   string ext=getTargetExt();
+   if(curOut.Length>0&&!curOut.EndsWith("\\")&&!curOut.EndsWith("/")&&!outCustomExt){
+    try{
+     syncingOut=true;
+     outBox.Text=System.IO.Path.ChangeExtension(curOut,"."+ext);
+     lastAutoExt=ext;
+    }catch{}finally{syncingOut=false;}
+   }
+   if(isGarXp3)refreshGarStatus();
+  };
+  fmtSel.SelectionChanged+=delegate{syncFormatUi();};
+  srcBrowse.Click+=delegate{try{var fbd=new System.Windows.Forms.FolderBrowserDialog{Description="选择待打包源文件夹",SelectedPath=Directory.Exists(srcBox.Text)?srcBox.Text:defaultDir};if(fbd.ShowDialog()==System.Windows.Forms.DialogResult.OK)srcBox.Text=fbd.SelectedPath;}catch(Exception ex){MessageBox.Show(dlg,ex.Message,"浏览目录");}};
+  outBrowse.Click+=delegate{try{string ext=getTargetExt();string cur=outBox.Text??"";string initDir=defaultDir;string initName="archive_repack."+ext;try{string d=System.IO.Path.GetDirectoryName(cur);if(!String.IsNullOrEmpty(d)&&Directory.Exists(d))initDir=d;string fn=System.IO.Path.GetFileName(cur);if(!String.IsNullOrEmpty(fn))initName=fn;}catch{}var sfd=new Microsoft.Win32.SaveFileDialog{Title="选择输出新归档文件",Filter="目标归档 (*."+ext+")|*."+ext+"|所有文件|*.*",FileName=initName,InitialDirectory=initDir,OverwritePrompt=false};if(sfd.ShowDialog(dlg)==true){syncingOut=true;try{outBox.Text=sfd.FileName;string chosenExt="";try{chosenExt=System.IO.Path.GetExtension(sfd.FileName).TrimStart('.');}catch{}if(String.Equals(chosenExt,ext,StringComparison.OrdinalIgnoreCase)){lastAutoExt=ext;outCustomExt=false;}else outCustomExt=chosenExt.Length>0;}finally{syncingOut=false;}}}catch(Exception ex){MessageBox.Show(dlg,ex.Message,"选择输出文件");}};
+
+  dlg.Loaded+=async delegate{
+   if(!garOk||dlgClosed)return;
+   try{
+    var loaded=await Task.Run(()=>ArchiveExternal.LoadGarbroWritableFormats(false));
+    if(dlgClosed)return;
+    var gatedNotes=new List<string>();
+    int directCount=0;
+    foreach(var wf in loaded){
+     if(wf.RequiresParams){gatedNotes.Add(wf.Tag+"（"+wf.Note+"）");continue;}
+     directCount++;
+     if(String.Equals(wf.Tag,"XP3",StringComparison.OrdinalIgnoreCase))continue;
+     writableList.Add(wf);
+     fmtSel.Items.Add(new ComboBoxItem{Content=wf.DisplayLabel,Tag="arc:"+wf.Tag});
+    }
+    string note="能力边界：当前运行时检测到 "+directCount+" 种可直接尝试创建的归档格式（"+writableList.Count+" 种通用 + XP3），另有 "+gatedNotes.Count+" 种受限格式。XP3 方案支持状态及已知风险请以方案列表与回读校验为准。";
+    if(gatedNotes.Count>0)note+="\n暂不提供一键打包："+String.Join("；",gatedNotes);
+    capText.Text=note;
+   }catch(Exception wfEx){
+    if(!dlgClosed)capText.Text="GARbro 格式列表加载失败（内置 / krkrxp3 XP3 仍可用）："+wfEx.Message;
+   }
+  };
+
+  dlg.PreviewKeyDown+=(s,ev)=>{if(ev.Key==System.Windows.Input.Key.Escape&&!dlgBusy&&!(System.Windows.Input.Keyboard.FocusedElement is ComboBox)&&!(System.Windows.Input.Keyboard.FocusedElement is ComboBoxItem)){ev.Handled=true;dlg.Close();}};
   go.Click+=async delegate{
-   string src=srcBox.Text.Trim(),dst=outBox.Text.Trim();
+   if(dlgBusy||dlgClosed)return;
+   string src=(srcBox.Text??"").Trim(),dst=(outBox.Text??"").Trim(),mode=getSelectedMode();
+   bool flatten=chkFlat.IsChecked==true;
    string chosenEnc="none";
    var encItem=encSel.SelectedItem as ComboBoxItem;
    if(encItem!=null&&encItem.Tag is string)chosenEnc=(string)encItem.Tag;
-   var opts=new Xp3RepackOptions{Flatten=chkFlat.IsChecked==true,SaveTimestamps=chkTs.IsChecked==true,OmitPathTerminators=chkOmit.IsChecked==true,Encryption=chosenEnc};
-   go.IsEnabled=false;
+   string garScheme=(garSchemeBox.Text??"").Trim();
+   bool compIdx=chkCompIdx.IsChecked==true,compCont=chkCompCont.IsChecked==true;
+   var opts=new Xp3RepackOptions{Flatten=flatten,SaveTimestamps=chkTs.IsChecked==true,OmitPathTerminators=chkOmit.IsChecked==true,Encryption=chosenEnc,CompressIndex=compIdx,CompressContents=compCont};
+
+   setDlgBusy(true);
    try{
-    int cnt=await Task.Run(()=>ArchiveWorkshopCore.RepackDirectoryToXp3(src,dst,opts));
-    if(closed)return;
-    MessageBox.Show(dlg,"打包完成："+cnt+" 个文件\n"+dst,"重打包完成");
-    dlg.Close();LoadLocalDir(System.IO.Path.GetDirectoryName(dst));
-   }catch(Exception ex){if(!closed)MessageBox.Show(dlg,"打包失败："+ex.Message,"重打包");}
-   finally{if(!closed)go.IsEnabled=true;}
+    if(mode=="xp3:garbro"&&garScheme.Length>0&&!String.Equals(garScheme,"none",StringComparison.OrdinalIgnoreCase)){
+     if(cachedGarList==null)cachedGarList=await Task.Run(()=>ArchiveExternal.LoadGarbroSchemes(false));
+     if(dlgClosed)return;
+     var hit=cachedGarList.FirstOrDefault(x=>String.Equals(x.Title,garScheme,StringComparison.Ordinal));
+     if(hit!=null){
+      string supLbl;
+      if(!ArchiveExternal.GetXp3RepackSupport(hit.Type,out supLbl)){MessageBox.Show(dlg,"该方案（"+hit.Type+"）"+supLbl+"，无法用于重打包。","重打包");return;}
+      if((supLbl.Contains("⚠")||supLbl.Contains("？"))&&MessageBox.Show(dlg,"方案「"+garScheme+"」（"+hit.Type+"）状态："+supLbl+"\n\n建议打包后务必执行回读校验。仍要继续吗？","重打包风险提示",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+     }else{
+      MessageBox.Show(dlg,"未在方案库中找到方案「"+garScheme+"」，请点击「选择方案…」选取有效标题。","重打包");return;
+     }
+    }
+    int cnt=await Task.Run(()=>{
+     if(mode=="xp3:builtin")return ArchiveWorkshopCore.RepackDirectoryToXp3(src,dst,opts);
+     if(mode=="xp3:garbro")return ArchiveExternal.RepackXp3WithGarbroScheme(src,dst,garScheme,opts);
+     return ArchiveExternal.RepackGenericArchive(mode.Substring(4),src,dst,flatten);
+    });
+    if(dlgClosed)return;
+    string doneMsg=mode=="xp3:builtin"
+     ?"打包完成（内置 / krkrxp3 输出，建议回读验证）："
+     :"打包完成（已校验桥接完成协议与文件大小，建议回读验证）：";
+    MessageBox.Show(dlg,doneMsg+cnt+" 个文件\n"+dst,"重打包完成");
+    dlgBusy=false;dlgClosed=true;dlg.Close();LoadLocalDir(System.IO.Path.GetDirectoryName(dst));
+   }catch(Exception ex){if(!dlgClosed)MessageBox.Show(dlg,"打包失败："+ex.Message,"重打包");}
+   finally{if(!dlgClosed)setDlgBusy(false);}
   };
-  sp.Children.Add(go);dlg.Content=sp;dlg.ShowDialog();
+  sp.Children.Add(go);dlg.Content=sp;syncFormatUi();dlg.ShowDialog();
  }
 
  async void OpenGarSchemeDialog(){

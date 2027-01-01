@@ -1,6 +1,6 @@
 # VNTranslate · 视觉小说翻译、补丁与校对工作台
 
-**当前版本：`v2.0.5`（2027-01-01）** · Windows 10/11 x64 · .NET Framework 4.8.1 · Windows SQLite
+**当前版本：`v2.1.0`（2027-01-01）** · Windows 10/11 x64 · .NET Framework 4.8.1 · Windows SQLite
 
 VNTranslate 是一套面向视觉小说汉化的 Windows 桌面工作台：从文本提取、工程制作、批量翻译、人工校对，到补丁生成、安装 / 还原确认，再到实机自动验收，放在同一条工作流内；内置归档浏览器（XP3 加密 / GARbro 通用归档与方案库）、BlueKiri 文本工具、游戏库，以及 OCR / Textractor HOOK 实时翻译与 9 类翻译引擎通道。
 
@@ -22,6 +22,13 @@ VNTranslate 是个人非盈利性的学习与技术交流作品，**不销售软
 ## 从这里开始
 
 [三方分工与实机验收](docs/ACCEPTANCE.md) · [实机抽查](docs/SURVEY.md) · [快速上手](docs/START.md) · [阶段能力和限制](docs/ROADMAP-2.md) · [第三方组件与许可](docs/THIRD_PARTY_NOTICES.md) · [软件许可（MITNC-1.0）](LICENSE)
+
+## v2.1.0 更新摘要（2027-01-01）
+
+- **解包与重打包算法匹配（基于随包 GARbro 运行时）**：在原有内置 / `krkrxp3` 5 种 XP3 模式基础上，扩展 `garbro_bridge.exe` 支持 **`writable-formats`、`repack-xp3`、`repack-arc`**：
+  - **19 种**可直接尝试创建的归档格式（18 种通用：`ARC/AI6WIN`、`ARC/Will`、`ARC/WillV2`、`DAT/EGO/1`、`INT`、`MAJIRO`、`NPA`、`NPA-SG`、`NSA`、`PAK/HyPack`、`PAK/KCAP`、`PAK/LAC`、`PD`、`RPA`、`SAR`、`XFL`、`YKC`、`ZIP` + `XP3`），均通过真实打包→解包 SHA-256 往返。
+  - **43 / 53 类** XP3 方案（含 `NoCryptAlgorithm` 448 无加密标题、`CxEncryption`、`YuzuCrypt`、`HashCrypt` 等）通过合成往返校验；**8 类**上游未实现 `Encrypt` 双层拦截；**2 类**（`SeitenCrypt` / `RhapsodyCrypt`）显式标注风险提示；**3 种**受限格式（`AMI` / `NPK` / `YPF`）拒绝无参数一键打包。其余上游只读格式无法凭空补写。
+- **UI 与安全加固**：重打包对话框异步加载格式清单、独立关闭/忙碌守卫防重入、扩展名保护、准确状态分级（精确匹配无加密与未识别提示）、严格 `DONE` 协议校验。新增严格发布门禁 `tests/TestRepackParity.ps1` 与断言 `9801–9806`。
 
 ## v2.0.2 – v2.0.5 更新摘要（2027-01-01）
 
@@ -48,13 +55,13 @@ VNTranslate 是个人非盈利性的学习与技术交流作品，**不销售软
 
 ## 下载与安装
 
-发布产物位于 `dist\`（校验值见 [dist/SHA256SUMS.txt](dist/SHA256SUMS.txt) 与 [CHANGELOG.md](CHANGELOG.md) 的 `v2.0.5` 段）：
+发布产物位于 `dist\`（校验值见 [dist/SHA256SUMS.txt](dist/SHA256SUMS.txt) 与 [CHANGELOG.md](CHANGELOG.md) 的 `v2.1.0` 段）：
 
 | 文件 | 大小 | SHA256 |
 | --- | ---: | --- |
-| `VNTranslate-Setup.exe` | 29,524,480 B | `FE4CD859A7E888ABBD489927B990AC3927FA9BDB1E4482774768117471BC5CFC` |
-| `VNTranslate-Portable.zip` | 28,931,781 B | `20F61CE0CE5CB453DB0138E2A1FF69031EDB3E66E971230AFF1ACB9B4D668265` |
-| `VNTranslate.exe` | 977,408 B | `7032344255C9FC18FBAF71004F53CBC35907E9D99DB73F2393DFCAC33C6ED54E` |
+| `VNTranslate-Setup.exe` | 29,550,080 B | `4F668582E13EDD0EDFE376D8637701CCE285D2223305DC0E5DE2D30D8A05790A` |
+| `VNTranslate-Portable.zip` | 28,946,638 B | `6DE300712CF4B7B6333C5C2D2BA1DD7E3E44C621736166638A19F038F0F64B42` |
+| `VNTranslate.exe` | 995,840 B | `C62C7C1D3293167B831C2CBC10714AE0DD02E90CD186F5E40AFC23B86B3BEEB7` |
 
 **安装 / 升级**：关闭旧版本 → 运行 `VNTranslate-Setup.exe` 选择「是」，安装到 `%LOCALAPPDATA%\Programs\VNTranslate`；再次运行同版本安装包选「否」可卸载（保留用户数据）。便携包请解压到普通目录运行，不要直接在带低完整性沙盒标签的仓库 `dist\` 目录双击启动。v1.9.8 起安装版与便携包都随附 `runtime\`（GARbro、garbro-bridge、krkrxp3；v1.9.10 起含 `garbro_cx_repack.exe`），请保持与主程序相对位置；覆盖升级请完整保留 `runtime\`。发布文件未签名，请核对 SHA256。
 
