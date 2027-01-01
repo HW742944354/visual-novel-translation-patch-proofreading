@@ -160,6 +160,7 @@ partial class App {
    focus=null;proof.ItemsSource=null;
    ResetBatchState();ClearLoadedCandidates();
    ClearSession();xpFolder=null;current=saved;projectFile=path;grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=true;
+   ClearProjectDirty();UpdateContextBar();
    ProgressInfo("游戏记录");Box("Query").Clear();Get<CheckBox>("OnlyOpen").IsChecked=false;
    Page(3);UpdateWorkflowBanner();
   }catch(Exception e){Say(e.Message);}

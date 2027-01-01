@@ -72,8 +72,8 @@ partial class App {
  static void RefreshProofViewAfterMutation(){
   if(proof==null||current==null)return;
   var cb=Get<ComboBox>("ProofFilter");
-  bool filtered=(Get<CheckBox>("OnlyOpen").IsChecked==true)||(cb!=null&&cb.SelectedIndex!=0);
-  if(filtered)FilterProof();else{proof.Items.Refresh();ShowProof();}
+  bool filtered=(Get<CheckBox>("OnlyOpen").IsChecked==true)||(cb!=null&&cb.SelectedIndex!=0)||!String.IsNullOrEmpty(Box("Query").Text);
+  if(filtered)FilterProof(false);else{proof.Items.Refresh();ShowProof();}
   UpdateContextBar();
  }
  static void OpenFindReplaceDialog(){
@@ -241,9 +241,10 @@ partial class App {
   UpdateProofLint();
   RefreshDualCandidatePanel();
  }
- static void FilterProof(){
+ static void FilterProof(bool flushEditor=true){
   if(current==null)return;
-  Flush();focus=null;
+  if(flushEditor)Flush();
+  focus=null;
   var q=Box("Query").Text;
   var cb=Get<ComboBox>("ProofFilter");
   int mode=cb!=null?cb.SelectedIndex:0;
@@ -401,12 +402,11 @@ partial class App {
   Btn("ProofLock").Click+=delegate{
    if(focus==null)return;Flush();
    if(!focus.Locked&&String.IsNullOrWhiteSpace(focus.Target)){Say("请先填写译文。");return;}
-   focus.Locked=!focus.Locked;Checkpoint();proof.Items.Refresh();ShowProof();
-   if(Get<CheckBox>("OnlyOpen").IsChecked==true)FilterProof();
+   focus.Locked=!focus.Locked;MarkProjectDirty();Checkpoint();RefreshProofViewAfterMutation();
   };
   Btn("Undo").Click+=delegate{
    if(focus==null||focus.Locked||focus.History.Count==0)return;
-   focus.Target=focus.History.Last();focus.History.RemoveAt(focus.History.Count-1);ShowProof();Checkpoint();proof.Items.Refresh();
+   focus.Target=focus.History.Last();focus.History.RemoveAt(focus.History.Count-1);MarkProjectDirty();Checkpoint();RefreshProofViewAfterMutation();
   };
   Btn("Replace").Click+=delegate{OpenFindReplaceDialog();};
   Btn("Check").Click+=delegate{

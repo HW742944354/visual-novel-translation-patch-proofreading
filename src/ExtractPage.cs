@@ -9,9 +9,11 @@ using System.Web.Script.Serialization;
 partial class App {
  static Extraction current;
  static DataGrid grid;
- static async void Extract(bool scan,string folder=null){
+ static async void Extract(bool scan,string folder=null,bool skipUnsavedConfirm=false){
   string path=Selected;
   string[] files=null;
+  if(IsListening||fetching){Say("请先停止实时翻译。");return;}
+  if(busy){Say("正在执行其他任务，请稍候。");return;}
   if(scan){
    if(path==null&&folder==null){Say("请先在游戏库选择游戏。");return;}
   }else{
@@ -19,42 +21,62 @@ partial class App {
    if(dialog.ShowDialog(w)!=true)return;
    files=dialog.FileNames;
   }
-  if(IsListening||fetching){Say("请先停止实时翻译。");return;}
-  Flush();
-  if(busy||!Checkpoint())return;Page(1);focus=null;proof.ItemsSource=null;projectFile=null;
-  ResetBatchState();ClearLoadedCandidates();
-  Btn("OpenProject").IsEnabled=Btn("Scan").IsEnabled=Btn("Import").IsEnabled=Btn("Export").IsEnabled=false;
-  var ssBtn=w.FindName("SmartScan") as Button;if(ssBtn!=null)ssBtn.IsEnabled=false;
-  xpFolder=folder;
-  grid.ItemsSource=null;current=null;
+  if(!skipUnsavedConfirm&&!ConfirmUnsavedProject())return;
+  Page(1,false);
+  busy=true;
   var summary=Get<TextBlock>("Summary");
-  summary.Text="正在读取本地资源…";summary.ToolTip=null;
   string report=null;
-  string legacy=SelectedLegacyEncoding();
   try{
-   current=await Task.Run(delegate{
+   SetBatchControlsEnabled(false);
+   foreach(var n in new[]{"Scan","Batch","ProofBatch","SaveProject"}){
+    var b=w.FindName(n) as Button;if(b!=null)b.IsEnabled=false;
+   }
+   summary.Text="正在读取本地资源…";summary.ToolTip=null;
+   string legacy=SelectedLegacyEncoding();
+   var model=await Task.Run(delegate{
     if(scan){
      string root=folder??Path.GetDirectoryName(path);
-     var model=Extraction.Scan(root,legacy);
-     if(folder==null&&model.Engine.Contains("XP3"))report=InspectArchives(root);
-     return model;
+     var scanned=Extraction.Scan(root,legacy);
+     if(folder==null&&scanned.Engine.Contains("XP3"))report=InspectArchives(root);
+     return scanned;
     }
     var result=new Extraction();
     foreach(string f in files)result.Read(f,f,false,legacy);
     return result;
    });
-   grid.ItemsSource=current.Rows;
+   bool hasOld=current!=null&&current.Rows!=null&&current.Rows.Count>0;
+   if(model==null||(model.Rows.Count==0&&model.Errors.Count>0)){
+    string errHead=model!=null&&model.Errors.Count>0?model.Errors[0]:"无读取结果";
+    summary.Text="读取失败"+(hasOld?"（已保留原工程）":"")+"："+errHead;
+    if(model!=null&&model.Errors.Count>0)summary.ToolTip=String.Join("\n",model.Errors);
+    return;
+   }
+   if(model.Rows.Count==0&&hasOld){
+    summary.Text=(folder!=null?folder+" / ":scan?Path.GetFileName(path)+"   /   ":"")+model.Engine+"    ·    未发现可读对白，已保留原工程"+(report!=null?"\n"+report:"");
+    return;
+   }
+   if(sessionFile!=null)ClearSession();
+   focus=null;proof.ItemsSource=null;xpFolder=folder;projectFile=null;
+   ResetBatchState();ClearLoadedCandidates();
+   current=model;grid.ItemsSource=current.Rows;
    string encDist=current.FileEncodings.Count==0?"":String.Join(", ",current.FileEncodings.Values.GroupBy(x=>x).OrderByDescending(g=>g.Count()).Select(g=>g.Key+":"+g.Count()));
    string stats=current.FilesScanned>0?"    ·    文件 "+current.FilesScanned+(encDist.Length>0?"（"+encDist+"）":""):"";
    string noise=current.RawCandidates>0?"    ·    候选 "+current.RawCandidates+"（过滤 "+current.FilteredCandidates+"，保留 "+current.Rows.Count+"）":"";
    summary.Text=(folder!=null?folder+" / ":scan?Path.GetFileName(path)+"   /   ":"")+current.Engine+"    ·    "+current.Rows.Count+" 条"+stats+noise+
     (current.Errors.Count>0?"    ·    "+current.Errors.Count+" 项异常，悬停查看":report!=null?"\n"+report:current.Rows.Count==0?"    ·    未发现可读对白，可手动导入源码":"");
    if(current.Errors.Count>0)summary.ToolTip=String.Join("\n",current.Errors);
-   Btn("Export").IsEnabled=current.Rows.Count>0;
-   if(current.Rows.Count>0)MarkProjectDirty();
+   if(current.Rows.Count>0)MarkProjectDirty();else ClearProjectDirty();
    RefreshStagePanels();UpdateWorkflowBanner();UpdateContextBar();
   }catch(Exception e){summary.Text="读取失败："+e.Message;}
-  finally{Btn("OpenProject").IsEnabled=Btn("Scan").IsEnabled=Btn("Import").IsEnabled=true;var ssBtn2=w.FindName("SmartScan") as Button;if(ssBtn2!=null)ssBtn2.IsEnabled=true;}
+  finally{
+   busy=false;
+   SetBatchControlsEnabled(true);
+   foreach(var n in new[]{"Scan","Batch","ProofBatch","SaveProject"}){
+    var b=w.FindName(n) as Button;if(b!=null)b.IsEnabled=true;
+   }
+   Btn("Export").IsEnabled=current!=null&&current.Rows!=null&&current.Rows.Count>0;
+   try{ShowProof();}catch{}
+  }
  }
  static void SetupExtraction(){
   grid=Get<DataGrid>("Segments");

@@ -197,6 +197,7 @@ partial class App {
   ResetBatchState();ClearLoadedCandidates();
   current=model;projectFile=path;grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=true;
   TryRestoreWorkbench(path);
+  ClearProjectDirty();UpdateContextBar();
   ProgressInfo(String.IsNullOrEmpty(xpFolder)?"已打开":"已打开（补丁工作台）");
   UpdateWorkflowBanner();
  }
@@ -221,7 +222,7 @@ partial class App {
    Title="生成基础翻译稿",Owner=w,Width=580,SizeToContent=SizeToContent.Height,
    WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new SolidColorBrush(Color.FromRgb(17,27,41))
   };
-  ApplyAppIcon(dlg);
+  ApplyAppIcon(dlg);DevTheme.AttachEscClose(dlg);
   var sp=new StackPanel{Margin=new Thickness(18)};
   sp.Children.Add(new TextBlock{Text="当前工程还有 "+empty+" / "+current.Rows.Count+" 条未译空行",FontSize=17,FontWeight=FontWeights.Bold,Foreground=Brushes.White});
   sp.Children.Add(new TextBlock{
@@ -311,6 +312,7 @@ partial class App {
     ResetBatchState();ClearLoadedCandidates();
     current=model;projectFile=projPath;xpFolder=workDir;
     grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=current.Rows.Count>0;
+    ClearProjectDirty();UpdateContextBar();
     UpdateWorkflowBanner();
     Say("已生成新工程："+arcCount+" 个 XP3 / "+model.FilesScanned+" 份脚本 / "+model.Rows.Count+" 条。");
     created=true;
@@ -321,7 +323,7 @@ partial class App {
    return;
   }
   if(gameType.Contains("Ren’Py")||gameType.Contains("RPG Maker")||gameType.Contains("明文")){
-   Extract(true);
+   Extract(true,null,true);
    Say("已启动扫描，完成后前往「工程与翻译」选择批量初稿或导入记录。");
    return;
   }
@@ -330,7 +332,7 @@ partial class App {
  }
  static void RunPatchWizard(){
   if(busy||IsListening||fetching){Say("请先停止实时监听或等待当前任务结束。");return;}
-  Flush();if(!Checkpoint())return;
+  if(!ConfirmUnsavedProject())return;
   string gameExe=Selected;
   string gameType=String.IsNullOrEmpty(gameExe)?"未选择游戏":Detect(gameExe);
   string gameDir=!String.IsNullOrEmpty(gameExe)&&File.Exists(gameExe)?Path.GetDirectoryName(gameExe):null;
@@ -339,7 +341,7 @@ partial class App {
   if(found.Count==0){
    if(String.IsNullOrEmpty(gameExe)){
     var q=MessageBox.Show("请先在「游戏库」选中一款游戏（自动识别类型与旧工程），或直接选择源 XP3 包建新工程。\n\n是否现在选择源 XP3 包？","补丁向导",MessageBoxButton.YesNo);
-    if(q==MessageBoxResult.Yes)ImportPatchWorkbench();
+    if(q==MessageBoxResult.Yes)ImportPatchWorkbench(true);
     return;
    }
    RunNewProjectFromWizard(gameExe,autoXp3s,gameType);
@@ -349,7 +351,7 @@ partial class App {
    Title="补丁向导（检测旧工程与游戏类型）",Owner=w,Width=720,SizeToContent=SizeToContent.Height,
    WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new SolidColorBrush(Color.FromRgb(17,27,41))
   };
-  ApplyAppIcon(dlg);
+  ApplyAppIcon(dlg);DevTheme.AttachEscClose(dlg);
   var sp=new StackPanel{Margin=new Thickness(18)};
   sp.Children.Add(new TextBlock{Text="已检测到 "+found.Count+" 个可用工程 / 实时记录",FontSize=17,FontWeight=FontWeights.Bold,Foreground=Brushes.White});
   sp.Children.Add(new TextBlock{
@@ -381,7 +383,7 @@ partial class App {
   }else if(action==2){
    RunNewProjectFromWizard(gameExe,autoXp3s,gameType);
   }else if(action==3){
-   Btn("OpenProject").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+   OpenProjectInteractive(true);
    UpdateWorkflowBanner();
   }
  }

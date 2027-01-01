@@ -317,7 +317,20 @@ partial class App {
   if(String.IsNullOrWhiteSpace(u))return "";
   Uri uri;
   if(!Uri.TryCreate(u.Trim(),UriKind.Absolute,out uri))return "";
-  return uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
+  if(uri.Scheme!="https"&&!(uri.Scheme=="http"&&uri.IsLoopback))return "";
+  var ub=new UriBuilder(uri){UserName="",Password="",Query="",Fragment=""};
+  string clean=ub.Uri.AbsoluteUri.TrimEnd('/');
+  if(System.Text.RegularExpressions.Regex.IsMatch(clean,@"\bsk-[A-Za-z0-9_\-+/=]{8,}|\bBearer(?:\s+|%20)|/(?:api[_-]?key|access[_-]?token|token|secret|key)/[^/]+",System.Text.RegularExpressions.RegexOptions.IgnoreCase))return "";
+  return clean;
+ }
+ internal static System.Collections.Generic.List<string> FindUrlChangedSecretSlots(Profile oldP,Profile newP){
+  var slots=new System.Collections.Generic.List<string>();
+  if(oldP==null||newP==null)return slots;
+  if(newP.Url!=oldP.Url&&!String.IsNullOrEmpty(oldP.Secret))slots.Add("通用 API");
+  if(newP.DsUrl!=oldP.DsUrl&&!String.IsNullOrEmpty(oldP.DsSecret))slots.Add("DeepSeek");
+  if(newP.DeepLUrl!=oldP.DeepLUrl&&!String.IsNullOrEmpty(oldP.DeepLSecret))slots.Add("DeepL");
+  if(newP.LibreUrl!=oldP.LibreUrl&&!String.IsNullOrEmpty(oldP.LibreSecret))slots.Add("LibreTranslate");
+  return slots;
  }
  internal static System.Collections.Generic.Dictionary<string,object> BuildSanitizedConfigDict(Profile prof){
   return new System.Collections.Generic.Dictionary<string,object>{
@@ -375,13 +388,13 @@ partial class App {
   if(d.TryGetValue("globalTerms",out v)&&v is string)prof.GlobalTerms=(string)v;
  }
  static void ExportSanitizedConfig(){
-  var dlg=new Microsoft.Win32.SaveFileDialog{Title="导出无密钥配置 JSON（已剔除密钥、查询参数与游戏库）",Filter="配置文件|*.json",FileName="vntranslate-config.json"};
+  var dlg=new Microsoft.Win32.SaveFileDialog{Title="导出无密钥配置 JSON（已剔除密钥、URL 凭据与查询参数）",Filter="配置文件|*.json",FileName="vntranslate-config.json"};
   if(dlg.ShowDialog(w)!=true)return;
   try{
    PatchWorkbench.RejectReparseChain(dlg.FileName);
    string json=Json().Serialize(BuildSanitizedConfigDict(p));
    System.IO.File.WriteAllText(dlg.FileName,json,new System.Text.UTF8Encoding(false));
-   ShowToast("已导出配置（不含密钥与游戏库；提示词与术语以明文保存）","Ok");
+   ShowToast("已导出配置（不含密钥与游戏库；URL 路径、提示词与术语以明文保存）","Ok");
   }catch(Exception ex){Say("导出配置失败："+ex.Message);}
  }
  static void ImportSanitizedConfig(){
@@ -390,6 +403,7 @@ partial class App {
   var dlg=new Microsoft.Win32.OpenFileDialog{Title="导入无密钥配置 JSON",Filter="配置文件|*.json"};
   if(dlg.ShowDialog(w)!=true)return;
   Profile oldP=p;
+  bool committed=false;
   try{
    PatchWorkbench.RejectReparseChain(dlg.FileName);
    if(new System.IO.FileInfo(dlg.FileName).Length>1024*1024)throw new System.IO.IOException("配置文件过大。");
@@ -398,28 +412,39 @@ partial class App {
    // Validate & save on an isolated clone; commit to global p only if Save() succeeds
    var clone=Json().Deserialize<Profile>(Json().Serialize(p));
    ApplySanitizedConfigDict(clone,d);
-   if(clone.Url!=oldP.Url&&!String.IsNullOrEmpty(oldP.Secret))clone.Secret="";
-   if(clone.DsUrl!=oldP.DsUrl&&!String.IsNullOrEmpty(oldP.DsSecret))clone.DsSecret="";
-   if(clone.DeepLUrl!=oldP.DeepLUrl&&!String.IsNullOrEmpty(oldP.DeepLSecret))clone.DeepLSecret="";
-   if(clone.LibreUrl!=oldP.LibreUrl&&!String.IsNullOrEmpty(oldP.LibreSecret))clone.LibreSecret="";
+   var droppedSlots=FindUrlChangedSecretSlots(oldP,clone);
+   if(droppedSlots.Count>0){
+    if(MessageBox.Show(w,"导入配置改变了以下通道的服务地址：\n"+String.Join("、",droppedSlots)+"\n\n为防止旧密钥发送到新地址，导入将清除这些通道已保存的密钥（需重填）。\n\n是否继续导入？","服务地址变更确认",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+    if(clone.Url!=oldP.Url&&!String.IsNullOrEmpty(oldP.Secret))clone.Secret="";
+    if(clone.DsUrl!=oldP.DsUrl&&!String.IsNullOrEmpty(oldP.DsSecret))clone.DsSecret="";
+    if(clone.DeepLUrl!=oldP.DeepLUrl&&!String.IsNullOrEmpty(oldP.DeepLSecret))clone.DeepLSecret="";
+    if(clone.LibreUrl!=oldP.LibreUrl&&!String.IsNullOrEmpty(oldP.LibreSecret))clone.LibreSecret="";
+   }
    p=clone;
-   if(!Save()){p=oldP;return;}
-   suppressDirtyEvents=true;syncingSettings=true;
+   bool saved=false;
+   try{saved=Save();}catch(Exception saveEx){p=oldP;Say("保存导入配置失败（已保留原配置）："+saveEx.Message);return;}
+   if(!saved){p=oldP;return;}
+   committed=true;
+   // Disk commit succeeded: keep p=clone even if UI refresh or logging throws so memory matches disk.
    try{
-    SelectProtocolId(p.Protocol);lastSelectedProtoId=SelectedProtocolId();
-    Get<ComboBox>("SrcLang").SelectedIndex=p.SourceLang;
-    Get<ComboBox>("DstLang").SelectedIndex=p.TargetLang;
-    Get<ComboBox>("OnlineMtSub").SelectedIndex=p.OnlineMtSub;
-    Get<CheckBox>("UseStream").IsChecked=p.UseStream;
-    Box("Temperature").Text=p.Temperature.ToString("0.0#",System.Globalization.CultureInfo.InvariantCulture);
-    Box("TimeoutSec").Text=p.RequestTimeoutSec.ToString();
-    Box("Limit").Text=p.RequestLimit.ToString();
-    Box("Prompt").Text=p.Prompt;
-    UpdateSettingsVisibility(true);
-   }finally{syncingSettings=false;suppressDirtyEvents=false;}
-   ClearSettingsDirty();SyncQuickSelectors();UpdateModelBadge();UpdateContextBar();
-   bool urlDropped=(clone.Url!=oldP.Url&&!String.IsNullOrEmpty(oldP.Secret))||(clone.DsUrl!=oldP.DsUrl&&!String.IsNullOrEmpty(oldP.DsSecret))||(clone.DeepLUrl!=oldP.DeepLUrl&&!String.IsNullOrEmpty(oldP.DeepLSecret))||(clone.LibreUrl!=oldP.LibreUrl&&!String.IsNullOrEmpty(oldP.LibreSecret));
-   ShowToast(urlDropped?"已导入配置（因服务地址变更已清除对应旧密钥，请重填）":"已导入配置（保留本机原有密钥）",urlDropped?"Warn":"Ok");
-  }catch(Exception ex){p=oldP;Say("导入配置失败（已保留原配置）："+ex.Message);}
+    suppressDirtyEvents=true;syncingSettings=true;
+    try{
+     SelectProtocolId(p.Protocol);lastSelectedProtoId=SelectedProtocolId();
+     Get<ComboBox>("SrcLang").SelectedIndex=p.SourceLang;
+     Get<ComboBox>("DstLang").SelectedIndex=p.TargetLang;
+     Get<ComboBox>("OnlineMtSub").SelectedIndex=p.OnlineMtSub;
+     Get<CheckBox>("UseStream").IsChecked=p.UseStream;
+     Box("Temperature").Text=p.Temperature.ToString("0.0#",System.Globalization.CultureInfo.InvariantCulture);
+     Box("TimeoutSec").Text=p.RequestTimeoutSec.ToString();
+     Box("Limit").Text=p.RequestLimit.ToString();
+     Box("Prompt").Text=p.Prompt;
+     UpdateSettingsVisibility(true);
+    }finally{syncingSettings=false;suppressDirtyEvents=false;}
+    ClearSettingsDirty();SyncQuickSelectors();UpdateModelBadge();UpdateContextBar();
+    ShowToast(droppedSlots.Count>0?"已导入配置（因服务地址变更已清除对应旧密钥，请重填）":"已导入配置（保留本机原有密钥）",droppedSlots.Count>0?"Warn":"Ok");
+   }catch(Exception uiEx){
+    try{PushLog("配置已保存到磁盘，但刷新设置界面异常（建议重开设置页）："+uiEx.Message,"Warn");}catch{}
+   }
+  }catch(Exception ex){if(!committed){p=oldP;Say("导入配置失败（已保留原配置）："+ex.Message);}}
  }
 }

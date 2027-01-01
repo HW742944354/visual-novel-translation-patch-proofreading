@@ -260,8 +260,18 @@ partial class App {
   if(prev.StartsWith("等待操作："))prev="";
   string combined=prev.Length==0?entry:(prev+"\n\n"+entry);
   if(combined.Length>24576){
-   int cut=combined.IndexOf('\n',combined.Length-20000);
-   combined="…（早期日志已截断）\n\n"+(cut>=0&&cut+1<combined.Length?combined.Substring(cut+1):combined.Substring(combined.Length-20000));
+   int tailStart=combined.Length-20000;
+   int cut=combined.IndexOf('\n',tailStart);
+   if(cut>=0&&cut+1<combined.Length){
+    combined="…（早期日志已截断）\n\n"+combined.Substring(cut+1);
+   }else{
+    int entryStart=combined.LastIndexOf("\n\n",Math.Max(0,tailStart));
+    if(entryStart>=0&&combined.Length-(entryStart+2)<=24000){
+     combined="…（早期日志已截断）\n\n"+combined.Substring(entryStart+2);
+    }else{
+     combined="…（早期日志及超长单行前部已截断，仅保留尾部）\n\n"+combined.Substring(tailStart);
+    }
+   }
   }
   box.Text=combined;
   box.ScrollToEnd();

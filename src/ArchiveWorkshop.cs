@@ -831,10 +831,11 @@ public class ArchiveWorkshopWindow : Window {
   driveBox.Width=64;driveBox.Margin=new Thickness(2,0,4,0);driveBox.ToolTip="快速切换盘符";
   DevTheme.ApplyDarkCombo(driveBox);
   try{foreach(var di in DriveInfo.GetDrives())if(di.IsReady)driveBox.Items.Add(di.Name);}catch{}
-  driveBox.SelectionChanged+=delegate{if(!navigatingHistory&&driveBox.SelectedItem is string)LoadLocalDir((string)driveBox.SelectedItem);};
-  var bUp=Btn("↑",Color.FromRgb(40,56,76));bUp.Padding=new Thickness(10,4,10,4);bUp.Click+=delegate{var par=Directory.GetParent(curDir);if(par!=null)LoadLocalDir(par.FullName);};
-  var bHome=Btn("主目录",Color.FromRgb(40,56,76));bHome.Padding=new Thickness(8,4,8,4);bHome.Click+=delegate{LoadLocalDir(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));};
-  var bGo=Btn("转到",Color.FromRgb(36,108,180));bGo.Padding=new Thickness(10,4,10,4);bGo.Click+=delegate{LoadLocalDir(pathBox.Text);};
+  driveBox.SelectionChanged+=delegate{if(!busy&&!navigatingHistory&&driveBox.SelectedItem is string)LoadLocalDir((string)driveBox.SelectedItem);};
+  var bUp=Btn("↑",Color.FromRgb(40,56,76));bUp.Padding=new Thickness(10,4,10,4);bUp.Click+=delegate{if(busy)return;var par=Directory.GetParent(curDir);if(par!=null)LoadLocalDir(par.FullName);};
+  var bHome=Btn("主目录",Color.FromRgb(40,56,76));bHome.Padding=new Thickness(8,4,8,4);bHome.Click+=delegate{if(busy)return;LoadLocalDir(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));};
+  var bGo=Btn("转到",Color.FromRgb(36,108,180));bGo.Padding=new Thickness(10,4,10,4);bGo.Click+=delegate{if(busy)return;LoadLocalDir(pathBox.Text);};
+  actionButtons.Add(bUp);actionButtons.Add(bHome);actionButtons.Add(bGo);
   DockPanel.SetDock(bBack,Dock.Left);DockPanel.SetDock(bFwd,Dock.Left);DockPanel.SetDock(bUp,Dock.Left);DockPanel.SetDock(driveBox,Dock.Left);DockPanel.SetDock(bHome,Dock.Left);DockPanel.SetDock(bGo,Dock.Right);
   pathBox.Background=new SolidColorBrush(Color.FromRgb(25,42,64));pathBox.Foreground=Brushes.White;pathBox.CaretBrush=Brushes.White;
   pathBox.Padding=new Thickness(6,4,6,4);pathBox.Margin=new Thickness(4,0,4,0);pathBox.BorderBrush=new SolidColorBrush(Color.FromRgb(53,75,100));
@@ -851,6 +852,7 @@ public class ArchiveWorkshopWindow : Window {
   localList.Background=new SolidColorBrush(Color.FromRgb(14,24,38));localList.Foreground=new SolidColorBrush(Color.FromRgb(232,240,251));
   localList.BorderThickness=new Thickness(0);
   localList.KeyDown+=(s,e)=>{
+   if(busy)return;
    if(e.Key==System.Windows.Input.Key.Enter){
     var row=localList.SelectedItem as LocalFsRow;
     if(row==null)return;
@@ -860,6 +862,7 @@ public class ArchiveWorkshopWindow : Window {
    }
   };
   localList.MouseDoubleClick+=delegate{
+   if(busy)return;
    var row=localList.SelectedItem as LocalFsRow;
    if(row==null)return;
    if(row.IsDir)LoadLocalDir(row.FullPath);
@@ -997,13 +1000,17 @@ public class ArchiveWorkshopWindow : Window {
  void SetBusy(bool v,string msg){
   busy=v;
   foreach(var b in actionButtons)b.IsEnabled=!v;
+  bBack.IsEnabled=!v&&navBack.Count>0;
+  bFwd.IsEnabled=!v&&navFwd.Count>0;
+  driveBox.IsEnabled=!v;
+  pathBox.IsEnabled=!v;
   progressBar.Visibility=v?Visibility.Visible:Visibility.Collapsed;
   progressBar.IsIndeterminate=v;
   if(msg!=null)statusText.Text=msg;
  }
 
  void GoHistoryBack(){
-  if(navBack.Count==0)return;
+  if(busy||closed||navBack.Count==0)return;
   string prev=navBack[navBack.Count-1];
   if(!Directory.Exists(prev)){navBack.RemoveAt(navBack.Count-1);bBack.IsEnabled=navBack.Count>0;statusText.Text="历史目录已不存在："+prev;return;}
   navBack.RemoveAt(navBack.Count-1);
@@ -1012,7 +1019,7 @@ public class ArchiveWorkshopWindow : Window {
   bBack.IsEnabled=navBack.Count>0;bFwd.IsEnabled=navFwd.Count>0;
  }
  void GoHistoryFwd(){
-  if(navFwd.Count==0)return;
+  if(busy||closed||navFwd.Count==0)return;
   string next=navFwd[navFwd.Count-1];
   if(!Directory.Exists(next)){navFwd.RemoveAt(navFwd.Count-1);bFwd.IsEnabled=navFwd.Count>0;statusText.Text="历史目录已不存在："+next;return;}
   navFwd.RemoveAt(navFwd.Count-1);
@@ -1021,6 +1028,7 @@ public class ArchiveWorkshopWindow : Window {
   bBack.IsEnabled=navBack.Count>0;bFwd.IsEnabled=navFwd.Count>0;
  }
  void LoadLocalDir(string dir){
+  if(busy||closed)return;
   if(String.IsNullOrWhiteSpace(dir)||!Directory.Exists(dir)){statusText.Text="目录不存在："+dir;return;}
   try{
    PatchWorkbench.RejectReparseChain(dir);
@@ -1051,6 +1059,7 @@ public class ArchiveWorkshopWindow : Window {
  }
 
  void PickArchive(){
+  if(busy||closed)return;
   var d=new Microsoft.Win32.OpenFileDialog{Title="选择归档文件",Filter=ArchiveExternal.ArchiveDialogFilter(),InitialDirectory=curDir,CheckFileExists=true};
   if(d.ShowDialog(this)!=true)return;
   string dir=System.IO.Path.GetDirectoryName(d.FileName);
@@ -1059,11 +1068,12 @@ public class ArchiveWorkshopWindow : Window {
  }
 
  void PickFolder(){
+  if(busy||closed)return;
   var d=new System.Windows.Forms.FolderBrowserDialog{Description="选择文件夹",SelectedPath=curDir};
   if(d.ShowDialog()==System.Windows.Forms.DialogResult.OK)LoadLocalDir(d.SelectedPath);
  }
 
- internal void OpenArchiveExternal(string path){if(!String.IsNullOrEmpty(path)&&File.Exists(path)){string dir=System.IO.Path.GetDirectoryName(path);if(Directory.Exists(dir))LoadLocalDir(dir);OpenArchive(path);}}
+ internal void OpenArchiveExternal(string path){if(busy||closed)return;if(!String.IsNullOrEmpty(path)&&File.Exists(path)){string dir=System.IO.Path.GetDirectoryName(path);if(Directory.Exists(dir))LoadLocalDir(dir);OpenArchive(path);}}
  async void OpenArchive(string path){
   if(busy||closed)return;
   if(String.IsNullOrEmpty(path)||!File.Exists(path)){statusText.Text="文件不存在："+path;return;}
@@ -1206,7 +1216,7 @@ public class ArchiveWorkshopWindow : Window {
    Owner=this,Width=800,Height=560,WindowStartupLocation=WindowStartupLocation.CenterOwner,
    Background=new SolidColorBrush(Color.FromRgb(17,27,41)),Foreground=Brushes.White
   };
-  App.ApplyAppIcon(win);
+  App.ApplyAppIcon(win);DevTheme.AttachEscClose(win);
   if(ArchiveWorkshopCore.IsImageExt(e.Extension)){
    try{
     var bmp=new BitmapImage();
@@ -1438,6 +1448,7 @@ public class ArchiveWorkshopWindow : Window {
   var chkOmit=new CheckBox{Content="省略 UTF-16 路径终止符（omit-path-terminators）",IsChecked=true,Foreground=Brushes.White,Margin=new Thickness(0,2,0,10)};
   sp.Children.Add(chkFlat);sp.Children.Add(chkTs);sp.Children.Add(chkOmit);
   var go=Btn("开始打包",Color.FromRgb(19,127,112));
+  dlg.PreviewKeyDown+=(s,ev)=>{if(ev.Key==System.Windows.Input.Key.Escape&&go.IsEnabled&&!(System.Windows.Input.Keyboard.FocusedElement is ComboBox)&&!(System.Windows.Input.Keyboard.FocusedElement is ComboBoxItem)){ev.Handled=true;dlg.Close();}};
   go.Click+=async delegate{
    string src=srcBox.Text.Trim(),dst=outBox.Text.Trim();
    string chosenEnc="none";

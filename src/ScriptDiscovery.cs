@@ -408,7 +408,7 @@ partial class App {
  static async void OpenSmartExtractDialogWithDir(string preselectedDir){
   if(busy||IsListening||fetching||!Btn("Scan").IsEnabled){Say("请先停止实时监听或等待当前任务结束。");return;}
   Flush();
-  if(!Checkpoint())return;
+  if(projectFile!=null&&!Checkpoint())return;
   string rootDir=preselectedDir;
   if(String.IsNullOrWhiteSpace(rootDir)||!Directory.Exists(rootDir)){
    string initDir=!String.IsNullOrEmpty(lastUnpackSearchDir)&&Directory.Exists(lastUnpackSearchDir)?lastUnpackSearchDir:!String.IsNullOrEmpty(Selected)&&File.Exists(Selected)?Path.GetDirectoryName(Selected):PatchWorkbench.DataRoot;
@@ -559,7 +559,7 @@ partial class App {
     return;
    }
    Flush();
-   if(!Checkpoint())return;
+   if(!ConfirmUnsavedProject())return;
    if(sessionFile!=null)ClearSession();
    focus=null;proof.ItemsSource=null;xpFolder=null;projectFile=null;
    ResetBatchState();ClearLoadedCandidates();
@@ -568,6 +568,7 @@ partial class App {
    if(summaryLabel!=null)summaryLabel.Text=Path.GetFileName(rootDir.TrimEnd('\\','/'))+" · "+model.Engine+" · 勾选 "+chosen.Count+" 文件 / "+model.Rows.Count+" 条"+(model.Errors.Count>0?" · "+model.Errors.Count+" 项异常":"");
    MarkProjectDirty();
    UpdateWorkflowBanner();
+   UpdateContextBar();
    Page(2,false);
    ShowToast("已导入 "+chosen.Count+" 个文件（"+model.Rows.Count+" 条），按 Ctrl+S 保存工程","Ok");
   }catch(Exception ex){Say("导入失败："+ex.Message);}

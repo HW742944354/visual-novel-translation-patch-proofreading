@@ -489,9 +489,9 @@ partial class App {
   xpFolder=null;
   if(!String.IsNullOrEmpty(err))Say("工程已打开，但工作副本未恢复："+err);
  }
- static async void ImportPatchWorkbench(){
+ static async void ImportPatchWorkbench(bool skipUnsavedConfirm=false){
   if(busy||IsListening||fetching){Say("请先停止监听或等待当前任务结束。");return;}
-  Flush();if(!Checkpoint())return;
+  if(!skipUnsavedConfirm&&!ConfirmUnsavedProject())return;
   var xpDlg=new Microsoft.Win32.OpenFileDialog{
    Title="选择源 XP3 脚本包（可多选，例如 data.xp3 与 append_animate.xp3）",
    Filter="XP3 包|*.xp3",Multiselect=true
@@ -531,6 +531,7 @@ partial class App {
    ClearSession();
    current=model;projectFile=projPath;xpFolder=workDir;
    grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=current.Rows.Count>0;
+   ClearProjectDirty();UpdateContextBar();
    var cb=Get<ComboBox>("ProofFilter");if(cb!=null)cb.SelectedIndex=0;
    Box("Query").Clear();Get<CheckBox>("OnlyOpen").IsChecked=false;
    Page(bf!=null?3:2);

@@ -968,7 +968,7 @@ partial class App {
   var bi93=w.FindName("BrandIcon") as System.Windows.Controls.Image;
   if(bi93==null||bi93.Source==null)return 93;
   string ver93=(string)typeof(SplashWindow).GetField("DisplayVersion").GetValue(null);
-  if(ver93!="v2.0.4")return 93;
+  if(ver93!="v2.0.5")return 93;
   var assocIc93=System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);
   if(assocIc93==null)return 93;
   assocIc93.Dispose();
@@ -1061,7 +1061,7 @@ partial class App {
   if(!scopes94.Exists(sc=>sc.Prefix=="scenario\\s149.ks"))return 9416;
   // WorkflowReport version synced to SplashWindow.DisplayVersion & WorkflowWindow reads saved checkboxes
   var wr94=new WorkflowReport();
-  if(wr94.Version!="2.0.4")return 9417;
+  if(wr94.Version!="2.0.5")return 9417;
   // Verify B5 dark ComboBox XAML template instantiates cleanly + M16 log redaction
   var testCb94=new System.Windows.Controls.ComboBox();testCb94.Items.Add("a");
   DevTheme.ApplyDarkCombo(testCb94);
@@ -1141,6 +1141,103 @@ partial class App {
     streamPath=svSp96;
    }finally{p.Url=svUrl96;p.Model=svMod96;p.Secret=svSec96;p.DeepLSecret=svDl96;}
   }finally{p.Protocol=svProto96;p.DsSecret=svDsSec96;p.OverlayClickThrough=svCt96;ApplyOverlayStyle();UpdateLiveQuickWarn();}
+  // Verify v2.0.5 closure fixes: B2 deferred dirty clear, B-01 non-flushing refresh (Undo & batch),
+  // H2 URL userinfo/key/fragment redaction, key-drop slot detection, ArchiveWorkshop busy nav lock + restore,
+  // PackLog ultra-long single-line truncation + full state restore.
+  var svCur97=current;string svPf97=projectFile;bool svPd97=projectDirty;var svHook97=unsavedProjectPromptHook;
+  var svFocus97=focus;var svPs97=savedProofSource;int svPi97=savedProofIndex;var svPo97=savedProofOwner;
+  var svItems97=proof!=null?proof.ItemsSource:null;
+  int svSel97=proof!=null?proof.SelectedIndex:-1;
+  string svPText97=Box("ProofText").Text,svPSrc97=Box("ProofSource").Text;
+  var svPfIdx97=Get<System.Windows.Controls.ComboBox>("ProofFilter").SelectedIndex;
+  bool svOo97=Get<System.Windows.Controls.CheckBox>("OnlyOpen").IsChecked==true;
+  string svQ97=Box("Query").Text;
+  var pl97=Get<System.Windows.Controls.TextBox>("PackLog");
+  string svPackLog97=pl97.Text;
+  bool svChanging97=changing;
+  try{
+   var mem97=new Extraction{Engine="v205-test"};
+   var seg97=new Segment{Location="a.ks:1.0",Text="hi",Target="B",Locked=false};
+   seg97.History.Add("A");
+   mem97.Rows.Add(seg97);
+   current=mem97;projectFile=null;projectDirty=true;
+   unsavedProjectPromptHook=()=>MessageBoxResult.Cancel;
+   if(ConfirmUnsavedProject()||!projectDirty)return 9701;
+   unsavedProjectPromptHook=()=>MessageBoxResult.No;
+   if(!ConfirmUnsavedProject()||!projectDirty)return 9702;
+   // 9703: positive + negative SanitizeConfigUrl checks (must keep valid HTTPS & loopback HTTP, strip creds/query/frag, reject public HTTP & secret paths)
+   string sanHttps97=SanitizeConfigUrl("https://user:pass@api.example.com/v1?api_key=SECRET#frag");
+   if(sanHttps97!="https://api.example.com/v1")return 9703;
+   if(SanitizeConfigUrl("http://127.0.0.1:11434/v1?k=1")!="http://127.0.0.1:11434/v1")return 9703;
+   if(SanitizeConfigUrl("http://evil.example.com/v1")!="")return 9703;
+   if(SanitizeConfigUrl("https://api.example.com/sk-abcdef1234567890/v1")!="")return 9703;
+   if(SanitizeConfigUrl("https://example.com/api_key/TESTSECRET123/v1")!="")return 9703;
+   // 9704: exact RedactForLog outputs (must preserve safe text while redacting user:pass@, query, #fragment, standalone #token=, Bearer%20, Bearer +/=, sk- +/=)
+   if(RedactForLog("https://alice:hunter2@api.example.com/v1?api_key=QSECRET")!="https://***@api.example.com/v1?***")return 9704;
+   if(RedactForLog("https://example.com/v1#token=FSECRET")!="https://example.com/v1#***")return 9704;
+   if(RedactForLog("#token=TESTSECRET")!="#token=***")return 9704;
+   string red97c=RedactForLog("msg Bearer%20encTok123456 ok Bearer raw+tok/123= sk-abc+def/123= end");
+   if(red97c!="msg Bearer *** ok Bearer *** *** end")return 9704;
+   // 9705: URL-changed DPAPI slot detection
+   var oldSlot97=new Profile{Url="https://api.openai.com/v1",Secret="s1",DsUrl="https://api.deepseek.com",DsSecret=""};
+   var newSlot97=new Profile{Url="https://other.example.com/v1",Secret="s1",DsUrl="https://alt.deepseek.com",DsSecret=""};
+   var chg97=FindUrlChangedSecretSlots(oldSlot97,newSlot97);
+   if(chg97.Count!=1||chg97[0]!="通用 API")return 9705;
+   // 9706: B-01 regression — real Undo button click & batch mutation under filter must NOT be overwritten by stale ProofText via Flush()
+   Get<System.Windows.Controls.ComboBox>("ProofFilter").SelectedIndex=0;
+   Get<System.Windows.Controls.CheckBox>("OnlyOpen").IsChecked=true;
+   Box("Query").Clear();
+   FilterProof();
+   if(proof.Items.Count!=1||focus!=seg97)return 9706;
+   changing=true;Box("ProofText").Text="B";changing=false;
+   Btn("Undo").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+   if(seg97.Target!="A"||seg97.History.Count!=0||Box("ProofText").Text!="A")return 9706;
+   // Batch filling current empty unlocked row under filter must persist
+   seg97.Target="";changing=true;Box("ProofText").Text="";changing=false;
+   seg97.Target="批翻结果";
+   RefreshProofViewAfterMutation();
+   if(seg97.Target!="批翻结果"||Box("ProofText").Text!="批翻结果")return 9706;
+   seg97.Locked=true;
+   RefreshProofViewAfterMutation();
+   if(proof.Items.Count!=0)return 9706;
+   // 9707: ArchiveWorkshop busy lock disables & properly restores non-empty history buttons
+   var aw97=new ArchiveWorkshopWindow(w,root);
+   try{
+    var nb97=(System.Collections.Generic.List<string>)typeof(ArchiveWorkshopWindow).GetField("navBack",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(aw97);
+    var nf97=(System.Collections.Generic.List<string>)typeof(ArchiveWorkshopWindow).GetField("navFwd",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(aw97);
+    nb97.Add(root);nf97.Add(root);
+    var setBusy97=typeof(ArchiveWorkshopWindow).GetMethod("SetBusy",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+    var drv97=(System.Windows.Controls.ComboBox)typeof(ArchiveWorkshopWindow).GetField("driveBox",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(aw97);
+    var pb97=(System.Windows.Controls.TextBox)typeof(ArchiveWorkshopWindow).GetField("pathBox",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(aw97);
+    var bk97=(System.Windows.Controls.Button)typeof(ArchiveWorkshopWindow).GetField("bBack",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(aw97);
+    var fw97=(System.Windows.Controls.Button)typeof(ArchiveWorkshopWindow).GetField("bFwd",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(aw97);
+    setBusy97.Invoke(aw97,new object[]{false,null});
+    bool preReady97=drv97.IsEnabled&&pb97.IsEnabled&&bk97.IsEnabled&&fw97.IsEnabled;
+    setBusy97.Invoke(aw97,new object[]{true,null});
+    bool busyLocked97=!drv97.IsEnabled&&!pb97.IsEnabled&&!bk97.IsEnabled&&!fw97.IsEnabled;
+    setBusy97.Invoke(aw97,new object[]{false,null});
+    bool postRestored97=drv97.IsEnabled&&pb97.IsEnabled&&bk97.IsEnabled&&fw97.IsEnabled;
+    if(!preReady97||!busyLocked97||!postRestored97)return 9707;
+   }finally{aw97.Close();}
+   // 9708: PackLog ultra-long single line + subsequent append
+   pl97.Text="等待操作：reset";
+   AppendPackLog(new string('A',26000));
+   if(!pl97.Text.Contains("超长单行")||pl97.Text.Length>24700)return 9708;
+   AppendPackLog("TAIL_AFTER_TRUNC");
+   if(!pl97.Text.Contains("TAIL_AFTER_TRUNC"))return 9708;
+  }finally{
+   unsavedProjectPromptHook=svHook97;focus=null;changing=true;current=null;
+   Get<System.Windows.Controls.ComboBox>("ProofFilter").SelectedIndex=svPfIdx97;
+   Get<System.Windows.Controls.CheckBox>("OnlyOpen").IsChecked=svOo97;
+   Box("Query").Text=svQ97;
+   if(proof!=null){proof.ItemsSource=svItems97;proof.SelectedIndex=svSel97;}
+   current=svCur97;projectFile=svPf97;projectDirty=svPd97;
+   Box("ProofText").Text=svPText97;Box("ProofSource").Text=svPSrc97;
+   savedProofSource=svPs97;savedProofIndex=svPi97;savedProofOwner=svPo97;
+   focus=svFocus97;changing=svChanging97;
+   pl97.Text=svPackLog97;
+   UpdateContextBar();
+  }
   ResetSpeaker();
   using(var image=new System.Drawing.Bitmap(960,150)){
    using(var g=System.Drawing.Graphics.FromImage(image)){

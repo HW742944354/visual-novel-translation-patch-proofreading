@@ -128,19 +128,25 @@ partial class App {
  }
  static string RedactForLog(string s){
   if(String.IsNullOrEmpty(s))return "";
-  string r=Regex.Replace(s,@"(https?://[^\s?""']+)\?[^\s""']+","$1?***",RegexOptions.IgnoreCase);
-  r=Regex.Replace(r,@"\b(sk-[A-Za-z0-9_\-]{8,}|Bearer\s+[A-Za-z0-9._\-]{8,})\b","***",RegexOptions.IgnoreCase);
+  string r=Regex.Replace(s,@"(https?://)[^/\s@""']+@","$1***@",RegexOptions.IgnoreCase);
+  r=Regex.Replace(r,@"(https?://[^\s?#""']+)([?#][^\s""']*)",m=>m.Groups[1].Value+(m.Groups[2].Value.StartsWith("?")?"?***":"#***"),RegexOptions.IgnoreCase);
+  r=Regex.Replace(r,@"(#(?:token|access_token|api[_-]?key|secret|key)=)[^\s""'&#;,)]+","$1***",RegexOptions.IgnoreCase);
+  r=Regex.Replace(r,@"\bBearer(?:\s+|%20)[^\s""'&#;,)]+","Bearer ***",RegexOptions.IgnoreCase);
+  r=Regex.Replace(r,@"\bsk-[A-Za-z0-9_\-+/=]{8,}","***",RegexOptions.IgnoreCase);
   return r;
  }
+ internal static Func<MessageBoxResult> unsavedProjectPromptHook=null;
  static bool ConfirmUnsavedProject(){
   if(current==null||current.Rows==null||current.Rows.Count==0)return true;
   Flush();
   if(projectFile!=null)return Checkpoint();
   if(!projectDirty)return true;
-  var ans=MessageBox.Show(w,"当前内存工程尚未保存到磁盘，继续操作将丢失已做的修改。\n\n点击「是」保存工程，\n点击「否」放弃当前修改，\n点击「取消」留在当前工程。","未保存工程",MessageBoxButton.YesNoCancel,MessageBoxImage.Warning);
+  var ans=unsavedProjectPromptHook!=null
+   ?unsavedProjectPromptHook()
+   :MessageBox.Show(w,"当前内存工程尚未保存到磁盘，继续操作将丢失已做的修改。\n\n点击「是」保存工程，\n点击「否」放弃当前修改，\n点击「取消」留在当前工程。","未保存工程",MessageBoxButton.YesNoCancel,MessageBoxImage.Warning);
   if(ans==MessageBoxResult.Cancel)return false;
   if(ans==MessageBoxResult.Yes)return Ready();
-  ClearProjectDirty();
+  // Keep projectDirty set until the replacement project actually commits or window closes.
   return true;
  }
  internal static void PushLog(string s,string level=null){

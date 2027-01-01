@@ -25,12 +25,14 @@ partial class App {
  static bool Ready(){
   if(current==null||current.Rows.Count==0){Say("请先提取文本或打开工程。");return false;}
   Flush();
+  string prevFile=projectFile;
   if(projectFile==null){
    var d=new Microsoft.Win32.SaveFileDialog{FileName="翻译工程.vnproj",Filter="翻译工程|*.vnproj"};
    if(d.ShowDialog(w)!=true)return false;
    projectFile=d.FileName;
   }
-  return Checkpoint();
+  if(!Checkpoint()){projectFile=prevFile;return false;}
+  return true;
  }
  static Dictionary<string,string> batchFailed=new Dictionary<string,string>(StringComparer.Ordinal);
  static string batchScopePrefix="";
@@ -128,11 +130,11 @@ partial class App {
   if(pl!=null)pl.Text=prefix+" · "+filled+" / "+current.Rows.Count;
  }
  static string EditText(string title,string text){
-  var dialog=new Window{Owner=w,Width=540,Height=380,Title=title,WindowStartupLocation=WindowStartupLocation.CenterOwner};
-  ApplyAppIcon(dialog);
+  var dialog=new Window{Owner=w,Width=540,Height=380,Title=title,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=DevTheme.BgWindow,Foreground=DevTheme.TextPrimary,FontFamily=new System.Windows.Media.FontFamily("Microsoft YaHei UI")};
+  ApplyAppIcon(dialog);DevTheme.AttachEscClose(dialog);
   var layout=new DockPanel{Margin=new Thickness(16)};
-  var box=new TextBox{Text=text,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-  var save=new Button{Content="确定",Height=36};save.Click+=delegate{dialog.DialogResult=true;};
+  var box=new TextBox{Text=text,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=DevTheme.BgSurface,Foreground=DevTheme.TextPrimary,CaretBrush=System.Windows.Media.Brushes.White,BorderBrush=DevTheme.BorderSubtle,Padding=new Thickness(8)};
+  var save=new Button{Content="确定",Height=36,Margin=new Thickness(0,8,0,0),Background=DevTheme.Rgb(19,127,112),Foreground=System.Windows.Media.Brushes.White};save.Click+=delegate{dialog.DialogResult=true;};
   DockPanel.SetDock(save,Dock.Bottom);layout.Children.Add(save);layout.Children.Add(box);
   dialog.Content=layout;return dialog.ShowDialog()==true?box.Text:null;
  }
@@ -331,9 +333,27 @@ partial class App {
    busy=false;SetBatchButtonText("批量续翻","批量翻译初稿");SetBatchControlsEnabled(true);
    UpdateBatchProgressUi(false,0,0,"");
    RefreshBatchScopes();RefreshStagePanels();UpdateContextBar();
-   try{if(proof!=null){proof.Items.Refresh();ShowProof();}}catch(Exception ex){PushLog("刷新校对视图失败："+ex.Message,"Warn");}
+   try{RefreshProofViewAfterMutation();}catch(Exception ex){PushLog("刷新校对视图失败："+ex.Message,"Warn");}
    UpdateProofBatchSummary();UpdateWorkflowBanner();
   }
+ }
+ static void OpenProjectInteractive(bool skipUnsavedConfirm=false){
+  if(IsListening||fetching){Say("请先停止实时翻译。");return;}
+  if(busy||(!skipUnsavedConfirm&&!ConfirmUnsavedProject()))return;
+  var d=new Microsoft.Win32.OpenFileDialog{Filter="翻译工程|*.vnproj"};
+  if(d.ShowDialog(w)!=true)return;
+  try{
+   var model=Json().Deserialize<Extraction>(File.ReadAllText(d.FileName));
+   if(model==null||model.Rows==null||model.Rows.Any(x=>x==null||x.Text==null||x.Location==null||x.History==null))throw new Exception("工程格式无效");
+   if(sessionFile!=null&&String.Equals(d.FileName,sessionFile,StringComparison.OrdinalIgnoreCase))ClearSession();
+   focus=null;proof.ItemsSource=null;
+   ResetBatchState();ClearLoadedCandidates();
+   current=model;projectFile=d.FileName;grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=true;
+   TryRestoreWorkbench(d.FileName);
+   ClearProjectDirty();UpdateContextBar();
+   ProgressInfo(String.IsNullOrEmpty(xpFolder)?"已打开":"已打开（补丁工作台）");
+   RefreshStagePanels();UpdateProofBatchSummary();UpdateWorkflowBanner();
+  }catch(Exception e){Say(e.Message);}
  }
  static void SetupBatch(){
   UpdateUsage();
@@ -343,23 +363,7 @@ partial class App {
    if(t!=null){p.GlobalTerms=t;if(Save())ShowToast("已保存全局术语","Ok");}
   };
   Btn("SaveProject").Click+=delegate{if(!busy&&Ready()){ProgressInfo("已保存");UpdateContextBar();RefreshStagePanels();ShowToast("工程已保存","Ok");}};
-  Btn("OpenProject").Click+=delegate{
-   if(IsListening||fetching){Say("请先停止实时翻译。");return;}
-   if(busy||!ConfirmUnsavedProject())return;
-   var d=new Microsoft.Win32.OpenFileDialog{Filter="翻译工程|*.vnproj"};
-   if(d.ShowDialog(w)!=true)return;
-   try{
-    var model=Json().Deserialize<Extraction>(File.ReadAllText(d.FileName));
-    if(model==null||model.Rows==null||model.Rows.Any(x=>x==null||x.Text==null||x.Location==null||x.History==null))throw new Exception("工程格式无效");
-    if(sessionFile!=null&&String.Equals(d.FileName,sessionFile,StringComparison.OrdinalIgnoreCase))ClearSession();
-    focus=null;proof.ItemsSource=null;
-    ResetBatchState();ClearLoadedCandidates();
-    current=model;projectFile=d.FileName;grid.ItemsSource=current.Rows;Btn("Export").IsEnabled=true;
-    TryRestoreWorkbench(d.FileName);
-    ProgressInfo(String.IsNullOrEmpty(xpFolder)?"已打开":"已打开（补丁工作台）");
-    RefreshStagePanels();UpdateProofBatchSummary();UpdateWorkflowBanner();
-   }catch(Exception e){Say(e.Message);}
-  };
+  Btn("OpenProject").Click+=delegate{OpenProjectInteractive(false);};
   Btn("Terms").Click+=delegate{
    if(busy||!Ready())return;
    var terms=EditTermsDialog("工程术语 · 每行填写 原文=译名",current.Terms);

@@ -94,8 +94,9 @@ partial class App {
     using(var stream=new FileStream(tmp,FileMode.CreateNew))xml.Serialize(stream,p);
     if(File.Exists(file))File.Replace(tmp,file,file+".bak");else File.Move(tmp,file);
    }finally{if(File.Exists(tmp))File.Delete(tmp);}
-   Say("已保存到本机");return true;
-  }catch(Exception e){Say("保存失败，请检查目录权限。"+e.Message);return false;}
+  }catch(Exception e){try{Say("保存失败，请检查目录权限。"+e.Message);}catch{}return false;}
+  try{Say("已保存到本机");}catch{}
+  return true;
  }
  static void Load(){
   if(File.Exists(file))using(var stream=File.OpenRead(file))p=(Profile)xml.Deserialize(stream);
