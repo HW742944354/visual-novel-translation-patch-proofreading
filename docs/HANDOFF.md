@@ -1,7 +1,19 @@
 > [!NOTE]
-> **版本状态说明（2027-01-01 同步）**：2026-12-30 曾因提前跳号退回 `v1.7.1`；2027-01-01 经用户 m14213 明确同意正式进入 **`v2.0.0`**，其后依序推进 `v2.0.1 → v2.0.2 → v2.0.3 → v2.0.4 → v2.0.5`，并按用户明确指令（补齐解包/重打包匹配算法并审查）晋升 **`v2.1.0`**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅作归档保留。
+> **版本状态说明（2027-01-01 同步）**：2026-12-30 曾因提前跳号退回 `v1.7.1`；2027-01-01 经用户 m14213 明确同意正式进入 **`v2.0.0`**，其后依序推进 `v2.0.1 → v2.0.2 → v2.0.3 → v2.0.4 → v2.0.5`，并按用户明确指令（补齐解包/重打包匹配算法并由鱼鱼审查修复）推进 **`v2.1.0 → v2.1.1`**。历史 `2.0.0-preview.1`–`2.0.0-preview.4` 仅作归档保留。
 
-# 当前基线 v2.1.0 · longlong/saku-flow & main
+# 当前基线 v2.1.1 · longlong/saku-flow & main
+
+## 2027-01-01 猫猫完成 `v2.1.1`（鱼鱼 DSH CLI 独立只读审查全部发现整改收口）
+
+- **整改范围**：逐项整改鱼鱼在 `v2.1.0`（`a85acb3`）首轮审查中提出的 `3 High + 10 Minor` 并完成二轮只读复审（**`Blocker 0 / High 0` · `✅ 可放行 v2.1.1`**），打包前顺手补齐应用侧 `SafeMemberParts` 保留设备名、内置 `RepackDirectoryToXp3` 拒绝同名目录、失败回滚目标归属校验、`PureMoreCrypt`/`RhapsodyCrypt` 精确断言、空 Base64 协议错误与自愈 `WARN` 过滤、方案库独立 `try/catch` 及 `OnAutoClick` 类型赋值，同步 `ROADMAP-2`/`ACCEPTANCE` 基线（不改写已推送的 `v2.1.0` 标签；仅保留非 flatten 暂存磁盘空间要求与内置 XP3 流式复制/窄竞态 2 项低风险设计备忘）。
+- **验证状态**：`scripts/build.ps1 -RebuildBridge` 与 `/warnaserror+` 零新增警告；`TestRepackParity.ps1`（`generic=18/18`、`SHORT_PATH_ALIAS_CHECK=PASS`、junction 拒绝、`xp3_verified=42`、`unsup=8`、`risk=3`、`gated=3`、`zero_leaks=True`）、`TestLauncher`（含 `9801–9807`）及 6 套核心回归（`TestExtraction`、`TestApi`、`TestOffline`、`TestOcrSuite` 11/11、`TestMainline` 100%+rollback、`TestPatchRoundtrip -Offline`）共 7 套核心套件全部通过。
+- **发布产物（`scripts/package.ps1` `PASS`）**：
+  - `dist\VNTranslate.exe`：`1,001,984 B` | `267495C7D3FCCE436603053458C531F1A6249D6CC6B90B06DB675CEF8E707614`
+  - `dist\VNTranslate-Setup.exe`：`29,558,784 B` | `6083D9C9016E2F9628F91801EC84C67EA30FB569D937FA529AB4FB6394FBF513`
+  - `dist\VNTranslate-Portable.zip`：`28,951,097 B` | `66B6BD68BEBF667182FDDAAD3EC38203D3F5510B3DEB4E662207086084755268`
+- **边界**：以上为合成数据往返与自动化回归，商业加密游戏实机重打包仍需按具体标题回读验证。
+
+# 上一基线 v2.1.0 · longlong/saku-flow & main · `a85acb3`
 
 ## 2027-01-01 猫猫完成 `v2.1.0`（GARbro 19 种可写归档 + XP3 方案库重打包匹配）
 
@@ -30,7 +42,7 @@
   - `dist\VNTranslate-Setup.exe`：`29,524,480 B` | `FE4CD859A7E888ABBD489927B990AC3927FA9BDB1E4482774768117471BC5CFC`
   - `dist\VNTranslate-Portable.zip`：`28,931,781 B` | `20F61CE0CE5CB453DB0138E2A1FF69031EDB3E66E971230AFF1ACB9B4D668265`
   - 已原子部署至 `%LOCALAPPDATA%\Programs\VNTranslate\`（含完整 `runtime\` 与开始菜单快捷方式），校验哈希一致并启动。
-- **后续**：`v2.1.0` 仍保持暂缓，待用户实际体验 `v2.0.5` 并确认后再推进。
+- **后续（历史状态，已由上方 `v2.1.0 → v2.1.1` 指令覆盖）**：原暂缓的 `v2.1.0` 已按用户后续明确指令推进并完成鱼鱼审查收口。
 
 # 上一基线 v2.0.1 · longlong/saku-flow
 

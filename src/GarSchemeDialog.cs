@@ -91,7 +91,7 @@ public class GarSchemeDialog : Window {
   grid.RowBackground=new SolidColorBrush(Color.FromRgb(20,33,51));grid.AlternatingRowBackground=new SolidColorBrush(Color.FromRgb(27,43,64));
   grid.BorderThickness=new Thickness(0);grid.HeadersVisibility=DataGridHeadersVisibility.Column;
   grid.Columns.Add(new DataGridTextColumn{Header="加密类型",Binding=new System.Windows.Data.Binding("Type"),Width=new DataGridLength(220)});
-  grid.Columns.Add(new DataGridTextColumn{Header="打包支持",Binding=new System.Windows.Data.Binding("RepackSupport"),Width=new DataGridLength(210)});
+  if(repackMode)grid.Columns.Add(new DataGridTextColumn{Header="打包支持",Binding=new System.Windows.Data.Binding("RepackSupport"),Width=new DataGridLength(240)});
   grid.Columns.Add(new DataGridTextColumn{Header="游戏 / 方案标题",Binding=new System.Windows.Data.Binding("Title"),Width=new DataGridLength(1,DataGridLengthUnitType.Star)});
   grid.SelectionChanged+=delegate{var sel=grid.SelectedItem as GarSchemeEntry;useButton.IsEnabled=!probing&&sel!=null&&(!repackMode||sel.SupportsRepack);};
   grid.MouseDoubleClick+=delegate(object s,System.Windows.Input.MouseButtonEventArgs e){
@@ -104,7 +104,10 @@ public class GarSchemeDialog : Window {
   Content=root;
 
   filterBox.Items.Add(new ComboBoxItem{Content="全部类型",Tag="__all__"});
-  if(repackMode)filterBox.Items.Add(new ComboBoxItem{Content="仅支持打包方案",Tag="__repack_ok__"});
+  if(repackMode){
+   filterBox.Items.Add(new ComboBoxItem{Content="可尝试重打包（含风险/未验证）",Tag="__repack_ok__"});
+   filterBox.Items.Add(new ComboBoxItem{Content="仅已验证无风险方案",Tag="__repack_verified__"});
+  }
   filterBox.Items.Add(new ComboBoxItem{Content="全部加密方案",Tag="__enc__"});
   filterBox.Items.Add(new ComboBoxItem{Content="仅无加密方案",Tag="__nocrypt__"});
   foreach(string t in allSchemes.Select(x=>x.Type??"").Distinct().OrderBy(x=>x,StringComparer.OrdinalIgnoreCase))
@@ -134,6 +137,7 @@ public class GarSchemeDialog : Window {
   var view=allSchemes.Where(delegate(GarSchemeEntry s){
    if(kw.Length>0&&(s.Title??"").IndexOf(kw,StringComparison.OrdinalIgnoreCase)<0&&(s.Type??"").IndexOf(kw,StringComparison.OrdinalIgnoreCase)<0)return false;
    if(sel=="__repack_ok__")return s.SupportsRepack;
+   if(sel=="__repack_verified__"){string lbl=s.RepackSupport??"";return s.SupportsRepack&&lbl.IndexOf('⚠')<0&&lbl.IndexOf('？')<0;}
    if(sel=="__enc__")return !s.IsNoCrypt;
    if(sel=="__nocrypt__")return s.IsNoCrypt;
    if(sel.StartsWith("type:",StringComparison.Ordinal))return String.Equals(s.Type??"",sel.Substring(5),StringComparison.OrdinalIgnoreCase);
@@ -155,7 +159,7 @@ public class GarSchemeDialog : Window {
   if(probing||closed)return;
   var s=grid.SelectedItem as GarSchemeEntry;
   if(s==null){statusText.Text="请先在列表中选择一个方案。";return;}
-  if(repackMode&&!s.SupportsRepack){statusText.Text="该方案所属加密类在 GARbro 上游未实现 Encrypt，不能用于重打包。";return;}
+  if(repackMode&&!s.SupportsRepack){statusText.Text="该方案无法用于重打包："+s.RepackSupport;return;}
   SelectedScheme=s.Title;SelectedSchemeType=s.Type;UsedAuto=false;AutoScore=0;DialogResult=true;Close();
  }
 
@@ -186,7 +190,8 @@ public class GarSchemeDialog : Window {
    if(closed)return;
    if(res.Cancelled){statusText.Text="已取消自动试探。";return;}
    if(!String.IsNullOrEmpty(res.Scheme)&&res.Score>0){
-    SelectedScheme=res.Scheme;UsedAuto=true;AutoScore=res.Score;DialogResult=true;Close();
+    var match=allSchemes.FirstOrDefault(x=>String.Equals(x.Title,res.Scheme,StringComparison.Ordinal));
+    SelectedScheme=res.Scheme;SelectedSchemeType=match!=null?(match.Type??""):"";UsedAuto=true;AutoScore=res.Score;DialogResult=true;Close();
    }else{
     statusText.Text="自动试探未找到可用方案。"+(String.IsNullOrEmpty(res.Error)?"":(" "+res.Error));
     MessageBox.Show(this,statusText.Text,"自动试探",MessageBoxButton.OK,MessageBoxImage.Warning);

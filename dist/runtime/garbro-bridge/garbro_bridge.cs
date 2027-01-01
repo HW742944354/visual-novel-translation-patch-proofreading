@@ -10,8 +10,8 @@
 //   garbro_bridge.exe list <archive.xp3> <scheme>
 //   garbro_bridge.exe extract <archive.xp3> <outdir> <scheme> [entries-file]
 //   garbro_bridge.exe attempt <archive.xp3> <candidates-file>
-//   garbro_bridge.exe repack-xp3 <srcdir> <out.xp3> <scheme> [--flatten] [--no-compress-index] [--compress-contents]
-//   garbro_bridge.exe repack-arc <tag> <srcdir> <out.arc> [--flatten]
+//   garbro_bridge.exe repack-xp3 <srcdir> <out.xp3> <scheme> [--flatten] [--no-compress-index] [--compress-contents] [--stage-dir <dir>] [--tmp-out <file>]
+//   garbro_bridge.exe repack-arc <tag> <srcdir> <out.arc> [--flatten] [--stage-dir <dir>] [--tmp-out <file>]
 //
 // <scheme> 是 GARbro 的“游戏标题”（如 Koi ga Saku Koro Sakura Doki）。
 // 找不到 GARbro 时，用 --engine <GARbro 目录> 或环境变量 GARBRO_DIR 指定。
@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using Xp3Entry = GameRes.Formats.KiriKiri.Xp3Entry;
 using ArcFile = GameRes.ArcFile;
@@ -74,8 +75,8 @@ namespace GarbroBridge
             Console.WriteLine("garbro_bridge.exe list <archive> <scheme>");
             Console.WriteLine("garbro_bridge.exe extract <archive> <outdir> <scheme> [entries-file]");
             Console.WriteLine("garbro_bridge.exe attempt <archive> <candidates-file>  自动尝试候选方案（每行一个）");
-            Console.WriteLine("garbro_bridge.exe repack-xp3 <srcdir> <out.xp3> <scheme> [--flatten] [--no-compress-index] [--compress-contents]");
-            Console.WriteLine("garbro_bridge.exe repack-arc <tag> <srcdir> <out.arc> [--flatten]");
+            Console.WriteLine("garbro_bridge.exe repack-xp3 <srcdir> <out.xp3> <scheme> [--flatten] [--no-compress-index] [--compress-contents] [--stage-dir <dir>] [--tmp-out <file>]");
+            Console.WriteLine("garbro_bridge.exe repack-arc <tag> <srcdir> <out.arc> [--flatten] [--stage-dir <dir>] [--tmp-out <file>]");
             Console.WriteLine("可选：--engine <GARbro 目录>，或环境变量 GARBRO_DIR");
         }
 
@@ -176,25 +177,31 @@ namespace GarbroBridge
             {
                 if (a.Count < 4) { Usage(); return 2; }
                 bool flatten = false, compressIndex = true, compressContents = false;
+                string stageDirArg = null, tmpOutArg = null;
                 for (int i = 4; i < a.Count; i++)
                 {
                     if (a[i] == "--flatten") flatten = true;
                     else if (a[i] == "--no-compress-index") compressIndex = false;
                     else if (a[i] == "--compress-contents") compressContents = true;
+                    else if (a[i] == "--stage-dir") { if (i + 1 >= a.Count) { Fail("--stage-dir 缺少目录"); return 2; } stageDirArg = a[++i]; }
+                    else if (a[i] == "--tmp-out") { if (i + 1 >= a.Count) { Fail("--tmp-out 缺少路径"); return 2; } tmpOutArg = a[++i]; }
                     else { Fail("未知参数: " + a[i]); return 2; }
                 }
-                return RepackXp3(a[1], a[2], a[3], flatten, compressIndex, compressContents);
+                return RepackXp3(a[1], a[2], a[3], flatten, compressIndex, compressContents, stageDirArg, tmpOutArg);
             }
             if (cmd == "repack-arc")
             {
                 if (a.Count < 4) { Usage(); return 2; }
                 bool flatten = false;
+                string stageDirArg = null, tmpOutArg = null;
                 for (int i = 4; i < a.Count; i++)
                 {
                     if (a[i] == "--flatten") flatten = true;
+                    else if (a[i] == "--stage-dir") { if (i + 1 >= a.Count) { Fail("--stage-dir 缺少目录"); return 2; } stageDirArg = a[++i]; }
+                    else if (a[i] == "--tmp-out") { if (i + 1 >= a.Count) { Fail("--tmp-out 缺少路径"); return 2; } tmpOutArg = a[++i]; }
                     else { Fail("未知参数: " + a[i]); return 2; }
                 }
-                return RepackArc(a[1], a[2], a[3], flatten);
+                return RepackArc(a[1], a[2], a[3], flatten, stageDirArg, tmpOutArg);
             }
             Usage();
             return 2;
@@ -557,6 +564,19 @@ namespace GarbroBridge
             return 0;
         }
 
+        private static readonly HashSet<string> ReservedDeviceNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+            "CON", "PRN", "AUX", "NUL",
+            "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+            "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+        };
+
+        private static bool IsReservedDeviceName(string part)
+        {
+            int dot = part.IndexOf('.');
+            string stem = (dot >= 0 ? part.Substring(0, dot) : part).TrimEnd(' ');
+            return ReservedDeviceNames.Contains(stem);
+        }
+
         // Returns a safe relative path using '/' separators, or null if the entry name is unsafe.
         private static string SafeRelative(string name)
         {
@@ -568,7 +588,9 @@ namespace GarbroBridge
             {
                 if (part.Length == 0 || part == "." || part == "..") return null;
                 if (part.Length > 240) return null;
+                if (part.TrimEnd(' ', '.') != part) return null;
                 if (part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
+                if (IsReservedDeviceName(part)) return null;
             }
             return string.Join("/", parts);
         }
@@ -684,28 +706,102 @@ namespace GarbroBridge
             return 0;
         }
 
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern uint GetLongPathNameW(string lpszShortPath, StringBuilder lpszLongPath, uint cchBuffer);
+
+        private static string CanonicalPath(string path)
+        {
+            string full = Path.GetFullPath(path);
+            try
+            {
+                var tail = new Stack<string>();
+                string cur = full;
+                while (!string.IsNullOrEmpty(cur) && !Directory.Exists(cur) && !File.Exists(cur))
+                {
+                    string leaf = Path.GetFileName(cur);
+                    string parent = Path.GetDirectoryName(cur);
+                    if (string.IsNullOrEmpty(parent) || string.Equals(parent, cur, StringComparison.OrdinalIgnoreCase)) break;
+                    tail.Push(leaf);
+                    cur = parent;
+                }
+                string expanded = cur;
+                if (Directory.Exists(cur) || File.Exists(cur))
+                {
+                    uint need = GetLongPathNameW(cur, null, 0);
+                    if (need > 0 && need < 32768)
+                    {
+                        var sb = new StringBuilder((int)need + 2);
+                        uint got = GetLongPathNameW(cur, sb, (uint)sb.Capacity);
+                        if (got > 0 && got < sb.Capacity) expanded = sb.ToString();
+                    }
+                }
+                while (tail.Count > 0) expanded = Path.Combine(expanded, tail.Pop());
+                return Path.GetFullPath(expanded);
+            }
+            catch
+            {
+                return full;
+            }
+        }
+
         private static void RejectReparse(string path)
         {
             if (string.IsNullOrEmpty(path)) return;
-            string cur = Path.GetFullPath(path);
-            while (!string.IsNullOrEmpty(cur))
+            string[] checks = new[] { Path.GetFullPath(path), CanonicalPath(path) };
+            foreach (string start in checks)
             {
-                if (Directory.Exists(cur) || File.Exists(cur))
+                string cur = start;
+                while (!string.IsNullOrEmpty(cur))
                 {
-                    if ((File.GetAttributes(cur) & FileAttributes.ReparsePoint) != 0)
-                        throw new IOException("拒绝访问重解析点/符号链接: " + cur);
+                    if (Directory.Exists(cur) || File.Exists(cur))
+                    {
+                        if ((File.GetAttributes(cur) & FileAttributes.ReparsePoint) != 0)
+                            throw new IOException("拒绝访问重解析点/符号链接: " + cur);
+                    }
+                    string parent = Path.GetDirectoryName(cur);
+                    if (string.IsNullOrEmpty(parent) || string.Equals(parent, cur, StringComparison.OrdinalIgnoreCase)) break;
+                    cur = parent;
                 }
-                string parent = Path.GetDirectoryName(cur);
-                if (string.IsNullOrEmpty(parent) || string.Equals(parent, cur, StringComparison.OrdinalIgnoreCase)) break;
-                cur = parent;
             }
         }
 
         private static bool IsUnderDir(string path, string rootDir)
         {
-            string p = Path.GetFullPath(path);
-            string r = Path.GetFullPath(rootDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            string p = CanonicalPath(path);
+            string r = CanonicalPath(rootDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
             return p.StartsWith(r, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string ResolveStageDir(string stageDirArg, string srcRoot)
+        {
+            string chosen = string.IsNullOrWhiteSpace(stageDirArg)
+                ? Path.Combine(Path.GetTempPath(), "vnt-stage-" + Guid.NewGuid().ToString("N"))
+                : CanonicalPath(stageDirArg);
+            RejectReparse(chosen);
+            if (string.Equals(chosen.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                    srcRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)
+                || IsUnderDir(chosen, srcRoot))
+                throw new IOException("暂存目录不能位于源打包目录内: " + chosen);
+            if (File.Exists(chosen) || Directory.Exists(chosen))
+                throw new IOException("暂存目录已存在，拒绝复用: " + chosen);
+            return chosen;
+        }
+
+        private static string ResolveTmpOut(string tmpOutArg, string outFull)
+        {
+            string chosen = string.IsNullOrWhiteSpace(tmpOutArg)
+                ? outFull + "." + Guid.NewGuid().ToString("N") + ".tmp"
+                : CanonicalPath(tmpOutArg);
+            RejectReparse(chosen);
+            string outParent = CanonicalPath(Path.GetDirectoryName(outFull));
+            string tmpParent = CanonicalPath(Path.GetDirectoryName(chosen));
+            if (!string.Equals(outParent, tmpParent, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("临时输出文件必须与目标归档位于同一目录: " + chosen);
+            if (!chosen.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
+                throw new IOException("临时输出文件必须以 .tmp 结尾: " + chosen);
+            if (File.Exists(chosen) || Directory.Exists(chosen))
+                throw new IOException("临时输出文件已存在，拒绝覆盖: " + chosen);
+            return chosen;
         }
 
         private static List<KeyValuePair<string, string>> CollectAndValidateRepackInputs(string srcRoot, string outFull, bool flatten)
@@ -714,6 +810,7 @@ namespace GarbroBridge
             if (!Directory.Exists(srcRoot)) throw new DirectoryNotFoundException("源打包目录不存在: " + srcRoot);
             RejectReparse(outFull);
             if (IsUnderDir(outFull, srcRoot)) throw new IOException("输出归档不能位于源打包目录内");
+            if (Directory.Exists(outFull)) throw new IOException("输出路径是已存在的目录，请指定新文件名: " + outFull);
             if (File.Exists(outFull)) throw new IOException("输出文件已存在，请指定新文件名: " + outFull);
             var files = new List<KeyValuePair<string, string>>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -757,28 +854,45 @@ namespace GarbroBridge
             return files;
         }
 
-        private static string PrepareWorkDir(string srcRoot, List<KeyValuePair<string, string>> items, bool flatten, out string tempStageDir)
+        private static string PrepareWorkDir(string srcRoot, List<KeyValuePair<string, string>> items, string stageDirArg, out string tempStageDir)
         {
-            tempStageDir = null;
-            if (!flatten) return srcRoot;
-            tempStageDir = Path.Combine(Path.GetTempPath(), "vnt-stage-" + Guid.NewGuid().ToString("N"));
+            tempStageDir = ResolveStageDir(stageDirArg, srcRoot);
             Directory.CreateDirectory(tempStageDir);
+            long totalCopied = 0;
+            byte[] buf = new byte[131072];
             foreach (var kv in items)
             {
                 RejectReparse(kv.Key);
-                long curLen = new FileInfo(kv.Key).Length;
-                if (curLen > MaxRepackEntryBytes) throw new IOException("文件在打包前超过 128 MB: " + kv.Value);
                 string dest = Path.Combine(tempStageDir, kv.Value.Replace('/', Path.DirectorySeparatorChar));
-                File.Copy(kv.Key, dest, false);
+                string destParent = Path.GetDirectoryName(dest);
+                if (!string.IsNullOrEmpty(destParent)) Directory.CreateDirectory(destParent);
+                long fileCopied = 0;
+                using (var inFs = new FileStream(kv.Key, FileMode.Open, FileAccess.Read, FileShare.Read))
+                using (var outFs = new FileStream(dest, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    int n;
+                    while ((n = inFs.Read(buf, 0, buf.Length)) > 0)
+                    {
+                        fileCopied += n;
+                        totalCopied += n;
+                        if (fileCopied > MaxRepackEntryBytes)
+                            throw new IOException("文件在复制打包前超过 128 MB: " + kv.Value);
+                        if (totalCopied > MaxRepackTotalBytes)
+                            throw new IOException("总打包体积在复制时超过 2 GB");
+                        outFs.Write(buf, 0, n);
+                    }
+                }
+                if ((File.GetAttributes(dest) & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("暂存文件异常为链接: " + kv.Value);
             }
             return tempStageDir;
         }
 
-        private static int RepackXp3(string srcDir, string outXp3, string scheme, bool flatten, bool compressIndex, bool compressContents)
+        private static int RepackXp3(string srcDir, string outXp3, string scheme, bool flatten, bool compressIndex, bool compressContents, string stageDirArg, string tmpOutArg)
         {
             LoadGameData();
-            string srcRoot = Path.GetFullPath(srcDir);
-            string outFull = Path.GetFullPath(outXp3);
+            string srcRoot = CanonicalPath(srcDir);
+            string outFull = CanonicalPath(outXp3);
             var items = CollectAndValidateRepackInputs(srcRoot, outFull, flatten);
             foreach (var kv in items)
             {
@@ -813,13 +927,13 @@ namespace GarbroBridge
 
             string outParent = Path.GetDirectoryName(outFull);
             if (!string.IsNullOrEmpty(outParent)) Directory.CreateDirectory(outParent);
-            string tmpOut = outFull + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            string tmpOut = ResolveTmpOut(tmpOutArg, outFull);
             string tempStage = null;
             string prevCwd = Environment.CurrentDirectory;
             bool moved = false;
             try
             {
-                string workDir = PrepareWorkDir(srcRoot, items, flatten, out tempStage);
+                string workDir = PrepareWorkDir(srcRoot, items, stageDirArg, out tempStage);
                 Environment.CurrentDirectory = workDir;
                 var entries = new List<GameRes.Entry>(items.Count);
                 foreach (var kv in items)
@@ -836,11 +950,11 @@ namespace GarbroBridge
             {
                 try { Environment.CurrentDirectory = prevCwd; } catch (Exception ce) { Console.Error.WriteLine("WARN\t恢复工作目录失败: " + Clean(ce.Message)); }
                 if (!moved) { try { if (File.Exists(tmpOut)) File.Delete(tmpOut); } catch (Exception te) { Console.Error.WriteLine("WARN\t清理临时文件失败: " + Clean(te.Message)); } }
-                if (tempStage != null) { try { Directory.Delete(tempStage, true); } catch (Exception se) { Console.Error.WriteLine("WARN\t清理暂存目录失败: " + Clean(se.Message)); } }
+                if (tempStage != null) { try { if (Directory.Exists(tempStage)) Directory.Delete(tempStage, true); } catch (Exception se) { Console.Error.WriteLine("WARN\t清理暂存目录失败: " + Clean(se.Message)); } }
             }
         }
 
-        private static int RepackArc(string tag, string srcDir, string outArc, bool flatten)
+        private static int RepackArc(string tag, string srcDir, string outArc, bool flatten, string stageDirArg, string tmpOutArg)
         {
             LoadGameData();
             string reqTag = (tag ?? "").Trim();
@@ -859,18 +973,18 @@ namespace GarbroBridge
                 if (m != null) { fmt = af; break; }
             }
             if (fmt == null) throw new NotSupportedException("GARbro 不支持创建该归档格式: " + reqTag);
-            string srcRoot = Path.GetFullPath(srcDir);
-            string outFull = Path.GetFullPath(outArc);
+            string srcRoot = CanonicalPath(srcDir);
+            string outFull = CanonicalPath(outArc);
             var items = CollectAndValidateRepackInputs(srcRoot, outFull, flatten);
             string outParent = Path.GetDirectoryName(outFull);
             if (!string.IsNullOrEmpty(outParent)) Directory.CreateDirectory(outParent);
-            string tmpOut = outFull + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            string tmpOut = ResolveTmpOut(tmpOutArg, outFull);
             string tempStage = null;
             string prevCwd = Environment.CurrentDirectory;
             bool moved = false;
             try
             {
-                string workDir = PrepareWorkDir(srcRoot, items, flatten, out tempStage);
+                string workDir = PrepareWorkDir(srcRoot, items, stageDirArg, out tempStage);
                 Environment.CurrentDirectory = workDir;
                 var options = fmt.GetDefaultOptions();
                 var entries = new List<GameRes.Entry>(items.Count);
@@ -888,7 +1002,7 @@ namespace GarbroBridge
             {
                 try { Environment.CurrentDirectory = prevCwd; } catch (Exception ce) { Console.Error.WriteLine("WARN\t恢复工作目录失败: " + Clean(ce.Message)); }
                 if (!moved) { try { if (File.Exists(tmpOut)) File.Delete(tmpOut); } catch (Exception te) { Console.Error.WriteLine("WARN\t清理临时文件失败: " + Clean(te.Message)); } }
-                if (tempStage != null) { try { Directory.Delete(tempStage, true); } catch (Exception se) { Console.Error.WriteLine("WARN\t清理暂存目录失败: " + Clean(se.Message)); } }
+                if (tempStage != null) { try { if (Directory.Exists(tempStage)) Directory.Delete(tempStage, true); } catch (Exception se) { Console.Error.WriteLine("WARN\t清理暂存目录失败: " + Clean(se.Message)); } }
             }
         }
     }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -182,25 +183,54 @@ public static class PatchWorkbench {
    default: return true;
   }
  }
+ [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+ static extern uint GetLongPathNameW(string lpszShortPath,StringBuilder lpszLongPath,uint cchBuffer);
+ public static string CanonicalizePath(string path){
+  string full=Path.GetFullPath(path);
+  try{
+   var tail=new Stack<string>();
+   string cur=full;
+   while(!String.IsNullOrEmpty(cur)&&!Directory.Exists(cur)&&!File.Exists(cur)){
+    string leaf=Path.GetFileName(cur);
+    string parent=Path.GetDirectoryName(cur);
+    if(String.IsNullOrEmpty(parent)||String.Equals(parent,cur,StringComparison.OrdinalIgnoreCase))break;
+    tail.Push(leaf);
+    cur=parent;
+   }
+   string expanded=cur;
+   if(Directory.Exists(cur)||File.Exists(cur)){
+    uint need=GetLongPathNameW(cur,null,0);
+    if(need>0&&need<32768){
+     var sb=new StringBuilder((int)need+2);
+     uint got=GetLongPathNameW(cur,sb,(uint)sb.Capacity);
+     if(got>0&&got<sb.Capacity)expanded=sb.ToString();
+    }
+   }
+   while(tail.Count>0)expanded=Path.Combine(expanded,tail.Pop());
+   return Path.GetFullPath(expanded);
+  }catch{return full;}
+ }
  public static bool IsUnderDirectory(string path,string root){
   if(String.IsNullOrWhiteSpace(path)||String.IsNullOrWhiteSpace(root))return false;
-  string full=Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)+Path.DirectorySeparatorChar;
-  string baseDir=Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)+Path.DirectorySeparatorChar;
+  string full=CanonicalizePath(path).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)+Path.DirectorySeparatorChar;
+  string baseDir=CanonicalizePath(root).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)+Path.DirectorySeparatorChar;
   return full.StartsWith(baseDir,StringComparison.OrdinalIgnoreCase);
  }
  public static void RejectReparseChain(string path){
   if(String.IsNullOrWhiteSpace(path))throw new IOException("路径不能为空。");
-  string full=Path.GetFullPath(path);
-  string cur=full;
-  string root=Path.GetPathRoot(full);
-  while(!String.IsNullOrEmpty(cur)&&!String.Equals(cur,root,StringComparison.OrdinalIgnoreCase)){
-   if(Directory.Exists(cur)||File.Exists(cur)){
-    if((File.GetAttributes(cur)&FileAttributes.ReparsePoint)!=0)
-     throw new IOException("拒绝访问重解析点/链接路径："+cur);
+  string[] checks={Path.GetFullPath(path),CanonicalizePath(path)};
+  foreach(string full in checks){
+   string cur=full;
+   string root=Path.GetPathRoot(full);
+   while(!String.IsNullOrEmpty(cur)&&!String.Equals(cur,root,StringComparison.OrdinalIgnoreCase)){
+    if(Directory.Exists(cur)||File.Exists(cur)){
+     if((File.GetAttributes(cur)&FileAttributes.ReparsePoint)!=0)
+      throw new IOException("拒绝访问重解析点/链接路径："+cur);
+    }
+    string parent=Path.GetDirectoryName(cur);
+    if(String.IsNullOrEmpty(parent)||parent==cur)break;
+    cur=parent;
    }
-   string parent=Path.GetDirectoryName(cur);
-   if(String.IsNullOrEmpty(parent)||parent==cur)break;
-   cur=parent;
   }
  }
  public static string EnsureSafeDirectory(string path,string allowedRoot){

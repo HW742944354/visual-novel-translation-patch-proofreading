@@ -101,7 +101,7 @@ public static class ArchiveExternal {
   "HxCrypt","HxCryptLite","NinkiSeiyuuCrypt"
  };
  static readonly HashSet<string> VerifiedXp3RepackTypes=new HashSet<string>(StringComparer.OrdinalIgnoreCase){
-  "NoCryptAlgorithm","NoCrypt","PureMoreCrypt","AkabeiCrypt","AlteredPinkCrypt","AppliqueCrypt",
+  "NoCryptAlgorithm","NoCrypt","AkabeiCrypt","AlteredPinkCrypt","AppliqueCrypt",
   "CabbageCxCrypt","CxEncryption","DameganeCrypt","DieselmineCrypt","ExaCrypt","FateCrypt",
   "FestivalCrypt","FlyingShineCrypt","HaikuoCrypt","HashCrypt","HibikiCrypt","HighRunningCrypt",
   "HoneyCombCrypt","HybridCrypt","Kano2Crypt","KissCrypt","MadoCrypt","MiburoCrypt",
@@ -116,7 +116,8 @@ public static class ArchiveExternal {
   if(UnsupportedXp3RepackTypes.Contains(t)){label="✕ 上游未实现 Encrypt";return false;}
   if(String.Equals(t,"SeitenCrypt",StringComparison.OrdinalIgnoreCase)){label="⚠ 已知加密/解密不对称风险（请回读校验）";return true;}
   if(String.Equals(t,"RhapsodyCrypt",StringComparison.OrdinalIgnoreCase)){label="⚠ 文件名回读可能异常（请回读校验）";return true;}
-  if(String.Equals(t,"NoCrypt",StringComparison.OrdinalIgnoreCase)||String.Equals(t,"NoCryptAlgorithm",StringComparison.OrdinalIgnoreCase)||String.Equals(t,"PureMoreCrypt",StringComparison.OrdinalIgnoreCase)){label="✓ 支持（无加密）";return true;}
+  if(String.Equals(t,"PureMoreCrypt",StringComparison.OrdinalIgnoreCase)){label="⚠ 文件名混淆风险（PureMoreCrypt 仅还原读取名，请回读校验）";return true;}
+  if(String.Equals(t,"NoCrypt",StringComparison.OrdinalIgnoreCase)||String.Equals(t,"NoCryptAlgorithm",StringComparison.OrdinalIgnoreCase)){label="✓ 支持（无加密）";return true;}
   if(VerifiedXp3RepackTypes.Contains(t)){label="✓ 已通过合成往返校验";return true;}
   label="？ 未经验证的类型（请谨慎尝试并回读校验）";
   return true;
@@ -240,6 +241,20 @@ public static class ArchiveExternal {
   return sb.ToString();
  }
 
+ static void TryKillProcessTree(Process p){
+  try{
+   int pid=p.Id;
+   var tk=new ProcessStartInfo{
+    FileName=Path.Combine(Environment.SystemDirectory,"taskkill.exe"),
+    Arguments="/PID "+pid+" /T /F",
+    UseShellExecute=false,CreateNoWindow=true
+   };
+   using(var kp=Process.Start(tk)){if(kp!=null)kp.WaitForExit(3000);}
+  }catch{}
+  try{if(!p.HasExited)p.Kill();}catch{}
+  try{p.WaitForExit(3000);}catch{}
+ }
+
  static int RunProcess(string exe,string args,string extraEnvName,string extraEnvValue,int timeoutMs,out string stdout,out string stderr){
   stdout="";stderr="";
   if(String.IsNullOrEmpty(exe)||!File.Exists(exe))throw new IOException("找不到外部组件："+(exe??""));
@@ -255,9 +270,11 @@ public static class ArchiveExternal {
    Task<string> outTask=Drain(p.StandardOutput);
    Task<string> errTask=Drain(p.StandardError);
    if(!p.WaitForExit(timeoutMs)){
-    try{p.Kill();}catch{}
-    try{p.WaitForExit(3000);}catch{}
-    throw new TimeoutException("外部组件运行超时（"+timeoutMs+" ms）："+Path.GetFileName(exe));
+    TryKillProcessTree(p);
+    string errHint="";
+    try{if(errTask.Wait(1500))errHint=FirstNonEmptyLine(errTask.Result,"");}catch{}
+    if(errHint.Length>300)errHint=errHint.Substring(0,300)+"…";
+    throw new TimeoutException("外部组件运行超时（"+timeoutMs+" ms）："+Path.GetFileName(exe)+(errHint.Length>0?"；stderr："+errHint:""));
    }
    p.WaitForExit();
    stdout=outTask.Result;stderr=errTask.Result;
@@ -515,16 +532,26 @@ public static class ArchiveExternal {
  static void ValidateRepackPaths(string sourceDir,string targetPath){
   if(String.IsNullOrWhiteSpace(sourceDir))throw new IOException("请指定源打包目录。");
   PatchWorkbench.RejectReparseChain(sourceDir);
-  string srcFull=Path.GetFullPath(sourceDir);
+  string srcFull=PatchWorkbench.CanonicalizePath(sourceDir);
   if(!Directory.Exists(srcFull))throw new IOException("源打包目录不存在："+srcFull);
   if(String.IsNullOrWhiteSpace(targetPath))throw new IOException("请指定输出归档路径。");
-  string dstFull=Path.GetFullPath(targetPath);
-  PatchWorkbench.RejectReparseChain(dstFull);
+  PatchWorkbench.RejectReparseChain(targetPath);
+  string dstFull=PatchWorkbench.CanonicalizePath(targetPath);
   if(PatchWorkbench.IsUnderDirectory(dstFull,srcFull))throw new IOException("输出归档不能位于源打包目录内。");
+  if(Directory.Exists(dstFull))throw new IOException("输出路径是已存在的目录，请指定新文件名："+dstFull);
   if(File.Exists(dstFull))throw new IOException("输出文件已存在，请指定新文件名："+dstFull);
  }
 
- static int ParseBridgeRepackCount(string stdout,string stderr,int code,string targetPath,string label){
+ internal static List<string> ExtractBridgeWarnings(string stderr){
+  var list=new List<string>();
+  foreach(string raw in (stderr??"").Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
+   if(raw.StartsWith("WARN\t",StringComparison.Ordinal))list.Add(raw.Substring(5).Trim());
+  }
+  return list;
+ }
+
+ internal static int ParseBridgeRepackCount(string stdout,string stderr,int code,string targetPath,string label,out List<string> warnings){
+  warnings=ExtractBridgeWarnings(stderr);
   int doneCount=0,count=0;
   long reportedSize=-1;
   string reportedPath=null,err=null;
@@ -535,6 +562,7 @@ public static class ArchiveExternal {
     if(p.Length<4||!Int64.TryParse(p[1],out reportedSize)||!Int32.TryParse(p[2],out count)||count<=0||reportedSize<=0)
      throw new IOException(label+" 失败：桥接完成协议无效。");
     try{reportedPath=DecodeB64(p[3]);}catch{throw new IOException(label+" 失败：桥接返回路径编码无效。");}
+    if(String.IsNullOrWhiteSpace(reportedPath))throw new IOException(label+" 失败：桥接返回输出路径为空。");
    }else if(p[0]=="ERROR")err=String.Join("\t",p.Skip(1).ToArray());
   }
   if(code!=0||err!=null){
@@ -543,8 +571,8 @@ public static class ArchiveExternal {
   }
   if(doneCount!=1||!File.Exists(targetPath))
    throw new IOException(label+" 失败：未收到唯一的完成确认或目标文件缺失。");
-  string fullTarget=Path.GetFullPath(targetPath);
-  if(!String.Equals(Path.GetFullPath(reportedPath),fullTarget,StringComparison.OrdinalIgnoreCase))
+  string fullTarget=PatchWorkbench.CanonicalizePath(targetPath);
+  if(!String.Equals(PatchWorkbench.CanonicalizePath(reportedPath),fullTarget,StringComparison.OrdinalIgnoreCase))
    throw new IOException(label+" 失败：返回输出路径与目标不一致。");
   long actualSize=new FileInfo(fullTarget).Length;
   if(actualSize!=reportedSize)
@@ -552,37 +580,117 @@ public static class ArchiveExternal {
   return count;
  }
 
+ static string CleanupRepackArtifacts(string dstFull,string tmpOut,string stageDir,bool removeTarget,DateTime startedUtc,bool hadDoneForTarget){
+  var leftover=new List<string>();
+  if(removeTarget&&!String.IsNullOrEmpty(dstFull)){
+   try{
+    if(File.Exists(dstFull)&&(File.GetAttributes(dstFull)&FileAttributes.ReparsePoint)==0){
+     bool safeOwned=hadDoneForTarget||File.GetCreationTimeUtc(dstFull)>=startedUtc;
+     if(safeOwned)File.Delete(dstFull);
+     else leftover.Add(dstFull+"（疑似外部并发创建，已保留未删除）");
+    }
+   }catch{leftover.Add(dstFull);}
+  }
+  if(!String.IsNullOrEmpty(tmpOut)){
+   try{
+    if(File.Exists(tmpOut)&&(File.GetAttributes(tmpOut)&FileAttributes.ReparsePoint)==0)File.Delete(tmpOut);
+   }catch{leftover.Add(tmpOut);}
+  }
+  if(!String.IsNullOrEmpty(stageDir)){
+   try{
+    if(Directory.Exists(stageDir)&&(File.GetAttributes(stageDir)&FileAttributes.ReparsePoint)==0)Directory.Delete(stageDir,true);
+   }catch{leftover.Add(stageDir);}
+  }
+  return leftover.Count==0?"":("（⚠ 残留未清理，请手动检查："+String.Join("；",leftover.ToArray())+"）");
+ }
+
+ static bool DoneTargetsPath(string stdout,string dstFull){
+  if(String.IsNullOrEmpty(stdout)||String.IsNullOrEmpty(dstFull))return false;
+  string fullTarget=PatchWorkbench.CanonicalizePath(dstFull);
+  foreach(string raw in stdout.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
+   string[] p=raw.Split('\t');
+   if(p[0]=="DONE"&&p.Length>=4){
+    try{
+     string dec=DecodeB64(p[3]);
+     if(!String.IsNullOrWhiteSpace(dec)&&String.Equals(PatchWorkbench.CanonicalizePath(dec),fullTarget,StringComparison.OrdinalIgnoreCase))return true;
+    }catch{}
+   }
+  }
+  return false;
+ }
+
+ static int ExecuteBridgeRepack(string commandArgs,string dstFull,string tmpOut,string stageDir,string label,out List<string> warnings){
+  warnings=new List<string>();
+  DateTime startedUtc=DateTime.UtcNow.AddSeconds(-2);
+  string lastStdout="";
+  try{
+   string so,se;
+   int code=RunBridge(commandArgs,1800000,out so,out se);
+   lastStdout=so;
+   int count=ParseBridgeRepackCount(so,se,code,dstFull,label,out warnings);
+   string cleanErr=CleanupRepackArtifacts(null,tmpOut,stageDir,false,startedUtc,false);
+   if(String.IsNullOrEmpty(cleanErr)){
+    if(!Directory.Exists(stageDir))warnings.RemoveAll(w=>w.StartsWith("清理暂存目录失败",StringComparison.Ordinal));
+    if(!File.Exists(tmpOut))warnings.RemoveAll(w=>w.StartsWith("清理临时文件失败",StringComparison.Ordinal));
+   }else{
+    warnings.Add(cleanErr.Trim('（','）'));
+   }
+   return count;
+  }catch(Exception ex){
+   bool doneForTarget=DoneTargetsPath(lastStdout,dstFull);
+   string cleanErr=CleanupRepackArtifacts(dstFull,tmpOut,stageDir,true,startedUtc,doneForTarget);
+   if(cleanErr.Length>0)throw new IOException(ex.Message+" "+cleanErr,ex);
+   throw;
+  }
+ }
+
  public static int RepackXp3WithGarbroScheme(string sourceDir,string targetXp3,string scheme,Xp3RepackOptions opts){
+  List<string> ignored;
+  return RepackXp3WithGarbroScheme(sourceDir,targetXp3,scheme,opts,out ignored);
+ }
+
+ public static int RepackXp3WithGarbroScheme(string sourceDir,string targetXp3,string scheme,Xp3RepackOptions opts,out List<string> warnings){
+  warnings=new List<string>();
   ValidateRepackPaths(sourceDir,targetXp3);
   if(!GarbroAvailable)throw new IOException("未找到内置 GARbro 运行时。请确认 runtime\\GARbro 与 runtime\\garbro-bridge 存在。");
-  string srcFull=Path.GetFullPath(sourceDir);
-  string dstFull=Path.GetFullPath(targetXp3);
+  string srcFull=PatchWorkbench.CanonicalizePath(sourceDir);
+  string dstFull=PatchWorkbench.CanonicalizePath(targetXp3);
   string reqScheme=(scheme??"").Trim();
   if(reqScheme.Length==0)reqScheme="none";
   bool flatten=opts!=null&&opts.Flatten;
   bool compressIndex=opts==null||opts.CompressIndex;
   bool compressContents=opts!=null&&opts.CompressContents;
+  string token=Guid.NewGuid().ToString("N");
+  string stageDir=Path.Combine(Path.GetTempPath(),"vnt-stage-"+token);
+  string tmpOut=dstFull+".vnt-"+token+".tmp";
   var sb=new StringBuilder();
   sb.Append("repack-xp3 ").Append(Quote(srcFull)).Append(" ").Append(Quote(dstFull)).Append(" ").Append(Quote(reqScheme));
   if(flatten)sb.Append(" --flatten");
   if(!compressIndex)sb.Append(" --no-compress-index");
   if(compressContents)sb.Append(" --compress-contents");
-  string so,se;
-  int code=RunBridge(sb.ToString(),1800000,out so,out se);
-  return ParseBridgeRepackCount(so,se,code,dstFull,"GARbro XP3 方案重打包");
+  sb.Append(" --stage-dir ").Append(Quote(stageDir)).Append(" --tmp-out ").Append(Quote(tmpOut));
+  return ExecuteBridgeRepack(sb.ToString(),dstFull,tmpOut,stageDir,"GARbro XP3 方案重打包",out warnings);
  }
 
  public static int RepackGenericArchive(string tag,string sourceDir,string targetArc,bool flatten){
+  List<string> ignored;
+  return RepackGenericArchive(tag,sourceDir,targetArc,flatten,out ignored);
+ }
+
+ public static int RepackGenericArchive(string tag,string sourceDir,string targetArc,bool flatten,out List<string> warnings){
+  warnings=new List<string>();
   ValidateRepackPaths(sourceDir,targetArc);
   if(!GarbroAvailable)throw new IOException("未找到内置 GARbro 运行时。请确认 runtime\\GARbro 与 runtime\\garbro-bridge 存在。");
   if(String.IsNullOrWhiteSpace(tag))throw new ArgumentException("归档格式标签不能为空。");
-  string srcFull=Path.GetFullPath(sourceDir);
-  string dstFull=Path.GetFullPath(targetArc);
+  string srcFull=PatchWorkbench.CanonicalizePath(sourceDir);
+  string dstFull=PatchWorkbench.CanonicalizePath(targetArc);
+  string token=Guid.NewGuid().ToString("N");
+  string stageDir=Path.Combine(Path.GetTempPath(),"vnt-stage-"+token);
+  string tmpOut=dstFull+".vnt-"+token+".tmp";
   var sb=new StringBuilder();
   sb.Append("repack-arc ").Append(Quote(tag.Trim())).Append(" ").Append(Quote(srcFull)).Append(" ").Append(Quote(dstFull));
   if(flatten)sb.Append(" --flatten");
-  string so,se;
-  int code=RunBridge(sb.ToString(),1800000,out so,out se);
-  return ParseBridgeRepackCount(so,se,code,dstFull,"GARbro 归档重打包（"+tag.Trim()+"）");
+  sb.Append(" --stage-dir ").Append(Quote(stageDir)).Append(" --tmp-out ").Append(Quote(tmpOut));
+  return ExecuteBridgeRepack(sb.ToString(),dstFull,tmpOut,stageDir,"GARbro 归档重打包（"+tag.Trim()+"）",out warnings);
  }
 }

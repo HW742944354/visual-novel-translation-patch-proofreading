@@ -1,9 +1,31 @@
 # 变更日志（CHANGELOG）与版本规范
 
 > [!NOTE]
-> **版本规范现行口径（2027-01-01 同步）**：`2.0.0-preview.1`–`2.0.0-preview.4` 为 2026-12-30 之前的历史提前跳号记录（仅作归档，不改写 Git 历史）。2027-01-01 经用户 m14213 明确同意正式进入 `v2.0.0`，其后依次按次版本推进 `v2.0.1 → v2.0.2 → v2.0.3 → v2.0.4 → v2.0.5`；晋升 **`v2.1.0`** 仍须经阶段审查收口并由用户拍板。
+> **版本规范现行口径（2027-01-01 同步）**：`2.0.0-preview.1`–`2.0.0-preview.4` 为 2026-12-30 之前的历史提前跳号记录（仅作归档，不改写 Git 历史）。2027-01-01 经用户 m14213 明确同意正式进入 `v2.0.0`，其后依次推进 `v2.0.1 → v2.0.2 → v2.0.3 → v2.0.4 → v2.0.5`，并按用户明确指令晋升 `v2.1.0`（算法匹配）与收口修复 **`v2.1.1`**（鱼鱼独立只读审查整改）。商业加密游戏实机重打包仍须按具体标题回读验收。
 
-## `v2.1.0`（当前 · 解包/重打包算法匹配：GARbro 19 种可写归档 + XP3 方案库重打包）
+## `v2.1.1`（当前 · 鱼鱼独立只读审查收口：临时清理、WARN 透传、风险降级与门禁加固）
+
+- **来源**：接通 DSH CLI（`0.3.0-rc.3`，`deepseek-account` / `deepseek-flash`）后，鱼鱼对 `v2.1.0`（`a85acb3`）完成严格只读审查（Blocker `0` / High `3` / Minor `10`），本版本逐项修复全部发现（不改写已推送的 `v2.1.0` 标签）。
+- **桥接安全与清理闭环（`dist/runtime/garbro-bridge/garbro_bridge.cs` + `garbro_bridge.exe`）**：
+  - 新增 `--stage-dir` / `--tmp-out` 可选参数，由应用侧生成并传入专属暂存目录与同目录 `.tmp`，超时强杀进程树或异常退出后由应用侧兜底精确清理（H-1）。
+  - 所有重打包模式（含非 `flatten`）统一安全复制到隔离暂存目录，复制期流式校验 `128 MB` 单文件与 `2 GB` 总量上限及目标无重解析点，消除 TOCTOU 窗口（M-5）。
+  - 新增 Win32 `GetLongPathNameW` 路径规范化 `CanonicalPath`，拦截 8.3 短路径别名绕过 `IsUnderDir` 并提前拒绝同名目录（M-4）。
+  - `SafeRelative` 对齐 `SafeMemberParts`，拒绝尾随点/空格及 `CON`/`PRN`/`AUX`/`NUL`/`COM1–9`/`LPT1–9` 保留设备名（M-6）。
+- **协议、超时与 UI（`src/PatchWorkbench.cs`、`src/ArchiveExternal.cs`、`src/GarSchemeDialog.cs`、`src/ArchiveWorkshop.cs`）**：
+  - `ParseBridgeRepackCount` 成功分支提取 stderr `WARN\t...` 并透传至 UI 警告弹窗；`RunProcess` 超时尝试 `taskkill /T /F` 杀进程树并附带 stderr 摘要；协议校验失败或异常时安全删除原本不存在的目标文件避免半成功残留（H-1 / M-7）。
+  - 将 `PureMoreCrypt` 移出 `VerifiedXp3RepackTypes` 并显式降级为 `⚠ 文件名混淆风险（PureMoreCrypt 仅还原读取名，请回读校验）`（M-8）。
+  - `ArchiveWorkshop` 保存 `curGarbroSchemeType`，预填方案时显示「正在校验方案支持状态…」，`dlg.Loaded` 异步预加载方案库并补齐加载失败提示（M-2）；`GarSchemeDialog` 仅在重打包模式显示「打包支持」列，拆分「可尝试重打包（含风险/未验证）」与「仅已验证无风险方案」筛选，失败提示直接展示实际原因（M-3）。
+- **构建与门禁（`scripts/build.ps1`、`tests/TestRepackParity.ps1`、`tests/Features.cs`）**：
+  - `scripts/build.ps1` 支持 `-RebuildBridge` 并在 `.cs` 新于 `.exe` 时自动重编 `garbro_bridge.exe`；`Features.cs` 在存在 `runtime\GARbro` 时不再静默跳过 `9802–9806`，新增 `9807` 协议/WARN 单测与 `PureMoreCrypt`/同名目录断言（M-9）。
+  - `TestRepackParity.ps1` 每次从源码临时重编测试并比对已提交 `garbro_bridge.exe`；修复 Windows CRT 引号转义；消除 `SeitenCrypt` / `RhapsodyCrypt` 假阳性（断言唯一 `EXTRACT`、零 `SKIP`、精确文件数/长度），精确匹配桥接 `Encrypt` 守卫文案；补充 `PureMoreCrypt` 36 字符 `.tlg` 探针、`XP3` 嵌套 + `--no-compress-index` + `--compress-contents`、`ZIP` 嵌套 SHA-256、自定义 `--stage-dir` / `--tmp-out` 越界拒绝、junction 联接拒绝与 8.3 短路径实测拒绝（H-2 / M-10）。
+- **文档口径同步与二轮收口（H-3 / M-1 / 二轮 Minor 1–4, 7–8）**：同步清理 `README.md`、`CHANGELOG.md`、`docs/HANDOFF.md`、`docs/ROADMAP-2.md`、`docs/ACCEPTANCE.md` 与 `AGENTS.md` 中的旧版本残留文字；放行后打包前顺手补齐应用侧 `SafeMemberParts` 保留设备名拦截、内置 `RepackDirectoryToXp3` 提前拒绝同名目录、失败回滚目标归属校验（防误删并发创建文件）、`PureMoreCrypt`/`RhapsodyCrypt` 精确载荷/哈希断言、空 Base64 协议错误与自愈 `WARN` 过滤、方案库独立 `try/catch` 及 `OnAutoClick` 类型赋值（仅保留非 flatten 暂存磁盘空间要求与内置 XP3 流式复制/窄竞态 2 项低风险设计备忘）。**边界**：以上仍为合成数据往返与自动化回归，未声称在所有商业加密游戏实机上完成重打包验收。
+- **验证与发布产物（2027-01-01，鱼鱼 DSH CLI 两轮独立只读复审 **`✅ 可放行 v2.1.1`**；`scripts/package.ps1` `PASS`）**：
+  - `WARNASERROR=PASS`、`TestRepackParity.ps1`（`generic=18/18`、`SHORT_PATH_ALIAS_CHECK=PASS`、`xp3_verified=42`、`unsup=8`、`risk=3`、`gated=3`、`zero_leaks=True`）、`TestLauncher.ps1`（含 `9801–9807` 与 RapidOCR `99/100`）及 6 套回归（`TestExtraction`、`TestApi`、`TestOffline`、`TestOcrSuite` 11/11、`TestMainline` 100%+rollback、`TestPatchRoundtrip -Offline`）全绿。
+  - `dist\VNTranslate.exe`：`1,001,984 B` | `267495C7D3FCCE436603053458C531F1A6249D6CC6B90B06DB675CEF8E707614`
+  - `dist\VNTranslate-Setup.exe`：`29,558,784 B` | `6083D9C9016E2F9628F91801EC84C67EA30FB569D937FA529AB4FB6394FBF513`
+  - `dist\VNTranslate-Portable.zip`：`28,951,097 B` | `66B6BD68BEBF667182FDDAAD3EC38203D3F5510B3DEB4E662207086084755268`
+
+## `v2.1.0`（上一版本 · 解包/重打包算法匹配：GARbro 19 种可写归档 + XP3 方案库重打包 · `a85acb3`）
 
 - **回答背景与能力边界**：此前重打包仅支持 `none` + 4 个 `krkrxp3` 模式 + 1 个硬编码 `SakuCxScheme`；经对随包 `GARbro` 上游程序集实测，共检测到 **19 种**可直接尝试创建的归档格式（18 种通用 + `XP3`）、**3 种**受限格式（`AMI` 仅特定图像资源、`NPK` 需加密方案、`YPF` 需密钥）以及 **53 类** XP3 方案（含 **448 个**无加密标题）。**上游其余归档格式为只读，无法强行 1:1 补写；8 类 XP3 方案上游未实现 `Encrypt`（`ChainReactionCrypt` / `ChocolatCrypt` / `HachukanoCrypt` / `SisMikoCrypt` / `XanaduCrypt` / `HxCrypt` / `HxCryptLite` / `NinkiSeiyuuCrypt`）已双层拦截。**
 - **桥接后端扩展（`dist/runtime/garbro-bridge/garbro_bridge.cs` + `garbro_bridge.exe`）**：新增 `writable-formats`、`repack-xp3`（支持 `KnownSchemes` 全量、`NoCryptTitles` 修复改用 `new NoCrypt()`、`--flatten` / `--no-compress-index` / `--compress-contents`）、`repack-arc`（18 种通用格式直接写入，拒绝 `XP3` 误走通用入口）。全部使用 `FileAccess.ReadWrite`、`Directory.Enumerate*` 渐进枚举、`MaxRepackDirs=50000`、遍历期早检查体积/重解析点、`flatten` 复制前二次校验、独立暂存目录与 `FileMode.CreateNew` 原子发布，清理异常显式输出 stderr `WARN`。保留 `garbro_cx_repack.exe` 与既有 5 个桥接命令不变。
@@ -21,7 +43,7 @@
     - `dist\VNTranslate-Portable.zip`：`28,946,638 B` | `6DE300712CF4B7B6333C5C2D2BA1DD7E3E44C621736166638A19F038F0F64B42`
   - **边界**：以上为合成数据往返与自动化回归，未声称在所有商业加密游戏实机上逐一验收。
 
-## `v2.0.5`（上一版本 · 独立审查全面收口、数据保护与脱敏加固 · `bb409f5`）
+## `v2.0.5`（历史版本 · 独立审查全面收口、数据保护与脱敏加固 · `bb409f5`）
 
 - **未保存工程与脏标记（B1 / B2 / H-01 / M-01）**：`ExtractPage`、`ScriptDiscovery`、`WorkflowWizard`、`PatchWorkbench` 全部统一走 `ConfirmUnsavedProject()`；抽取 `OpenProjectInteractive(bool skipUnsavedConfirm)` 与 `ImportPatchWorkbench(bool skipUnsavedConfirm)` 消除向导重复弹窗；选择「否 / 取消」保留 `projectDirty=true`，仅在新工程成功接管或存盘（`Batch` / `Transcript` / `WorkflowWizard` / `PatchWorkbench`）时清除；`Ready()` 首次保存失败回滚 `projectFile`。
 - **校对筛选刷新防回写（龙龙首轮抓出 B-01）**：`FilterProof(bool flushEditor=true)` 与 `RefreshProofViewAfterMutation()` 改用 `FilterProof(false)`，避免 Undo / 批翻修改模型后被旧编辑框文本写回；补齐 `Batch.cs` 收尾、`ProofLock` 与 `Undo` 刷新。

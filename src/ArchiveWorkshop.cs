@@ -122,6 +122,16 @@ public static class ArchiveWorkshopCore {
   return false;
  }
 
+ static readonly HashSet<string> ReservedDeviceNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase){
+  "CON","PRN","AUX","NUL",
+  "COM1","COM2","COM3","COM4","COM5","COM6","COM7","COM8","COM9",
+  "LPT1","LPT2","LPT3","LPT4","LPT5","LPT6","LPT7","LPT8","LPT9"
+ };
+ static bool IsReservedDeviceName(string part){
+  int dot=part.IndexOf('.');
+  string stem=(dot>=0?part.Substring(0,dot):part).TrimEnd(' ');
+  return ReservedDeviceNames.Contains(stem);
+ }
  public static string[] SafeMemberParts(string name){
   if(String.IsNullOrEmpty(name))throw new IOException("空路径");
   string raw=name.Replace('\\','/');
@@ -134,6 +144,7 @@ public static class ArchiveWorkshopCore {
    if(part=="..")throw new IOException("危险路径（包含 ..）");
    if(part.IndexOf(':')>=0||part.IndexOfAny(Path.GetInvalidFileNameChars())>=0)throw new IOException("路径包含非法字符");
    if(part.TrimEnd(' ','.')!=part)throw new IOException("路径包含非法尾部字符");
+   if(IsReservedDeviceName(part))throw new IOException("路径包含保留设备名");
    if(Encoding.UTF8.GetByteCount(part)>MaxComponentBytes)throw new IOException("路径组件过长，已跳过");
    parts.Add(part);
   }
@@ -638,6 +649,7 @@ public static class ArchiveWorkshopCore {
   string targetFull=System.IO.Path.GetFullPath(targetXp3);
   PatchWorkbench.RejectReparseChain(targetFull);
   if(PatchWorkbench.IsUnderDirectory(targetFull,sourceDir))throw new IOException("输出 XP3 文件不能位于源打包目录内。");
+  if(Directory.Exists(targetFull))throw new IOException("输出路径是已存在的目录，请指定新文件名："+targetFull);
   if(File.Exists(targetFull))throw new IOException("输出文件已存在，请指定新文件名："+targetFull);
   string targetDir=System.IO.Path.GetDirectoryName(targetFull);
   if(!String.IsNullOrEmpty(targetDir))Directory.CreateDirectory(targetDir);
@@ -763,6 +775,7 @@ public class ArchiveWorkshopWindow : Window {
 
  bool curGarbroMode;
  string curGarbroScheme="";
+ string curGarbroSchemeType="";
 
  readonly List<string> navBack=new List<string>();
  readonly List<string> navFwd=new List<string>();
@@ -906,7 +919,7 @@ public class ArchiveWorkshopWindow : Window {
    encryptionBox.Items.Add(new ComboBoxItem{Content=ArchiveExternal.EncryptionLabel(encName),Tag=encName});
   }
   encryptionBox.SelectedIndex=0;encryptionBox.Width=190;DevTheme.ApplyDarkCombo(encryptionBox);
-  encryptionBox.SelectionChanged+=delegate{if(encryptionBox.SelectedItem!=null)curGarbroScheme="";};
+  encryptionBox.SelectionChanged+=delegate{if(encryptionBox.SelectedItem!=null){curGarbroScheme="";curGarbroSchemeType="";}};
   encRow.Children.Add(encryptionBox);
   encRow.Children.Add(new TextBlock{Text="原始明文包选 none；未知方案可用顶栏「GARbro 方案库」",Foreground=new SolidColorBrush(Color.FromRgb(145,173,204)),FontSize=12,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,0,0)});
   rightBot.Children.Add(encRow);
@@ -1105,7 +1118,7 @@ public class ArchiveWorkshopWindow : Window {
     items=BuildGarbroEntries(gr,out fmt);viaGarbro=true;
    }
    if(closed)return;
-   curArchive=path;curFormat=fmt;allEntries=items;curGarbroMode=viaGarbro;curGarbroScheme="";
+   curArchive=path;curFormat=fmt;allEntries=items;curGarbroMode=viaGarbro;curGarbroScheme="";curGarbroSchemeType="";
    int encCnt=items.Count(x=>x.IsEncrypted);
    long totalU=items.Sum(x=>x.UncompressedSize);
    archiveTitle.Text=System.IO.Path.GetFileName(path)+" — "+fmt+" · "+items.Count+" 项 · "+ArchiveWorkshopCore.HumanSize(totalU)+(encCnt>0?" · ⚠ 含 "+encCnt+" 项加密":"");
@@ -1499,8 +1512,9 @@ public class ArchiveWorkshopWindow : Window {
    chkTs.IsEnabled=!b;chkOmit.IsEnabled=!b;go.IsEnabled=!b;
   };
 
-  string selectedSchemeType="";
+  string selectedSchemeType=curGarbroSchemeType??"";
   List<GarSchemeEntry> cachedGarList=null;
+  bool garLoadFailed=false;
   Action refreshGarStatus=()=>{
    string nm=(garSchemeBox.Text??"").Trim();
    if(nm.Length==0||String.Equals(nm,"none",StringComparison.OrdinalIgnoreCase)){
@@ -1512,6 +1526,16 @@ public class ArchiveWorkshopWindow : Window {
    if(cachedGarList!=null){
     var hit=cachedGarList.FirstOrDefault(x=>String.Equals(x.Title,nm,StringComparison.Ordinal));
     if(hit!=null)tp=hit.Type;
+   }
+   if(String.IsNullOrEmpty(tp)&&cachedGarList==null&&garOk){
+    if(garLoadFailed){
+     garSupportLbl.Text="方案库加载失败，点击「开始打包」时将重试校验。";
+     garSupportLbl.Foreground=new SolidColorBrush(Color.FromRgb(255,208,102));
+    }else{
+     garSupportLbl.Text="正在校验方案支持状态…";
+     garSupportLbl.Foreground=new SolidColorBrush(Color.FromRgb(135,212,245));
+    }
+    return;
    }
    string lbl;
    bool ok=ArchiveExternal.GetXp3RepackSupport(tp,out lbl);
@@ -1603,6 +1627,20 @@ public class ArchiveWorkshopWindow : Window {
    }catch(Exception wfEx){
     if(!dlgClosed)capText.Text="GARbro 格式列表加载失败（内置 / krkrxp3 XP3 仍可用）："+wfEx.Message;
    }
+   if(!dlgClosed&&!String.IsNullOrWhiteSpace(garSchemeBox.Text)&&!String.Equals(garSchemeBox.Text.Trim(),"none",StringComparison.OrdinalIgnoreCase)&&String.IsNullOrEmpty(selectedSchemeType)){
+    try{
+     var preSchemes=await Task.Run(()=>ArchiveExternal.LoadGarbroSchemes(false));
+     if(dlgClosed)return;
+     cachedGarList=preSchemes;
+     garLoadFailed=false;
+     refreshGarStatus();
+    }catch{
+     if(!dlgClosed){
+      garLoadFailed=true;
+      refreshGarStatus();
+     }
+    }
+   }
   };
 
   dlg.PreviewKeyDown+=(s,ev)=>{if(ev.Key==System.Windows.Input.Key.Escape&&!dlgBusy&&!(System.Windows.Input.Keyboard.FocusedElement is ComboBox)&&!(System.Windows.Input.Keyboard.FocusedElement is ComboBoxItem)){ev.Handled=true;dlg.Close();}};
@@ -1631,16 +1669,23 @@ public class ArchiveWorkshopWindow : Window {
       MessageBox.Show(dlg,"未在方案库中找到方案「"+garScheme+"」，请点击「选择方案…」选取有效标题。","重打包");return;
      }
     }
+    var repackWarns=new List<string>();
     int cnt=await Task.Run(()=>{
      if(mode=="xp3:builtin")return ArchiveWorkshopCore.RepackDirectoryToXp3(src,dst,opts);
-     if(mode=="xp3:garbro")return ArchiveExternal.RepackXp3WithGarbroScheme(src,dst,garScheme,opts);
-     return ArchiveExternal.RepackGenericArchive(mode.Substring(4),src,dst,flatten);
+     if(mode=="xp3:garbro")return ArchiveExternal.RepackXp3WithGarbroScheme(src,dst,garScheme,opts,out repackWarns);
+     return ArchiveExternal.RepackGenericArchive(mode.Substring(4),src,dst,flatten,out repackWarns);
     });
     if(dlgClosed)return;
     string doneMsg=mode=="xp3:builtin"
      ?"打包完成（内置 / krkrxp3 输出，建议回读验证）："
      :"打包完成（已校验桥接完成协议与文件大小，建议回读验证）：";
-    MessageBox.Show(dlg,doneMsg+cnt+" 个文件\n"+dst,"重打包完成");
+    doneMsg+=cnt+" 个文件\n"+dst;
+    if(repackWarns.Count>0){
+     doneMsg+="\n\n⚠ 清理警告（请检查临时文件或目录）：\n"+String.Join("\n",repackWarns.ToArray());
+     MessageBox.Show(dlg,doneMsg,"重打包完成（含警告）",MessageBoxButton.OK,MessageBoxImage.Warning);
+    }else{
+     MessageBox.Show(dlg,doneMsg,"重打包完成");
+    }
     dlgBusy=false;dlgClosed=true;dlg.Close();LoadLocalDir(System.IO.Path.GetDirectoryName(dst));
    }catch(Exception ex){if(!dlgClosed)MessageBox.Show(dlg,"打包失败："+ex.Message,"重打包");}
    finally{if(!dlgClosed)setDlgBusy(false);}
@@ -1666,6 +1711,7 @@ public class ArchiveWorkshopWindow : Window {
   if(dlg.ShowDialog()!=true||String.IsNullOrEmpty(dlg.SelectedScheme))return;
   string scheme=dlg.SelectedScheme;
   curGarbroScheme=scheme;
+  curGarbroSchemeType=dlg.SelectedSchemeType??"";
   statusText.Text="已选择 GARbro 方案："+scheme+(dlg.UsedAuto?"（自动试探）":"");
   IList<ArchiveEntryItem> targets=null;
   var sel=GetSelectedEntries();

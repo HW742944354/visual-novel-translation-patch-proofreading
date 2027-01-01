@@ -1,6 +1,6 @@
 # VNTranslate · 视觉小说翻译、补丁与校对工作台
 
-**当前版本：`v2.1.0`（2027-01-01）** · Windows 10/11 x64 · .NET Framework 4.8.1 · Windows SQLite
+**当前版本：`v2.1.1`（2027-01-01）** · Windows 10/11 x64 · .NET Framework 4.8.1 · Windows SQLite
 
 VNTranslate 是一套面向视觉小说汉化的 Windows 桌面工作台：从文本提取、工程制作、批量翻译、人工校对，到补丁生成、安装 / 还原确认，再到实机自动验收，放在同一条工作流内；内置归档浏览器（XP3 加密 / GARbro 通用归档与方案库）、BlueKiri 文本工具、游戏库，以及 OCR / Textractor HOOK 实时翻译与 9 类翻译引擎通道。
 
@@ -23,7 +23,12 @@ VNTranslate 是个人非盈利性的学习与技术交流作品，**不销售软
 
 [三方分工与实机验收](docs/ACCEPTANCE.md) · [实机抽查](docs/SURVEY.md) · [快速上手](docs/START.md) · [阶段能力和限制](docs/ROADMAP-2.md) · [第三方组件与许可](docs/THIRD_PARTY_NOTICES.md) · [软件许可（MITNC-1.0）](LICENSE)
 
-## v2.1.0 更新摘要（2027-01-01）
+## v2.1.1 更新摘要（2027-01-01）
+
+- **鱼鱼（DSH CLI）独立只读审查收口**：经过两轮独立只读复审（首轮 `3 High + 10 Minor`，二轮 **`Blocker 0 / High 0` · `✅ 可放行 v2.1.1`**），并在打包前补齐应用侧 `SafeMemberParts` 保留设备名、失败回滚防误删并发文件、`PureMoreCrypt`/`RhapsodyCrypt` 精确断言、空 Base64 协议错误与自愈 `WARN` 过滤、方案库独立 `try/catch` 及 `OnAutoClick` 类型赋值。核心加固涵盖 `WARN` 透传、超时杀进程树及可控 `--stage-dir` / `--tmp-out` 兜底清理、非 `flatten` 模式隔离复制、`GetLongPathNameW` 拦截 8.3 短路径并拒绝同名目录、`PureMoreCrypt` 风险降级、`ArchiveWorkshop`/`GarSchemeDialog` 状态与筛选修正、`build.ps1` 自动重编桥接及严格门禁 `TestRepackParity.ps1`（`generic=18/18`、`xp3_verified=42`、`unsup=8`、`risk=3`、`gated=3`、`zero_leaks=True`）。
+- **边界**：以上为合成数据往返与自动化回归，商业加密游戏实机重打包仍须按具体标题回读验证。
+
+## v2.1.0 更新摘要（2027-01-01 · `a85acb3`）
 
 - **解包与重打包算法匹配（基于随包 GARbro 运行时）**：在原有内置 / `krkrxp3` 5 种 XP3 模式基础上，扩展 `garbro_bridge.exe` 支持 **`writable-formats`、`repack-xp3`、`repack-arc`**：
   - **19 种**可直接尝试创建的归档格式（18 种通用：`ARC/AI6WIN`、`ARC/Will`、`ARC/WillV2`、`DAT/EGO/1`、`INT`、`MAJIRO`、`NPA`、`NPA-SG`、`NSA`、`PAK/HyPack`、`PAK/KCAP`、`PAK/LAC`、`PD`、`RPA`、`SAR`、`XFL`、`YKC`、`ZIP` + `XP3`），均通过真实打包→解包 SHA-256 往返。
@@ -32,7 +37,7 @@ VNTranslate 是个人非盈利性的学习与技术交流作品，**不销售软
 
 ## v2.0.2 – v2.0.5 更新摘要（2027-01-01）
 
-- **`v2.0.5`（当前 · `bb409f5`）**：全面收口 `v2.0.2–v2.0.4` 独立审查问题——统一未保存工程保护与延迟清脏、修复筛选刷新覆盖 Undo / 批翻结果（B-01）、提取忙碌态锁定工作流导航并保留异常/空结果原工程、加固 URL 与日志脱敏、导入密钥变更前确认并隔离 `Save()` 磁盘提交与日志异常、补齐 `ArchiveWorkshop` 忙碌导航锁与子窗 `Esc` 绑定。龙龙三轮复审签字通过，`7/7` 核心回归全绿，`scripts/package.ps1` 通过。
+- **`v2.0.5`（`bb409f5`）**：全面收口 `v2.0.2–v2.0.4` 独立审查问题——统一未保存工程保护与延迟清脏、修复筛选刷新覆盖 Undo / 批翻结果（B-01）、提取忙碌态锁定工作流导航并保留异常/空结果原工程、加固 URL 与日志脱敏、导入密钥变更前确认并隔离 `Save()` 磁盘提交与日志异常、补齐 `ArchiveWorkshop` 忙碌导航锁与子窗 `Esc` 绑定。龙龙三轮复审签字通过，`7/7` 核心回归全绿，`scripts/package.ps1` 通过。
 - **`v2.0.4`（`9f52fb3`）**：实时翻译页纯 UI 状态徽章（未配置密钥警告、鼠标穿透徽章、编辑暂挂徽章），零改动 OCR / HOOK / MT 核心管线。
 - **`v2.0.3`（`d5d7f1f`）**：归档浏览器双击打开/盘符/历史/重打包浏览、`BlueKiri` 自动推导输出路径、正序 `PackLog` 与导出/导入无密钥配置（含合法性校验与克隆回滚）。
 - **`v2.0.2`（`eb7cc92`）**：开发者深色主题（`ComboBox`/`DataGrid`/`ContextMenu`/`ToolTip`）、消息日志抽屉、上下文状态栏、全局拖入与快捷键、术语编辑器校验/CSV、校对范围查找替换与一键撤销、实时行级质量条、上下文跳转与批翻进度条/ETA。
@@ -55,20 +60,20 @@ VNTranslate 是个人非盈利性的学习与技术交流作品，**不销售软
 
 ## 下载与安装
 
-发布产物位于 `dist\`（校验值见 [dist/SHA256SUMS.txt](dist/SHA256SUMS.txt) 与 [CHANGELOG.md](CHANGELOG.md) 的 `v2.1.0` 段）：
+发布产物位于 `dist\`（校验值见 [dist/SHA256SUMS.txt](dist/SHA256SUMS.txt) 与 [CHANGELOG.md](CHANGELOG.md) 的 `v2.1.1` 段）：
 
 | 文件 | 大小 | SHA256 |
 | --- | ---: | --- |
-| `VNTranslate-Setup.exe` | 29,550,080 B | `4F668582E13EDD0EDFE376D8637701CCE285D2223305DC0E5DE2D30D8A05790A` |
-| `VNTranslate-Portable.zip` | 28,946,638 B | `6DE300712CF4B7B6333C5C2D2BA1DD7E3E44C621736166638A19F038F0F64B42` |
-| `VNTranslate.exe` | 995,840 B | `C62C7C1D3293167B831C2CBC10714AE0DD02E90CD186F5E40AFC23B86B3BEEB7` |
+| `VNTranslate-Setup.exe` | 29,558,784 B | `6083D9C9016E2F9628F91801EC84C67EA30FB569D937FA529AB4FB6394FBF513` |
+| `VNTranslate-Portable.zip` | 28,951,097 B | `66B6BD68BEBF667182FDDAAD3EC38203D3F5510B3DEB4E662207086084755268` |
+| `VNTranslate.exe` | 1,001,984 B | `267495C7D3FCCE436603053458C531F1A6249D6CC6B90B06DB675CEF8E707614` |
 
 **安装 / 升级**：关闭旧版本 → 运行 `VNTranslate-Setup.exe` 选择「是」，安装到 `%LOCALAPPDATA%\Programs\VNTranslate`；再次运行同版本安装包选「否」可卸载（保留用户数据）。便携包请解压到普通目录运行，不要直接在带低完整性沙盒标签的仓库 `dist\` 目录双击启动。v1.9.8 起安装版与便携包都随附 `runtime\`（GARbro、garbro-bridge、krkrxp3；v1.9.10 起含 `garbro_cx_repack.exe`），请保持与主程序相对位置；覆盖升级请完整保留 `runtime\`。发布文件未签名，请核对 SHA256。
 
 ## 版本规则（重要原则，全体协作者必须遵守）
 - **大版本（`vX.0.0`）**：严格按实际工程完整里程碑定义，须跑通对应真实游戏验收并经**用户明确同意**（2027-01-01 已正式进入 `v2.0.0`；历史 `2.0.0-preview.1~4` 仅作归档，不改写 Git 历史）。
-- **小版本（`vX.Y.0`）**：阶段功能改进（一个完整子阶段能力模块并跑通对应验证，经审查及用户确认后再晋升，如待拍板的 `v2.1.0`）。
-- **次版本（`vX.Y.Z`）**：阶段功能的逐步实现、集成调试、实机校准与缺陷修复（如 `v2.0.2`–`v2.0.5`）。
+- **小版本（`vX.Y.0`）**：阶段功能改进（一个完整子阶段能力模块并跑通对应验证，经审查及用户确认后再晋升，如已完成的 `v2.1.0` 算法匹配）。
+- **次版本（`vX.Y.Z`）**：阶段功能的逐步实现、集成调试、实机校准与缺陷修复（如 `v2.0.2`–`v2.0.5`、`v2.1.1`）。
 详见 [AGENTS.md](AGENTS.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 1.2 – 1.6 新增功能
