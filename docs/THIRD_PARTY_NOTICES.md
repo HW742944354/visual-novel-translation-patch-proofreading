@@ -2,6 +2,8 @@
 
 本仓库包含以下第三方组件。各组件的版权与许可归其原作者所有；本仓库的整合代码不改变这些许可。
 
+> **非盈利声明**：VNTranslate 及本仓库是个人非盈利、学习交流性质的开源项目，不销售软件、不收取授权费用。以下项目同样由作者与社区以非盈利方式维护，谨向其作者和贡献者致谢；本项目与它们之间不存在商业合作或授权关系。若上游作者对引用方式有异议，请通过 GitHub Issues 联系，我们会及时调整或移除。
+
 ## GARbro / GARbro-Mod
 
 - 原始项目：<https://github.com/morkt/GARbro>（作者 morkt）
@@ -42,8 +44,16 @@ SOFTWARE.
 ## BlueKiri
 
 - 作者：BlueM1ST，版本 0.6（源码头部标注）。
+- 上游仓库：<https://github.com/BlueM2ST/BlueKiri>
 - 许可：未发现明确的许可证文件/声明；按原样收录并修改集成逻辑，版权归原作者所有。
 - 本次修改：`BlueKiri/blueKiri.py` 菜单 1/2 改为调用 `krkrxp3.exe`，新增设置 `KRKRXP3_EXE` 的查找；其余翻译辅助功能沿用原脚本。
+
+## LunaTranslator（设计参考）
+
+- 项目：<https://github.com/HIllya51/LunaTranslator>（作者 HIllya51 与贡献者）
+- 许可：GPL-3.0
+- 参考内容：本软件的实时翻译模块在「输入采集与翻译引擎分离」、OCR / HOOK 文本采集与翻译工作流等交互设计上参考了该项目的公开实现与文档。
+- 本仓库未包含 LunaTranslator 的源代码或二进制文件，仅作设计与交互参考。
 
 ## 其他运行环境（未随仓库打包）
 
@@ -51,6 +61,6 @@ SOFTWARE.
 - .NET Framework 4.8（Microsoft）——GARbro 与 `garbro_bridge.exe` 的运行环境。
 - `GameRes.dll`、`ArcFormats.dll` 及 GARbro 目录内其他库随 GARbro 发布包分发，均受各自上游许可约束。
 
-## 本次新增代码
+## 本次新增代码的许可
 
-`krkrxp3/manager/`（管理器、`xp3_format.py`、启动脚本）、`garbro-bridge/` 与相关文档为本次整合新增；未另行指定开源许可证。如要公开或再分发，请先确认上游许可并自行补充许可声明。
+由本项目作者原创的整合代码、桥接代码与文档按 **MIT License** 发布（版权声明见根目录 [`LICENSE`](../LICENSE)）。该许可不适用于上列第三方组件：GARbro 依其 MIT 许可，LunaTranslator 仅为设计参考（GPL-3.0）且未包含其源码，krkrxp3 与 BlueKiri 的上游未附明确许可证，按原样引用且版权归原作者所有。

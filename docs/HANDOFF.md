@@ -298,7 +298,7 @@ DeepSeek Flash 本机连接通过，TestSakuPair.ps1 -OnlineSamples 2 返回两�
 ## 一、当前仓库与运行环境快照
 
 - **仓库路径**：`D:\学习\毕业设计\ai学习\视觉小说翻译,补丁及校对整合软件开发`
-- **远程私有库**：`https://github.com/HW742944354/visual-novel-translation-patch-proofreading.git`
+- **远程公开库**：`https://github.com/HW742944354/visual-novel-translation-patch-proofreading.git`
 - **分支 / 基线版本**：`main` @ **`4e98fb5`**（annotated tag **`v1.6.2`**，已同步 `origin`，工作区干净）
 - **实测游戏**：`F:\SteamLibrary\steamapps\common\Saku Saku\sakusaku.exe`（Kirikiri/KAG，PE `0x014C` x86 32-bit，**严禁破解或修改 `.xp3` 与游戏文件**）
 - **当前运行状态**：

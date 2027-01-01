@@ -4,9 +4,24 @@
 
 VNTranslate 是一套面向视觉小说汉化的 Windows 桌面工作台：从文本提取、工程制作、批量翻译、人工校对，到补丁生成、安装 / 还原确认，再到实机自动验收，放在同一条工作流内；内置归档浏览器（XP3 加密 / GARbro 通用归档与方案库）、BlueKiri 文本工具、游戏库，以及 OCR / Textractor HOOK 实时翻译与 9 类翻译引擎通道。
 
+## 开源引用与致谢
+
+VNTranslate 是个人非盈利性的学习与技术交流作品，**不销售软件、不收取授权费用，也不以本项目名义接受商业赞助**。本软件的实现离不开以下由社区无偿维护的开源项目（**三款工具与 LunaTranslator**），谨向原作者和所有贡献者致以诚挚感谢：
+
+| 项目 | 作者 / 上游 | 许可 | 在本项目中的借鉴与使用 |
+|---|---|---|---|
+| [GARbro](https://github.com/morkt/GARbro) / [GARbro-Mod](https://github.com/crskycode/GARbro) | morkt / crskycode | MIT | 归档格式识别、XP3 加密方案库与解包引擎；随包 `runtime/GARbro` 与 `garbro-bridge` 调用 `GameRes.dll`、`ArcFormats.dll`。 |
+| [krkrxp3](https://github.com/DarlingGoose/krkrxp3) | DarlingGoose | 上游未附明确许可证，按原样收录 | XP3 解包 / 重打包后端；随包 `runtime/krkrxp3`。 |
+| [BlueKiri](https://github.com/BlueM2ST/BlueKiri) | BlueM1ST（GitHub：BlueM2ST） | 上游未附明确许可证，按原样收录并集成 | 拆分 / 回填 `.ks` 与 TL（机器翻译）读取 / 回填的原始脚本与思路；归档浏览器的「BlueKiri 文本工具」为其同功能的界面化集成。 |
+| [LunaTranslator](https://github.com/HIllya51/LunaTranslator) | HIllya51 与贡献者 | GPL-3.0 | 实时翻译模块在「输入采集与翻译引擎分离」、OCR / HOOK 文本采集与翻译工作流等交互设计上的主要参考；未复制其源代码。 |
+
+上述项目均由作者与社区以**非盈利方式**维护，并非商业软件；本仓库同样不通过上述项目的名称或代码营利，与各上游项目之间不存在商业合作或授权关系。第三方组件的版权与许可仍归原作者所有，详见 [`docs/THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md)。
+
+本项目作者原创的代码与文档按 **MIT License** 发布，见 [`LICENSE`](LICENSE)；随附的第三方组件不在此范围内。
+
 ## 从这里开始
 
-[三方分工与实机验收](docs/ACCEPTANCE.md) · [实机抽查](docs/SURVEY.md) · [快速上手](docs/START.md) · [阶段能力和限制](docs/ROADMAP-2.md) · [第三方组件与许可](docs/THIRD_PARTY_NOTICES.md)
+[三方分工与实机验收](docs/ACCEPTANCE.md) · [实机抽查](docs/SURVEY.md) · [快速上手](docs/START.md) · [阶段能力和限制](docs/ROADMAP-2.md) · [第三方组件与许可](docs/THIRD_PARTY_NOTICES.md) · [开源许可（MIT）](LICENSE)
 
 ## v2.0.0 更新摘要（2027-01-01）
 

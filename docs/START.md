@@ -1,4 +1,4 @@
-﻿# VNTranslate 2.0.0（正式里程碑）
+# VNTranslate 2.0.0（正式里程碑）
 
 Windows 10/11 x64。请将程序安装到 `%LOCALAPPDATA%\Programs\VNTranslate` 或解压便携包到桌面/普通目录后运行 `VNTranslate.exe`（勿在受沙盒保护的仓库 `dist\` 目录直接启动，否则可能因低完整性级别无法写入配置与缓存）。配置、对白与模型位于 `%LOCALAPPDATA%\VNTranslate`。v1.9.8 起，安装版与便携包随附 `runtime\` 目录（GARbro、garbro-bridge、krkrxp3），请保持它与 VNTranslate.exe 的相对位置；缺少它时 GARbro 通用归档 / 方案库与加密重打包不可用，标准 XP3 / ZIP 内置浏览与 none 打包不受影响。请保护本地记录。
 
@@ -10,6 +10,6 @@ Windows 10/11 x64。请将程序安装到 `%LOCALAPPDATA%\Programs\VNTranslate` 
 
 v1.9.10 起，Saku Saku 的 `data\scenario\*.txt` 剧本可在「内容解包与文本搜索」里导入、翻译；导出 `.vnpatch` 后在「重打包与还原验证」点「安装补丁」，程序会自动生成 Cx 加密 `patch2.xp3` 覆盖包并保留/创建恢复标记（见 README 的「Saku Saku 剧情文本补丁」）。独立副本读档已实测显示中文；v1.9.12 已修好读档二次确认框乱码（中文提示「剧本标签位置发生变化。是否仍要继续读取？」）。「重打包与还原验证」里有「全自动验收（Saku）…」与新的「全流程自动任务（Saku）…」：可新建/复用隔离测试副本、生成并安装补丁、自动启动读档 OCR 验中文、自动还原并写报告。
 
-完整说明见私有仓库 README.md 和 docs/ROADMAP-2.md。2.0.0 已按用户 2027-01-01 明确确认发布；全游戏逐项验收仍未全部完成，详见 docs/ACCEPTANCE.md。
+完整说明见公开仓库 README.md 和 docs/ROADMAP-2.md。2.0.0 已按用户 2027-01-01 明确确认发布；全游戏逐项验收仍未全部完成，详见 docs/ACCEPTANCE.md。
 
 在校对页点击「姓名核对」，检查行首【姓名】的多种译法。先在术语表设置原名=译名，确认后仅更新未锁定的已有姓名标签。点击「字体预检」检查本机字体覆盖。游戏可能另行指定字体，请在游戏中复核换行、标点与存读档。
